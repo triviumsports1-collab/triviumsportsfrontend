@@ -1,3 +1,5 @@
+import { AudienceGuides } from "@/components/marketing/audience-guides";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   Card,
   CtaBand,
@@ -93,6 +95,8 @@ export default function AfterCollegePage() {
         href={`${routes.getStarted}?path=coach`}
         label="Tell us about you"
       />
+      <AudienceGuides audience="Coaches" />
+      <RelatedLinks page="afterCollege" />
     </main>
   );
 }

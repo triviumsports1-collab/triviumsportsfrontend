@@ -20,21 +20,26 @@ export function SiteHeader() {
 
   const overlay = isHome && !scrolled && !open;
 
+  // Layout position never changes after first paint (SEO strategy §1.1, CLS):
+  // - home: always `fixed` (out of flow, over the full-bleed hero); only the
+  //   background toggles on scroll / menu open.
+  // - other pages: always `sticky`.
+  // The old home behaviour switched absolute → sticky at scrollY > 24, which inserted
+  // the header's 64–72 px into the flow and shifted the page.
+  const position = isHome ? "fixed inset-x-0 top-0" : "sticky top-0";
+  const surface = overlay ? "bg-transparent" : "bg-[#0F1C16]";
+
   return (
     <header
-      className={
-        overlay
-          ? "absolute inset-x-0 top-0 z-40 border-b border-white/10 bg-transparent"
-          : "sticky top-0 z-40 border-b border-white/10 bg-[#0F1C16]"
-      }
+      className={`${position} z-40 border-b border-white/10 transition-colors duration-200 ${surface}`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[4.5rem] sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[4.5rem] sm:px-6 xl:max-w-7xl">
         <a href={routes.home} className="flex min-h-11 items-center" aria-label="Trivium Sports home">
-          <TriviumLogo />
+          <TriviumLogo className="h-8 w-auto max-w-[210px] object-contain object-left sm:h-9 sm:max-w-[280px] xl:max-w-[220px]" />
         </a>
 
         <nav
-          className="hidden items-center gap-7 text-sm font-medium text-white/90 xl:flex"
+          className="hidden items-center gap-5 whitespace-nowrap text-sm font-medium text-white/90 xl:flex 2xl:gap-7"
           aria-label="Primary"
         >
           {primaryNav.map((link) => {
@@ -58,7 +63,7 @@ export function SiteHeader() {
         <div className="hidden items-center gap-3 xl:flex">
           <a
             href={routes.getStarted}
-            className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
           >
             Get Started
           </a>

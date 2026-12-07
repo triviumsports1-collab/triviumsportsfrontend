@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Analytics from "@/components/Analytics";
+import { site } from "@/lib/site";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -10,8 +11,13 @@ const inter = Inter({
   display: "swap",
 });
 
+// Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION in Vercel to
+// the token Search Console gives you (server-only; the tag is emitted only when set).
+const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://triviumsports.com"),
+  metadataBase: new URL(site.url),
+  ...(googleVerification ? { verification: { google: googleVerification } } : {}),
   title: {
     default: "Trivium Sports | Tennis Coaches & U.S. Clubs",
     template: "%s | Trivium Sports",

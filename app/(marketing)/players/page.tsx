@@ -1,4 +1,6 @@
+import { AudienceGuides } from "@/components/marketing/audience-guides";
 import { IntakeSection } from "@/components/forms/intake-section";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   Card,
   CtaBand,
@@ -10,6 +12,7 @@ import {
 } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
 import { playerLanding } from "@/lib/content/landings";
+import { serviceJsonLd } from "@/lib/schema";
 import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
@@ -18,7 +21,17 @@ export const metadata = pageMetadata("players");
 export default function PlayersPage() {
   return (
     <main>
-      <PageSeo page="players" crumbName="Players" />
+      <PageSeo
+        page="players"
+        crumbName="Players"
+        extras={[
+          serviceJsonLd({
+            page: "players",
+            serviceType: "Tennis player management",
+            audience: { type: "PeopleAudience", audienceType: "International professional tennis players" },
+          }),
+        ]}
+      />
       <PageHero
         crumbs={[{ name: "Players", href: routes.players }]}
         kicker={playerLanding.kicker}
@@ -91,6 +104,8 @@ export default function PlayersPage() {
         href="#player-intake"
         label="Share your goals"
       />
+      <AudienceGuides audience="Players" />
+      <RelatedLinks page="players" />
     </main>
   );
 }

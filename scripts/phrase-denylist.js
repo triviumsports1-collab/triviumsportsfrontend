@@ -28,6 +28,35 @@ const TERMS = [
   { label: "Stripe", pattern: /\bstripe\b/i },
 ];
 
+/**
+ * Immigration / outcome-promise guardrails (SEO strategy task 10). Trivium is a curated
+ * placement agency: public copy never promises outcomes, never offers "sponsorship",
+ * never names visa categories held for counsel (O-1, P-1, H-1B), and never claims
+ * "legal support" / "legal clarity". Only the approved line is allowed:
+ * "We work with immigration counsel."
+ *
+ * `allow` lists exact approved sentences that NEGATE a promise; a line is exempt only
+ * when it contains one of them. lib/content/unpublished/ is exempt because it exists to
+ * hold counsel-pending drafts that no route may import.
+ */
+const COMPLIANCE_TERMS = [
+  { label: "sponsor/sponsorship", pattern: /\bsponsor/i, allow: [] },
+  {
+    label: "guarantee",
+    pattern: /\bguarantee/i,
+    allow: [
+      "with no guarantee of ranking outcomes",
+      "It is not guaranteed.",
+      "Do you guarantee ranking points or college recruiting outcomes?",
+    ],
+  },
+  { label: "legal support/clarity", pattern: /\blegal\s+(support|clarity)\b/i, allow: [] },
+  // Case-sensitive and hyphenated so Tailwind classes (p-1.5) and object keys (p1:) never match.
+  { label: "O-1 / P-1 visa category", pattern: /\b[OP]-1[ABS]?\b/, allow: [] },
+  { label: "H-1B visa category", pattern: /\bH-?1B\b/, allow: [] },
+];
+const COMPLIANCE_EXEMPT_DIRS = ["lib/content/unpublished/"];
+
 function walk(dir, files = []) {
   if (!fs.existsSync(dir)) return files;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -48,15 +77,21 @@ const hits = [];
 function scanFile(absFile) {
   const content = fs.readFileSync(absFile, "utf8");
   const lines = content.split(/\r?\n/);
+  const rel = path.relative(ROOT, absFile).replaceAll("\\", "/");
+  const complianceExempt = COMPLIANCE_EXEMPT_DIRS.some((dir) => rel.startsWith(dir));
   lines.forEach((line, index) => {
     for (const term of TERMS) {
       if (term.pattern.test(line)) {
-        hits.push({
-          file: path.relative(ROOT, absFile).replaceAll("\\", "/"),
-          line: index + 1,
-          term: term.label,
-          text: line.trim(),
-        });
+        hits.push({ file: rel, line: index + 1, term: term.label, text: line.trim() });
+      }
+      term.pattern.lastIndex = 0;
+    }
+    if (complianceExempt) {
+      return;
+    }
+    for (const term of COMPLIANCE_TERMS) {
+      if (term.pattern.test(line) && !term.allow.some((approved) => line.includes(approved))) {
+        hits.push({ file: rel, line: index + 1, term: term.label, text: line.trim() });
       }
       term.pattern.lastIndex = 0;
     }
@@ -81,7 +116,10 @@ if (hits.length > 0) {
   for (const hit of hits) {
     console.error(`${hit.file}:${hit.line}: [${hit.term}] ${hit.text}`);
   }
-  console.error(`\n${hits.length} hit(s). Remove EOR/payroll/markup/Stripe language from public pages.`);
+  console.error(
+    `\n${hits.length} hit(s). Remove EOR/payroll/markup/Stripe language, outcome promises, ` +
+      `"sponsorship", "legal support/clarity" and held visa categories (O-1, P-1, H-1B) from public pages.`,
+  );
   process.exit(1);
 }
 

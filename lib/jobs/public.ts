@@ -118,6 +118,18 @@ export async function getPublishedJob(slug: string): Promise<PublishedJob | null
   }
 }
 
+/**
+ * A role whose apply-by date has passed (end of that day, UTC). Expired roles return 404
+ * and leave the sitemap (SEO strategy §1.6: JobPosting expiry), so search engines drop them.
+ */
+export function isExpired(job: Pick<PublishedJob, "applyBy">, now = Date.now()): boolean {
+  if (!job.applyBy) {
+    return false;
+  }
+  const end = Date.parse(`${job.applyBy.slice(0, 10)}T23:59:59Z`);
+  return !Number.isNaN(end) && end < now;
+}
+
 export async function listAllPublishedJobSlugs(limit = 200): Promise<PublishedJob[]> {
   const first = await listPublishedJobs({ page: 0, size: 50 });
   const jobs = [...first.content];

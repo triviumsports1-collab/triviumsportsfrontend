@@ -1,4 +1,6 @@
+import { AudienceGuides } from "@/components/marketing/audience-guides";
 import { IntakeSection } from "@/components/forms/intake-section";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   CtaBand,
   FaqBlock,
@@ -11,8 +13,8 @@ import {
 } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
 import { legacyCoachFaqs, legacyCoaches, legacyHome } from "@/lib/content/legacy";
-import { howToFromSteps } from "@/lib/schema";
-import { pageMetadata, pages } from "@/lib/seo";
+import { serviceJsonLd } from "@/lib/schema";
+import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
 export const metadata = pageMetadata("coaches");
@@ -24,11 +26,16 @@ export default function CoachesPage() {
         page="coaches"
         crumbName="Coaches"
         extras={[
-          howToFromSteps(
-            "How Trivium Sports works with tennis coaches",
-            pages.coaches.description,
-            legacyCoaches.pillars.map((item) => ({ t: item.title, d: item.body })),
-          ),
+          // HowTo removed (SEO strategy §1.6): the pillars are not steps, and HowTo
+          // rich results were retired. A Service node describes the page accurately.
+          serviceJsonLd({
+            page: "coaches",
+            serviceType: "Tennis coach placement",
+            audience: {
+              type: "PeopleAudience",
+              audienceType: "International tennis coaches in the United States",
+            },
+          }),
         ]}
       />
       <PageHero
@@ -97,6 +104,8 @@ export default function CoachesPage() {
         href="#coach-intake"
         label="Tell us about you"
       />
+      <AudienceGuides audience="Coaches" />
+      <RelatedLinks page="coaches" />
     </main>
   );
 }

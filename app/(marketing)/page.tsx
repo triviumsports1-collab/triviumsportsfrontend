@@ -1,8 +1,8 @@
 import { HomeHero } from "@/components/marketing/home-hero";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import { MediaSplit } from "@/components/marketing/page-shell";
-import { JsonLd } from "@/components/seo/json-ld";
-import { breadcrumbJsonLd, webPageJsonLd } from "@/lib/schema";
-import { pageMetadata, pages } from "@/lib/seo";
+import { PageSeo } from "@/components/seo/page-seo";
+import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
 export const metadata = pageMetadata("home");
@@ -10,16 +10,8 @@ export const metadata = pageMetadata("home");
 export default function Home() {
   return (
     <main id="top" className="flex-1">
-      <JsonLd
-        data={webPageJsonLd({
-          path: pages.home.path,
-          name: pages.home.title,
-          description: pages.home.description,
-        })}
-      />
-      <JsonLd
-        data={breadcrumbJsonLd([{ name: "Home", path: routes.home }])}
-      />
+      {/* Home: no BreadcrumbList (a one-item trail carries no information). */}
+      <PageSeo page="home" />
       <HomeHero />
 
       <section className="bg-canvas-elevated pt-10">
@@ -114,6 +106,7 @@ export default function Home() {
           </a>
         </div>
       </section>
+      <RelatedLinks page="home" />
     </main>
   );
 }

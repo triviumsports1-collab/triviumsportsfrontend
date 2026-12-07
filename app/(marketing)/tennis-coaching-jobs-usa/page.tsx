@@ -1,3 +1,5 @@
+import { AudienceGuides } from "@/components/marketing/audience-guides";
+import { linkLabel, RelatedLinks } from "@/components/marketing/related-links";
 import {
   Card,
   CtaBand,
@@ -9,8 +11,8 @@ import {
 import { PageSeo } from "@/components/seo/page-seo";
 import { jobsLanding } from "@/lib/content/landings";
 import { jobRoles } from "@/lib/content/marketing";
-import { jobRolesItemListJsonLd } from "@/lib/schema";
-import { pageMetadata } from "@/lib/seo";
+import { jobRolesItemListJsonLd, roleTypePages } from "@/lib/schema";
+import { isLive, pageMetadata, pages } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
 export const metadata = pageMetadata("jobs");
@@ -42,11 +44,29 @@ export default function TennisCoachingJobsPage() {
           </p>
         </MediaSplit>
         <ul className="mt-12 grid gap-6 md:grid-cols-2">
-          {jobRoles.map((role) => (
-            <Card key={role.title} title={role.title}>
-              <p>{role.body}</p>
-            </Card>
-          ))}
+          {jobRoles.map((role, index) => {
+            // Phase 3: link the approved card to its role page once that page is live.
+            const roleKey = roleTypePages[index];
+            const live = roleKey && isLive(roleKey);
+            return (
+              <Card key={role.title} title={role.title}>
+                <p>{role.body}</p>
+                {live ? (
+                  <p className="mt-4">
+                    <a
+                      href={pages[roleKey].path}
+                      className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink"
+                    >
+                      <span className="underline decoration-brand decoration-2 underline-offset-4">
+                        {linkLabel[roleKey]}
+                      </span>
+                      <span aria-hidden="true">→</span>
+                    </a>
+                  </p>
+                ) : null}
+              </Card>
+            );
+          })}
         </ul>
       </Section>
 
@@ -56,6 +76,8 @@ export default function TennisCoachingJobsPage() {
         href={`${routes.getStarted}?path=coach`}
         label="I am a Coach"
       />
+      <AudienceGuides audience="Coaches" />
+      <RelatedLinks page="jobs" />
     </main>
   );
 }

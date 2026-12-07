@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PageHero, Section } from "@/components/marketing/page-shell";
 import { JsonLd } from "@/components/seo/json-ld";
-import { breadcrumbJsonLd, jobPostingJsonLd } from "@/lib/schema";
-import { getPublishedJob } from "@/lib/jobs/public";
+import { breadcrumbJsonLd, jobPostingJsonLd, siteGraphWith } from "@/lib/schema";
+import { getPublishedJob, isExpired } from "@/lib/jobs/public";
 import { absoluteUrl } from "@/lib/seo";
 import { jobsBoardPublic, routes, site } from "@/lib/site";
 
@@ -39,7 +39,7 @@ export async function generateMetadata({
   }
   const { slug } = await params;
   const job = await getPublishedJob(slug);
-  if (!job) {
+  if (!job || isExpired(job)) {
     return { title: "Role not found", robots: { index: false, follow: false } };
   }
   const place = locationLabel(job.city, job.state);
@@ -76,18 +76,21 @@ export default async function JobDetailPage({ params }: { params: Promise<{ slug
   }
   const { slug } = await params;
   const job = await getPublishedJob(slug);
-  if (!job) {
+  // Expired roles 404 so search engines drop the JobPosting (strategy §1.6).
+  if (!job || isExpired(job)) {
     notFound();
   }
   const place = locationLabel(job.city, job.state);
   return (
     <main>
-      <JsonLd data={jobPostingJsonLd(job)} />
       <JsonLd
-        data={breadcrumbJsonLd([
-          { name: "Home", path: routes.home },
-          { name: "Open roles", path: routes.jobsBoard },
-          { name: job.title, path: `/jobs/${job.slug}` },
+        data={siteGraphWith([
+          jobPostingJsonLd(job),
+          breadcrumbJsonLd([
+            { name: "Home", path: routes.home },
+            { name: "Open roles", path: routes.jobsBoard },
+            { name: job.title, path: `/jobs/${job.slug}` },
+          ]),
         ])}
       />
       <PageHero

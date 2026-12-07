@@ -1,3 +1,4 @@
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   CtaBand,
   FramedPhoto,
@@ -57,6 +58,7 @@ export default function HowItWorksPage() {
         title="Begin with the correct intake."
         lede="Coach, player, or club. Start with the path that matches you."
       />
+      <RelatedLinks page="howItWorks" />
     </main>
   );
 }

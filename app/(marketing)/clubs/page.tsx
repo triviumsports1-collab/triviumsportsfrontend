@@ -1,4 +1,6 @@
+import { AudienceGuides } from "@/components/marketing/audience-guides";
 import { IntakeSection } from "@/components/forms/intake-section";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   Card,
   CtaBand,
@@ -12,7 +14,7 @@ import {
 } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
 import { legacyClubFaqs, legacyClubs, legacyHome, legacyHowItWorks } from "@/lib/content/legacy";
-import { sportsOrgAboutJsonLd } from "@/lib/schema";
+import { serviceJsonLd } from "@/lib/schema";
 import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
@@ -21,7 +23,13 @@ export const metadata = pageMetadata("clubs");
 export default function ClubsPage() {
   return (
     <main>
-      <PageSeo page="clubs" crumbName="Clubs & academies" extras={[sportsOrgAboutJsonLd()]} />
+      <PageSeo page="clubs" crumbName="Clubs & academies" extras={[
+          serviceJsonLd({
+            page: "clubs",
+            serviceType: "Tennis coach recruitment",
+            audience: { type: "BusinessAudience", audienceType: "U.S. tennis clubs and academies" },
+          }),
+        ]} />
       <PageHero
         crumbs={[{ name: "Clubs & academies", href: routes.clubs }]}
         kicker={legacyClubs.kicker}
@@ -88,6 +96,8 @@ export default function ClubsPage() {
         href="#club-intake"
         label="Request coaches"
       />
+      <AudienceGuides audience="Clubs" />
+      <RelatedLinks page="clubs" />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { FaqBlock, MediaSplit, PageHero, Section } from "@/components/marketing/page-shell";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import { PageSeo } from "@/components/seo/page-seo";
 import { faqGroups } from "@/lib/content/marketing";
 import { allFaqItems, faqJsonLd } from "@/lib/schema";
@@ -52,6 +53,7 @@ export default function FaqPage() {
           </p>
         </MediaSplit>
       </Section>
+      <RelatedLinks page="faq" />
     </main>
   );
 }

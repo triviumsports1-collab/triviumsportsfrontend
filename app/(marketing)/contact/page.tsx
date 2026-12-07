@@ -1,4 +1,5 @@
 import { ContactForm } from "@/components/forms/contact-form";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import { FramedPhoto, PageHero, Section } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
 import { pageMetadata } from "@/lib/seo";
@@ -68,6 +69,7 @@ export default function ContactPage() {
           </div>
         </div>
       </Section>
+      <RelatedLinks page="contact" />
     </main>
   );
 }

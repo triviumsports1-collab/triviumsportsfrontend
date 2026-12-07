@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { RelatedLinks } from "@/components/marketing/related-links";
 import {
   Card,
   CtaBand,
@@ -10,7 +11,7 @@ import {
 } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
 import { legacyAbout, legacyHome } from "@/lib/content/legacy";
-import { sportsOrgAboutJsonLd } from "@/lib/schema";
+import { aboutPeopleNodes, organizationRef } from "@/lib/schema";
 import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
@@ -19,7 +20,13 @@ export const metadata = pageMetadata("about");
 export default function AboutPage() {
   return (
     <main>
-      <PageSeo page="about" crumbName="About" type="AboutPage" extras={[sportsOrgAboutJsonLd()]} />
+      <PageSeo
+        page="about"
+        crumbName="About"
+        type="AboutPage"
+        mainEntity={organizationRef}
+        extras={aboutPeopleNodes()}
+      />
       <PageHero
         crumbs={[{ name: "About", href: routes.about }]}
         kicker={legacyHome.shoes.kicker}
@@ -125,6 +132,7 @@ export default function AboutPage() {
       </Section>
 
       <CtaBand title={legacyAbout.ctaTitle} lede={legacyAbout.ctaLede} href={routes.contact} label="Send message" />
+      <RelatedLinks page="about" />
     </main>
   );
 }
