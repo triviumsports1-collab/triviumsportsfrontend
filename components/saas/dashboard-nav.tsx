@@ -16,6 +16,7 @@ const links: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/club/hiring", label: "Hiring" },
     { href: "/dashboard/club/timesheets", label: "Hours" },
     { href: "/dashboard/club/shifts", label: "Shifts" },
+    { href: "/dashboard/club/venues", label: "Venues" },
     { href: "/dashboard/club/invoices", label: "Invoices" },
     { href: "/dashboard/club/compliance", label: "Authorization" },
   ],
@@ -25,7 +26,10 @@ const links: Record<string, { href: string; label: string }[]> = {
     { href: "/dashboard/ops/placements", label: "Placements" },
     { href: "/dashboard/ops/compliance", label: "Compliance" },
   ],
-  FINANCE: [{ href: "/dashboard/finance", label: "Remittance" }],
+  FINANCE: [
+    { href: "/dashboard/finance", label: "Remittance" },
+    { href: "/dashboard/security", label: "Security" },
+  ],
   ADMIN: [
     { href: "/dashboard/admin/forms", label: "Forms" },
     { href: "/dashboard/ops", label: "Ops" },
@@ -33,8 +37,11 @@ const links: Record<string, { href: string; label: string }[]> = {
   ],
 };
 
-function navFor(role: Role) {
+function navFor(role: Role, invitations: boolean) {
   if (role === "COACH") return links.COACH;
+  if ((role === "EMPLOYER" || role === "CLUB_DIRECTOR") && invitations) {
+    return [...links.CLUB, { href: "/dashboard/club/people", label: "People" }];
+  }
   if (role === "EMPLOYER" || role === "CLUB_DIRECTOR" || role === "CLUB_BILLING") return links.CLUB;
   if (role === "TRIVIUM_FINANCE") return links.FINANCE;
   if (role === "SUPER_ADMIN") return links.ADMIN;
@@ -42,9 +49,17 @@ function navFor(role: Role) {
   return links.OPS;
 }
 
-export function DashboardNav({ role, email }: { role: Role; email: string }) {
+export function DashboardNav({
+  role,
+  email,
+  invitations = false,
+}: {
+  role: Role;
+  email: string;
+  invitations?: boolean;
+}) {
   const router = useRouter();
-  const items = navFor(role);
+  const items = navFor(role, invitations);
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });

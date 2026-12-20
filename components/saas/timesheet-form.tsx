@@ -5,17 +5,36 @@ import { createTimesheetAction, submitTimesheetAction } from "@/lib/saas/actions
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { Timesheet } from "@/lib/api/types";
 
-export function TimesheetForm({ organizationId }: { organizationId: string }) {
+/**
+ * Where hours can be logged. `placementId` is set for real placements; it is absent only for the
+ * legacy fallback (club membership without a placement), which the API accepts while
+ * `trivium.time.require-placement` is off. Such hours cannot be invoiced until ops links a placement.
+ */
+export type TimesheetTarget = {
+  key: string;
+  organizationId: string;
+  placementId?: string;
+  label: string;
+};
+
+export function TimesheetForm({ targets }: { targets: TimesheetTarget[] }) {
   const [pending, setPending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [selectedKey, setSelectedKey] = useState(targets[0]?.key ?? "");
+  const selected = targets.find((target) => target.key === selectedKey) ?? targets[0];
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    if (!selected) {
+      return;
+    }
+    const data = new FormData(form);
     setPending(true);
     const result = await createTimesheetAction({
-      organizationId,
+      organizationId: selected.organizationId,
+      placementId: selected.placementId,
       periodStart: String(data.get("periodStart")),
       periodEnd: String(data.get("periodEnd")),
       minutesWorked: Number(data.get("minutesWorked")),
@@ -27,7 +46,7 @@ export function TimesheetForm({ organizationId }: { organizationId: string }) {
       setFields(result.fieldErrors ?? {});
       return;
     }
-    event.currentTarget.reset();
+    form.reset();
     setDetail(null);
     setFields({});
   }
@@ -35,6 +54,26 @@ export function TimesheetForm({ organizationId }: { organizationId: string }) {
   return (
     <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
       <ProblemAlert detail={detail} fieldErrors={fields} />
+      <label className="text-sm font-medium sm:col-span-2">
+        Club
+        <select
+          name="target"
+          value={selected?.key ?? ""}
+          onChange={(event) => setSelectedKey(event.target.value)}
+          className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
+        >
+          {targets.map((target) => (
+            <option key={target.key} value={target.key}>
+              {target.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected && !selected.placementId ? (
+        <p className="text-sm text-ink-muted sm:col-span-2">
+          You have no active placement at this club yet. Hours saved here need a placement before they can be billed.
+        </p>
+      ) : null}
       <label className="text-sm font-medium">
         Period start
         <input name="periodStart" type="date" required className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
@@ -53,7 +92,7 @@ export function TimesheetForm({ organizationId }: { organizationId: string }) {
       </label>
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !selected}
         className="min-h-12 rounded-full bg-brand px-5 font-semibold text-ink sm:col-span-2"
       >
         {pending ? "Saving…" : "Save draft"}

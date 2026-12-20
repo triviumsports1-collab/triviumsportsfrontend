@@ -1,5 +1,7 @@
 export const ACCESS_COOKIE = "ts_access";
 export const REFRESH_COOKIE = "ts_refresh";
+/** Proof of the password while waiting for the second sign-in step. Not a session. */
+export const MFA_COOKIE = "ts_mfa";
 
 export function cookieSecureFromUrl(url: string): boolean {
   try {
@@ -16,6 +18,16 @@ export function accessCookieOptions(maxAgeSeconds: number, secure: boolean) {
     secure,
     path: "/",
     maxAge: Math.max(60, maxAgeSeconds),
+  };
+}
+
+export function mfaCookieOptions(maxAgeSeconds: number, secure: boolean) {
+  return {
+    httpOnly: true as const,
+    sameSite: "lax" as const,
+    secure,
+    path: "/api/session",
+    maxAge: maxAgeSeconds,
   };
 }
 

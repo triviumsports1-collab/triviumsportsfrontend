@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { InviteButton } from "@/components/saas/invite-button";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { Organization, PipelineApplicationDetail } from "@/lib/api/types";
 import { addApplicationNoteAction, upsertApplicationRatingAction } from "@/lib/saas/actions";
@@ -20,6 +21,7 @@ export function AtsCandidateDrawer({
   detail,
   organizations,
   showPlacement,
+  canInvite,
   busy,
   setBusy,
   detailText,
@@ -33,6 +35,7 @@ export function AtsCandidateDrawer({
   detail: PipelineApplicationDetail | null;
   organizations: Organization[];
   showPlacement: boolean;
+  canInvite: boolean;
   busy: boolean;
   setBusy: (value: boolean) => void;
   detailText: string | null;
@@ -317,7 +320,20 @@ export function AtsCandidateDrawer({
               </button>
             ) : null}
             {showPlacement && (detail.status === "HIRED" || detail.status === "OFFER") && !detail.applicantUserId ? (
-              <p className="w-full text-xs text-ink-muted">Guest applicant — register the coach before creating a placement.</p>
+              <>
+                <p className="w-full text-xs text-ink-muted">
+                  Guest applicant — they need a coach account before you can place them.
+                </p>
+                {canInvite ? (
+                  <InviteButton
+                    label="Invite coach"
+                    kind="coach"
+                    email={detail.email ?? ""}
+                    name={detail.displayName ?? ""}
+                    applicationId={detail.id}
+                  />
+                ) : null}
+              </>
             ) : null}
             {detail.status !== "REJECTED" ? (
               <button

@@ -12,6 +12,8 @@
 import Script from "next/script";
 import { GA_MEASUREMENT_ID, isAnalyticsEnabled } from "@/lib/analytics/gtag";
 
+const UNMEASURED = ["/kiosk", "/forgot-password", "/reset-password", "/verify-email", "/invite"];
+
 export default function Analytics() {
   if (!isAnalyticsEnabled()) {
     return null;
@@ -31,7 +33,8 @@ export default function Analytics() {
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
-          gtag('config', '${GA_MEASUREMENT_ID}');
+          // These pages are opened with a secret in the link, so they are never measured.
+          if (!${JSON.stringify(UNMEASURED)}.includes(location.pathname)) gtag('config', '${GA_MEASUREMENT_ID}');
         `}
       </Script>
     </>

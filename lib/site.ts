@@ -32,6 +32,7 @@ export const routes = {
   getStarted: "/get-started",
   privacy: "/privacy",
   login: "/login",
+  forgotPassword: "/forgot-password",
   dashboard: "/dashboard",
   jobsBoard: "/jobs",
   // SEO strategy Phase 1 landing pages. Built as drafts: each returns 404 and stays

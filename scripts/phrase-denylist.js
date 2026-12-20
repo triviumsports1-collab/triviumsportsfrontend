@@ -14,7 +14,11 @@ const SCAN_DIRS = [
   "components/forms",
   "lib/content",
 ];
-const SCAN_FILES = ["lib/seo.ts", "lib/schema.ts", "lib/site.ts", "app/robots.ts", "app/sitemap.ts", "app/layout.tsx"];
+const SCAN_FILES = ["lib/seo.ts", "lib/schema.ts", "lib/site.ts", "app/robots.ts", "app/sitemap.ts", "app/layout.tsx", "app/kiosk/page.tsx", "components/saas/venue-screen.tsx",
+  "app/login/page.tsx", "components/saas/login-form.tsx", "components/saas/login-code-form.tsx",
+  "app/forgot-password/page.tsx", "app/reset-password/page.tsx", "app/verify-email/page.tsx", "components/saas/account-page.tsx",
+  "components/saas/forgot-password-form.tsx", "components/saas/reset-password-form.tsx", "components/saas/confirm-email-form.tsx",
+  "app/invite/page.tsx", "components/saas/accept-invitation-form.tsx"];
 const EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".md", ".css", ".html"]);
 const SKIP_DIR_NAMES = new Set(["node_modules", ".next", "dist", "coverage"]);
 

@@ -1,8 +1,11 @@
+import { VerifyClubButton } from "@/components/saas/confirm-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { DirectorySearch } from "@/components/saas/directory-search";
 import { EmptyState } from "@/components/saas/empty-state";
+import { InviteButton } from "@/components/saas/invite-button";
+import { PlaceCoachButton } from "@/components/saas/place-coach-button";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
-import type { OpsDirectory, OpsLead, PageResponse } from "@/lib/api/types";
+import type { OpsDirectory, OpsLead, Organization, PageResponse } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
 
 export default async function OpsDirectoryPage({
@@ -10,13 +13,18 @@ export default async function OpsDirectoryPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  await requireRoles(OPS_ROLES);
+  const me = await requireRoles(OPS_ROLES);
+  const invitations = me.features?.invitations === true;
   const { q } = await searchParams;
   const query = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
-  const directory = await readJson<OpsDirectory>(await springFetch(`/api/v1/ops/directory${query}`));
-  const playerLeads = await readJson<PageResponse<OpsLead>>(
-    await springFetch("/api/v1/ops/leads?audience=PLAYER&size=50"),
-  );
+  const [directoryRes, playersRes, orgsRes] = await Promise.all([
+    springFetch(`/api/v1/ops/directory${query}`),
+    springFetch("/api/v1/ops/leads?audience=PLAYER&size=50"),
+    springFetch("/api/v1/organizations"),
+  ]);
+  const directory = await readJson<OpsDirectory>(directoryRes);
+  const playerLeads = await readJson<PageResponse<OpsLead>>(playersRes);
+  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
   const players = Array.isArray(playerLeads.content) ? playerLeads.content : [];
   return (
     <DashboardPage title="User directory">
@@ -24,25 +32,40 @@ export default async function OpsDirectoryPage({
         Registered coaches and clubs. Player intakes from the public form are listed below — full CRM is under Leads / Players.
       </p>
       <DirectorySearch defaultQuery={q ?? ""} />
+      {invitations ? (
+        <div className="flex flex-wrap gap-2">
+          <InviteButton label="Invite to a club" kind="club" clubs={orgs.map(({ id, name }) => ({ id, name }))} primary />
+          <InviteButton label="Invite a coach" kind="coach" />
+        </div>
+      ) : null}
       <h2 className="text-lg font-semibold text-ink">Coaches</h2>
       {directory.coaches.length === 0 ? (
-        <EmptyState title="No coaches match" body="Try another email, or wait for a coach to register." />
+        <EmptyState title="No coaches match" body="Try another email, or invite the coach." />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-line bg-canvas text-ink-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Email</th>
+                <th className="px-4 py-3 font-medium">Coach</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Joined</th>
+                <th className="px-4 py-3 font-medium">Placement</th>
               </tr>
             </thead>
             <tbody>
               {directory.coaches.map((coach) => (
                 <tr key={coach.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">{coach.email}</td>
+                  <td className="px-4 py-3">
+                    {coach.displayName ? <span className="block font-medium">{coach.displayName}</span> : null}
+                    <span className={coach.displayName ? "text-ink-muted" : undefined}>{coach.email}</span>
+                  </td>
                   <td className="px-4 py-3">{coach.status}</td>
                   <td className="px-4 py-3 tabular-nums text-ink-muted">{coach.createdAt.slice(0, 10)}</td>
+                  <td className="px-4 py-3">
+                    {coach.status === "ACTIVE" ? (
+                      <PlaceCoachButton coachId={coach.id} name={coach.displayName || coach.email} organizations={orgs} />
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -51,7 +74,7 @@ export default async function OpsDirectoryPage({
       )}
       <h2 className="text-lg font-semibold text-ink">Clubs</h2>
       {directory.clubs.length === 0 ? (
-        <EmptyState title="No clubs match" body="Create a club profile from a club account, then it appears here." />
+        <EmptyState title="No clubs match" body={invitations ? "Invite someone to a new club above." : "Create a club profile from a club account, then it appears here."} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
@@ -70,7 +93,16 @@ export default async function OpsDirectoryPage({
                   <td className="px-4 py-3 text-ink-muted">
                     {[club.city, club.state].filter(Boolean).join(", ") || "—"}
                   </td>
-                  <td className="px-4 py-3">{club.verificationStatus}</td>
+                  <td className="px-4 py-3">
+                    {club.verificationStatus === "VERIFIED" ? (
+                      "Verified"
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <span>Not verified</span>
+                        {invitations ? <VerifyClubButton organizationId={club.id} name={club.name} /> : null}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3">{club.contactEmail ?? "—"}</td>
                 </tr>
               ))}

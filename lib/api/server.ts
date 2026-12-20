@@ -46,6 +46,9 @@ export async function readJson<T>(response: Response, options?: { redirectOn401?
   }
   if (!response.ok) {
     const problem = parseProblem(payload);
+    if (response.status === 403 && problem?.type?.endsWith("/problems/mfa-required")) {
+      redirect("/dashboard/security");
+    }
     const detail =
       problem?.detail ??
       problem?.title ??
@@ -84,6 +87,9 @@ export async function requireMe(): Promise<Me> {
 
 export async function requireRoles(allowed: readonly Role[]): Promise<Me> {
   const me = await requireMe();
+  if (me.mfaPending) {
+    redirect("/dashboard/security");
+  }
   if (!allowed.includes(me.role)) {
     redirect(homeForRole(me.role));
   }
@@ -104,5 +110,20 @@ export function asMe(value: unknown): Me | null {
     status: String(value.status ?? ""),
     emailVerified: Boolean(value.emailVerified),
     mfaRequired: Boolean(value.mfaRequired),
+    mfaPending: value.mfaPending === true,
+    features: isRecord(value.features)
+      ? {
+          timeRequirePlacement: value.features.timeRequirePlacement === true,
+          timeTimedEntries: value.features.timeTimedEntries === true,
+          timeRequireVerifiedOrg: value.features.timeRequireVerifiedOrg === true,
+          timeClock: value.features.timeClock === true,
+          timeLocationCheck: value.features.timeLocationCheck === true,
+          timeQr: value.features.timeQr === true,
+          timeReviewWorkflow: value.features.timeReviewWorkflow === true,
+          payLedger: value.features.payLedger === true,
+          payPayouts: value.features.payPayouts === true,
+          invitations: value.features.invitations === true,
+        }
+      : undefined,
   };
 }

@@ -20,7 +20,7 @@ export default async function OpsHiringPage({
     organizationId?: string;
   }>;
 }) {
-  await requireRoles(OPS_ROLES);
+  const me = await requireRoles(OPS_ROLES);
   const defaults = await searchParams;
   const view = defaults.view === "list" ? "list" : "board";
   const [orgsRes, appsRes] = await Promise.all([
@@ -54,6 +54,7 @@ export default async function OpsHiringPage({
         selectedId={defaults.applicationId}
         path="/dashboard/ops/hiring"
         showPlacement
+        canInvite={me.features?.invitations === true}
         initialQuery={defaults.q ?? ""}
         initialStage={defaults.stage ?? ""}
         initialJobId={defaults.jobId ?? ""}

@@ -1,14 +1,41 @@
+import Link from "next/link";
+import { ClubHoursList } from "@/components/saas/club-hours-list";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { TimesheetReview } from "@/components/saas/timesheet-review";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
-import type { Organization, Timesheet } from "@/lib/api/types";
+import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
 
-export default async function ClubTimesheetsPage() {
+const PAGE_SIZE = 25;
+const STATUSES = ["SUBMITTED", "APPROVED", "REJECTED", "DISPUTED", "LOCKED", "DRAFT", "WITHDRAWN"] as const;
+
+type Filters = {
+  org?: string;
+  status?: string;
+  venue?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+};
+
+function isDate(value: string | undefined): value is string {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+}
+
+function hrefWith(filters: Filters, change: Partial<Filters>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filters, ...change })) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `/dashboard/club/timesheets?${query}` : "/dashboard/club/timesheets";
+}
+
+export default async function ClubTimesheetsPage({ searchParams }: { searchParams: Promise<Filters> }) {
   await requireRoles(["EMPLOYER", "CLUB_DIRECTOR"]);
+  const filters = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  const org = orgs[0];
+  const org = orgs.find((candidate) => candidate.id === filters.org) ?? orgs[0];
   if (!org) {
     return (
       <DashboardPage title="Hours to review">
@@ -16,27 +43,147 @@ export default async function ClubTimesheetsPage() {
       </DashboardPage>
     );
   }
-  const response = await springFetch(`/api/v1/organizations/${org.id}/timesheets`);
-  const rows = response.ok ? await readJson<Timesheet[]>(response) : [];
+
+  const status = STATUSES.find((value) => value === filters.status);
+  const page = Math.max(0, Number.parseInt(filters.page ?? "0", 10) || 0);
+  const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
+  if (status) query.set("status", status);
+  if (filters.venue) query.set("locationId", filters.venue);
+  if (isDate(filters.from)) query.set("from", filters.from);
+  if (isDate(filters.to)) query.set("to", filters.to);
+
+  const [response, venuesRes] = await Promise.all([
+    springFetch(`/api/v1/organizations/${org.id}/timesheets/search?${query.toString()}`),
+    springFetch(`/api/v1/organizations/${org.id}/locations`),
+  ]);
+  const result = response.ok
+    ? await readJson<PageResponse<Timesheet>>(response)
+    : { content: [], page: 0, size: PAGE_SIZE, totalElements: 0 };
+  const venues = venuesRes.ok ? await readJson<Venue[]>(venuesRes) : [];
+  const venueNames = Object.fromEntries(venues.map((venue) => [venue.id, venue.name]));
+  const current: Filters = { ...filters, org: org.id };
+  const lastPage = Math.max(0, Math.ceil(result.totalElements / PAGE_SIZE) - 1);
+  const filtered = Boolean(status || filters.venue || filters.from || filters.to);
+
   return (
     <DashboardPage title="Hours to review">
-      {rows.length === 0 ? (
-        <EmptyState title="Nothing to review" body="Submitted coach hours will land here." />
-      ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-          {rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div>
-                <p className="font-medium">
-                  {row.periodStart} → {row.periodEnd} · {row.minutesWorked} min
-                </p>
-                <p className="text-sm text-ink-muted">{row.status}</p>
-              </div>
-              <TimesheetReview timesheet={row} />
-            </li>
+      {orgs.length > 1 ? (
+        <nav aria-label="Choose club" className="flex flex-wrap gap-2">
+          {orgs.map((candidate) => (
+            <Link
+              key={candidate.id}
+              href={`/dashboard/club/timesheets?org=${candidate.id}`}
+              aria-current={candidate.id === org.id ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${
+                candidate.id === org.id ? "border-brand bg-brand text-ink" : "border-line bg-white"
+              }`}
+            >
+              {candidate.name}
+            </Link>
           ))}
-        </ul>
+        </nav>
+      ) : null}
+
+      <form
+        action="/dashboard/club/timesheets"
+        className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+      >
+        <input type="hidden" name="org" value={org.id} />
+        <label className="text-sm font-medium">
+          Status
+          <select
+            name="status"
+            defaultValue={status ?? ""}
+            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
+          >
+            <option value="">All</option>
+            {STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value.charAt(0) + value.slice(1).toLowerCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium">
+          Venue
+          <select
+            name="venue"
+            defaultValue={filters.venue ?? ""}
+            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
+          >
+            <option value="">All</option>
+            {venues.map((venue) => (
+              <option key={venue.id} value={venue.id}>
+                {venue.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium">
+          From
+          <input
+            name="from"
+            type="date"
+            defaultValue={isDate(filters.from) ? filters.from : ""}
+            className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
+          />
+        </label>
+        <label className="text-sm font-medium">
+          To
+          <input
+            name="to"
+            type="date"
+            defaultValue={isDate(filters.to) ? filters.to : ""}
+            className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
+          />
+        </label>
+        <div className="flex items-end gap-2">
+          <button type="submit" className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-ink">
+            Filter
+          </button>
+          {filtered ? (
+            <Link
+              href={`/dashboard/club/timesheets?org=${org.id}`}
+              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium"
+            >
+              Clear
+            </Link>
+          ) : null}
+        </div>
+      </form>
+
+      {result.content.length === 0 ? (
+        <EmptyState
+          title={filtered ? "No hours match these filters" : "Nothing to review"}
+          body={filtered ? "Try a wider date range or another status." : "Submitted coach hours will land here."}
+        />
+      ) : (
+        <ClubHoursList organizationId={org.id} rows={result.content} venueNames={venueNames} />
       )}
+
+      {lastPage > 0 ? (
+        <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 text-sm">
+          {page > 0 ? (
+            <Link
+              href={hrefWith(current, { page: String(page - 1) })}
+              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 font-medium"
+            >
+              Previous
+            </Link>
+          ) : null}
+          <span className="text-ink-muted">
+            Page {page + 1} of {lastPage + 1} · {result.totalElements} entries
+          </span>
+          {page < lastPage ? (
+            <Link
+              href={hrefWith(current, { page: String(page + 1) })}
+              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 font-medium"
+            >
+              Next
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </DashboardPage>
   );
 }

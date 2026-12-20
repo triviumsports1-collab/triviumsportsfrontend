@@ -1,0 +1,40 @@
+import { DashboardPage } from "@/components/saas/dashboard-page";
+import { EmptyState } from "@/components/saas/empty-state";
+import { CreditNoteList, FinanceInvoiceList } from "@/components/saas/finance-invoices";
+import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import type { CreditNote, FinanceInvoice } from "@/lib/api/types";
+import { FINANCE_ROLES } from "@/lib/auth/roles";
+
+export const dynamic = "force-dynamic";
+
+export default async function FinanceInvoicesPage() {
+  const me = await requireRoles(FINANCE_ROLES);
+  const creditsOn = me.features?.billingCreditNotes === true;
+  const [invoicesRes, creditsRes] = await Promise.all([
+    springFetch("/api/v1/finance/invoices"),
+    creditsOn ? springFetch("/api/v1/finance/credit-notes") : Promise.resolve(null),
+  ]);
+  const invoices = invoicesRes.ok ? await readJson<FinanceInvoice[]>(invoicesRes) : [];
+  const credits = creditsRes?.ok ? await readJson<CreditNote[]>(creditsRes) : [];
+  return (
+    <DashboardPage title="Invoices" wide>
+      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
+        {creditsOn
+          ? "An issued invoice is never edited. A credit is its own record and counts once a second finance person approves it. It does not refund money or change coach pay: make the refund separately."
+          : "The latest club invoices and whether each one reached the payment provider."}
+      </p>
+      {creditsOn && credits.length > 0 ? (
+        <>
+          <h2 className="text-lg font-semibold">Credits</h2>
+          <CreditNoteList rows={credits} />
+        </>
+      ) : null}
+      <h2 className="text-lg font-semibold">Club invoices</h2>
+      {invoices.length === 0 ? (
+        <EmptyState title="No invoices yet" body="Invoices appear here once a club's approved hours are invoiced." />
+      ) : (
+        <FinanceInvoiceList rows={invoices} creditsOn={creditsOn} />
+      )}
+    </DashboardPage>
+  );
+}

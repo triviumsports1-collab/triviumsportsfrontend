@@ -9,6 +9,9 @@ export type ProblemJson = {
   status?: number;
   detail?: string;
   errors?: ProblemError[];
+  /** Set when a local time happens twice (clocks moved back); the user picks one offset. */
+  ambiguousOffsets?: string[];
+  field?: string;
 };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -33,6 +36,10 @@ export function parseProblem(value: unknown): ProblemJson | null {
     status: typeof value.status === "number" ? value.status : undefined,
     detail: typeof value.detail === "string" ? value.detail : undefined,
     errors,
+    ambiguousOffsets: Array.isArray(value.ambiguousOffsets)
+      ? value.ambiguousOffsets.filter((item): item is string => typeof item === "string")
+      : undefined,
+    field: typeof value.field === "string" ? value.field : undefined,
   };
 }
 

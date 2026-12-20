@@ -33,6 +33,17 @@ export function normalizeAccessToken(raw: string | undefined): string | undefine
   return token || undefined;
 }
 
+/** Seconds until the access token runs out. Display and timing only: Spring verifies the token. */
+export async function accessSecondsLeft(): Promise<number> {
+  const payload = (await readAccessToken())?.split(".")[1];
+  try {
+    const { exp } = JSON.parse(Buffer.from(payload ?? "", "base64url").toString("utf8")) as { exp?: number };
+    return Math.max(0, Math.floor((exp ?? 0) - Date.now() / 1000));
+  } catch {
+    return 0;
+  }
+}
+
 export async function readRefreshToken(): Promise<string | undefined> {
   const jar = await cookies();
   return jar.get(REFRESH_COOKIE)?.value;

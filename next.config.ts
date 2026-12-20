@@ -25,6 +25,8 @@ if (process.env.NODE_ENV === "production") {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The development log would otherwise print action arguments, which include passwords and link secrets.
+  logging: { serverFunctions: false },
   trailingSlash: false,
   skipTrailingSlashRedirect: true,
   compress: true,
@@ -37,12 +39,20 @@ const nextConfig: NextConfig = {
         has: [{ type: "host", value: "(?<previewHost>.*\\.vercel\\.app)" }],
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      // Coach time: one location reading at clock in/out (coach hours) and setting a venue position (club venues).
+      // Later rules override earlier ones with the same key, so geolocation stays blocked everywhere else.
+      ...["/dashboard/coach/timesheets", "/dashboard/club/venues"].map((source) => ({
+        source,
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" }],
+      })),
     ];
   },
   async redirects() {
     return [
       { source: "/signin", destination: "/login", permanent: false },
       { source: "/sign-in", destination: "/login", permanent: false },
+      // There is no open sign-up: people enquire, then they are invited.
+      { source: "/register", destination: "/get-started", permanent: false },
     ];
   },
   async rewrites() {

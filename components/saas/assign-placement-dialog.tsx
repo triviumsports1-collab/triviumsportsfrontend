@@ -2,13 +2,24 @@
 
 import { useEffect, useId, useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
-import type { Organization, PipelineApplication } from "@/lib/api/types";
+import type { Organization } from "@/lib/api/types";
 import { assignPlacementAction } from "@/lib/saas/actions";
 import { initials } from "@/lib/saas/ats-stages";
 
 const fieldClass =
   "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink";
 const labelClass = "block text-sm font-medium text-ink";
+
+/** A hired applicant, or a coach from the directory who has no application here. */
+export type PlacementCandidate = {
+  id: string;
+  applicantUserId: string | null;
+  displayName: string | null;
+  jobId?: string;
+  jobTitle?: string;
+  organizationId?: string | null;
+  organizationName?: string;
+};
 
 export function AssignPlacementDialog({
   open,
@@ -18,7 +29,7 @@ export function AssignPlacementDialog({
   onAssigned,
 }: {
   open: boolean;
-  candidate: PipelineApplication | null;
+  candidate: PlacementCandidate | null;
   organizations: Organization[];
   onClose: () => void;
   onAssigned: () => void;
@@ -111,7 +122,9 @@ export function AssignPlacementDialog({
           <div className="min-w-0">
             <p className="truncate font-medium text-ink">{candidate.displayName || "Candidate"}</p>
             <p className="truncate text-xs text-ink-muted">
-              {candidate.jobTitle} · {candidate.organizationName || "Club to confirm"}
+              {candidate.jobTitle
+                ? `${candidate.jobTitle} · ${candidate.organizationName || "Club to confirm"}`
+                : "Coach account"}
             </p>
           </div>
         </div>
@@ -127,7 +140,7 @@ export function AssignPlacementDialog({
           <ProblemAlert detail={detail} fieldErrors={fields} />
           {!ready ? (
             <p className="rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink-muted">
-              Guest applicant — create a coach account for this person before assigning a club.
+              Guest applicant — invite this person as a coach first. You can assign a club once they have accepted.
             </p>
           ) : null}
           <label className={labelClass} hidden={step !== 1}>

@@ -4,14 +4,24 @@ import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 import type { PayrollRun } from "@/lib/api/types";
 
+/** These rows are records. No status here means money was moved by this system. */
+const STATUS_TEXT: Record<PayrollRun["status"], string> = {
+  PENDING: "Recorded, pay outside the system",
+  PROCESSED: "Recorded as processed (no money moved here)",
+  FAILED: "Needs attention",
+};
+
 export default async function FinancePage() {
-  await requireRoles(FINANCE_ROLES);
+  const me = await requireRoles(FINANCE_ROLES);
   const response = await springFetch("/api/v1/payroll/runs");
   const runs = response.ok ? await readJson<PayrollRun[]>(response) : [];
   return (
     <DashboardPage title="Remittance runs">
       <p className="text-sm text-ink-muted">
         Live money movement stays off until dual-control flags and MFA are enabled on the API.
+        {me.features?.payPayouts === true
+          ? " Hours recorded in the pay ledger are paid through Payouts and no longer create a run here."
+          : ""}
       </p>
       {runs.length === 0 ? (
         <EmptyState title="No runs yet" body="Paid club invoices create remittance rows at coach pay amounts." />
@@ -19,9 +29,7 @@ export default async function FinancePage() {
         <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
           {runs.map((run) => (
             <li key={run.id} className="flex justify-between px-4 py-3 text-sm">
-              <span>
-                {run.status} · live={String(run.liveMoneyEnabled)}
-              </span>
+              <span>{STATUS_TEXT[run.status]}</span>
               <span className="tabular-nums">
                 {(run.totalPayCents / 100).toFixed(2)} {run.currency}
               </span>

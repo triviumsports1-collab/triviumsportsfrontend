@@ -27,6 +27,7 @@ export function AtsWorkspace({
   selectedId,
   path,
   showPlacement,
+  canInvite = false,
   toolbar,
   initialQuery = "",
   initialStage = "",
@@ -40,6 +41,7 @@ export function AtsWorkspace({
   selectedId?: string;
   path: string;
   showPlacement: boolean;
+  canInvite?: boolean;
   toolbar?: ReactNode;
   initialQuery?: string;
   initialStage?: string;
@@ -400,6 +402,7 @@ export function AtsWorkspace({
           detail={detail}
           organizations={organizations}
           showPlacement={showPlacement}
+          canInvite={canInvite}
           busy={busy}
           setBusy={setBusy}
           detailText={detailText}

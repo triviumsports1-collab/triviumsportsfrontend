@@ -27,13 +27,26 @@ export default async function ClubInvoicesPage() {
       ) : (
         <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
           {invoices.map((invoice) => (
-            <li key={invoice.id} className="flex justify-between px-4 py-3 text-sm">
-              <span>
-                {invoice.periodStart} → {invoice.periodEnd} · {invoice.status}
-              </span>
-              <span className="tabular-nums font-medium">
-                {(invoice.totalCents / 100).toFixed(2)} {invoice.currency}
-              </span>
+            <li key={invoice.id} className="grid gap-1 px-4 py-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span>
+                  {invoice.periodStart} → {invoice.periodEnd} · {invoice.status}
+                </span>
+                <span className="tabular-nums font-medium">
+                  {(invoice.totalCents / 100).toFixed(2)} {invoice.currency}
+                </span>
+              </div>
+              {invoice.deliveryStatus && ["PENDING", "SENDING", "FAILED"].includes(invoice.deliveryStatus) ? (
+                <p className="text-ink-muted">Saved. The payment link follows shortly; nothing to do on your side.</p>
+              ) : null}
+              {invoice.credits?.map((credit) => (
+                <p key={credit.id} className="flex justify-between gap-3 text-ink-muted">
+                  <span>Credit: {credit.reason}</span>
+                  <span className="tabular-nums">
+                    −{(credit.amountCents / 100).toFixed(2)} {invoice.currency}
+                  </span>
+                </p>
+              ))}
             </li>
           ))}
         </ul>

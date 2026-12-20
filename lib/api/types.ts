@@ -7,6 +7,175 @@ export type Me = {
   status: string;
   emailVerified: boolean;
   mfaRequired: boolean;
+  /** Held back until two-step sign-in is set up: only /dashboard/security works. */
+  mfaPending?: boolean;
+  /** Server feature flags (coach time). Missing keys mean off. */
+  features?: MeFeatures;
+};
+
+export type MeFeatures = {
+  timeRequirePlacement?: boolean;
+  timeTimedEntries?: boolean;
+  timeRequireVerifiedOrg?: boolean;
+  /** Clock in / clock out (per pilot club; see CoachVenue.clockEnabled). */
+  timeClock?: boolean;
+  timeLocationCheck?: boolean;
+  timeQr?: boolean;
+  /** A screen at the venue showing a changing QR code. */
+  timeVenueScreen?: boolean;
+  /** Clock events saved on the phone without signal. */
+  timeOfflineClock?: boolean;
+  billingCreditNotes?: boolean;
+  /** AI text drafts for ops. */
+  aiDrafts?: boolean;
+  /** Withdraw, dispute and the ops review queue. */
+  timeReviewWorkflow?: boolean;
+  /** Rates, pay periods, the pay ledger and coach earnings. */
+  payLedger?: boolean;
+  /** Payout batches, reconciliation and coach payment status. */
+  payPayouts?: boolean;
+  /** Inviting clubs, their staff and coaches by email. */
+  invitations?: boolean;
+};
+
+/** A club venue with its IANA time zone. */
+export type Venue = {
+  id: string;
+  organizationId: string;
+  name: string;
+  addressText: string | null;
+  timeZone: string;
+  latitude: number | null;
+  longitude: number | null;
+  checkRadiusM: number;
+  active: boolean;
+  /** Ask clocking coaches for one location reading (needs coordinates). */
+  locationCheckEnabled?: boolean;
+  qrMode?: "OFF" | "STATIC" | "ROTATING";
+  qrRotatedAt?: string | null;
+};
+
+/** The link to open on a venue's screen. Shown once. */
+export type VenueScreenLink = { locationId: string; screenUrl: string; issuedAt: string };
+
+export type AiDraft = {
+  id: string;
+  kind: "ENTRY_SUMMARY" | "DISPUTE_REPLY" | "CLUB_DIGEST";
+  status: "DRAFT" | "ACCEPTED" | "DISCARDED";
+  text: string;
+};
+
+export type InvoiceDeliveryStatus = "NOT_NEEDED" | "PENDING" | "SENDING" | "SYNCED" | "FAILED";
+
+/** An invoice of any club, for finance. */
+export type FinanceInvoice = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  status: "DRAFT" | "ISSUED" | "PAID" | "PAST_DUE" | "VOID";
+  currency: string;
+  totalCents: number;
+  creditedCents: number;
+  periodStart: string;
+  periodEnd: string;
+  issuedAt: string | null;
+  deliveryStatus: InvoiceDeliveryStatus;
+  deliveryError: string | null;
+};
+
+export type CreditNote = {
+  id: string;
+  invoiceId: string;
+  organizationId: string;
+  organizationName: string;
+  amountCents: number;
+  currency: string;
+  reason: string;
+  status: "REQUESTED" | "APPROVED" | "REJECTED";
+  requestedAt: string;
+  requestedByMe: boolean;
+  decidedAt: string | null;
+  decisionNote: string | null;
+};
+
+/** A freshly issued venue QR code. Shown once. */
+export type QrRotateResult = {
+  locationId: string;
+  token: string;
+  checkInUrl: string;
+  /** The check-in link as an SVG QR code, made by the server. */
+  qrSvg: string;
+  rotatedAt: string;
+};
+
+/** A venue a coach may log hours at, for one of their placements (`GET /api/v1/me/locations`). */
+export type CoachVenue = {
+  placementId: string;
+  organizationId: string;
+  locationId: string;
+  name: string;
+  timeZone: string;
+  clockEnabled?: boolean;
+  locationCheck?: boolean;
+  qrRequired?: boolean;
+};
+
+export type ClockSessionStatus = "OPEN" | "NEEDS_CLOCK_OUT" | "CLOSED" | "ABANDONED";
+
+/** A coach's clock (`/api/v1/me/clock/*`). No location data. */
+export type ClockSession = {
+  id: string;
+  organizationId: string;
+  placementId: string;
+  locationId: string;
+  locationName: string | null;
+  shiftId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  timeZone: string;
+  status: ClockSessionStatus;
+  timesheetId: string | null;
+  version: number;
+  flags: string[];
+};
+
+export type LocationConsent = {
+  granted: boolean;
+  policyVersion: string | null;
+  grantedAt: string | null;
+  currentPolicyVersion: string;
+};
+
+/** One item in the ops time queue (`GET /api/v1/ops/time/exceptions`). */
+export type TimeException = {
+  kind: "DISPUTED" | "OVERDUE" | "FLAGGED" | "OPEN_CLOCK";
+  timesheetId: string | null;
+  clockSessionId: string | null;
+  organizationId: string;
+  organizationName: string | null;
+  coachUserId: string;
+  coachDisplayName: string | null;
+  status: string;
+  flags: string[];
+  since: string | null;
+  version: number | null;
+};
+
+/** Verification detail for ops. Metres only; coordinates are never stored. */
+export type VerificationCheckResult = {
+  id: string;
+  kind: "SCHEDULE" | "LOCATION_IN" | "LOCATION_OUT" | "QR_IN" | "DEVICE_TIME";
+  result: "PASS" | "FAIL" | "SKIPPED" | "UNAVAILABLE" | "DECLINED";
+  distanceM: number | null;
+  accuracyM: number | null;
+  detailCode: string | null;
+  createdAt: string;
+};
+
+export type BulkApproveResult = {
+  approved: number;
+  failed: number;
+  results: { id: string; ok: boolean; status: string | null; version: number | null; error: string | null }[];
 };
 
 export type Organization = {
@@ -16,6 +185,7 @@ export type Organization = {
   city: string | null;
   state: string | null;
   verificationStatus?: string;
+  defaultTimeZone?: string | null;
 };
 
 export type JobPosting = {
@@ -58,9 +228,15 @@ export type OpsPlacement = {
 export type Placement = {
   id: string;
   organizationId: string;
+  /** Present on the coach's own placements (`GET /api/v1/me/placements`). */
+  organizationName?: string | null;
   coachUserId: string;
   billRate?: number;
   payRate?: number;
+  currency?: string;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  status?: "ACTIVE" | "ENDED";
 };
 
 export type Timesheet = {
@@ -74,8 +250,36 @@ export type Timesheet = {
   minutesWorked: number;
   notes: string | null;
   rejectionReason: string | null;
-  status: "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "LOCKED";
+  status: TimesheetStatus;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  /** Coach display name, included on club and ops views when the coach has a profile. */
+  coachDisplayName?: string | null;
+  /** LEGACY_PERIOD rows have dates and minutes only; MANUAL/CLOCK rows have exact times. */
+  entryKind?: "LEGACY_PERIOD" | "MANUAL" | "CLOCK";
+  locationId?: string | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  breakMinutes?: number;
+  timeZone?: string | null;
+  workDate?: string | null;
+  version?: number;
+  /** Verification flags for the reviewer. Facts, never a block. */
+  flags?: string[];
+  reviewMode?: "CLUB" | "ON_BEHALF" | null;
+  reviewNote?: string | null;
+  disputeReason?: string | null;
+  clockSessionId?: string | null;
 };
+
+export type TimesheetStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "APPROVED"
+  | "REJECTED"
+  | "LOCKED"
+  | "DISPUTED"
+  | "WITHDRAWN";
 
 export type Shift = {
   id: string;
@@ -96,6 +300,12 @@ export type Invoice = {
   totalCents: number;
   periodStart: string;
   periodEnd: string;
+  /** Approved hours left off this invoice because they are not linked to a placement of this club. */
+  skippedTimesheetIds?: string[];
+  deliveryStatus?: InvoiceDeliveryStatus;
+  /** Approved credits. The total above never changes. */
+  creditedCents?: number;
+  credits?: { id: string; amountCents: number; reason: string; creditedAt: string }[];
 };
 
 export type VisaPathway = "F_1" | "OPT" | "O_1" | "P_1";
@@ -204,10 +414,80 @@ export type OpsVisaRow = {
   disclaimer: string;
 };
 
+/** ADMIN, STAFF and BILLING join a club; COACH joins without one. */
+export type InvitationAccess = "ADMIN" | "STAFF" | "BILLING" | "COACH";
+
+export type Invitation = {
+  id: string;
+  access: InvitationAccess;
+  organizationId: string | null;
+  organizationName: string | null;
+  /** Null once erased, 90 days after the invitation ended. */
+  email: string | null;
+  name: string | null;
+  status: InvitationStatus;
+  canSendAgain: boolean;
+  invitedBy: string;
+  createdAt: string;
+  expiresAt: string;
+  lastSentAt: string | null;
+  acceptedAt: string | null;
+};
+
+export type InvitationStatus =
+  | "AWAITING_APPROVAL"
+  | "SENDING"
+  | "SENT"
+  | "NOT_SENT"
+  | "EXPIRED"
+  | "ACCEPTED"
+  | "CANCELLED";
+
+export type StaffAccess = "TRIVIUM_OPS" | "TRIVIUM_FINANCE" | "PLATFORM_ADMIN" | "SUPER_ADMIN";
+
+export type StaffAccount = {
+  id: string;
+  email: string;
+  role: Role;
+  status: "ACTIVE" | "DISABLED";
+  /** The reader's own account. */
+  you: boolean;
+  canDisable: boolean;
+  createdAt: string;
+};
+
+export type StaffInvitation = {
+  id: string;
+  access: StaffAccess;
+  /** Null once erased, 90 days after the invitation ended. */
+  email: string | null;
+  name: string | null;
+  status: InvitationStatus;
+  /** It waits for approval and someone else asked for it. */
+  canApprove: boolean;
+  canSendAgain: boolean;
+  invitedBy: string | null;
+  approvedBy: string | null;
+  withoutApproval: "BOOTSTRAP" | "ONLY_SUPER_ADMIN" | null;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+};
+
+export type ClubPerson = {
+  userId: string;
+  email: string;
+  role: Role;
+  memberRole: "CLUB_ADMIN" | "CLUB_STAFF";
+  active: boolean;
+  removable: boolean;
+};
+
 export type OpsDirectory = {
   coaches: Array<{
     id: string;
     email: string;
+    displayName: string | null;
     role: Role;
     status: string;
     createdAt: string;
@@ -267,10 +547,236 @@ export type PayrollRun = {
   currency: string;
 };
 
+export type MfaStatus = {
+  available: boolean;
+  required: boolean;
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+};
+
+export type MfaSetup = { secret: string; qrSvg: string };
+
 export type AuthSessionBody = {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
   role: Role;
   publicId: string;
+};
+
+// ---------------------------------------------------------------- pay ledger (Phase 3)
+
+/** One effective-dated rate. Finance only; never sent to ops, clubs or coaches. */
+export type PlacementRate = {
+  id: string;
+  placementId: string;
+  effectiveFrom: string;
+  payMinorPerHour: number;
+  billMinorPerHour: number;
+  currency: string;
+  reason: string;
+  createdAt: string;
+  current: boolean;
+};
+
+/** A total in one currency. Totals in different currencies are never added together. */
+export type CurrencyTotal = {
+  currency: string;
+  minutes: number;
+  amountMinor: number;
+  entries: number;
+};
+
+export type PayPeriodStatus = "OPEN" | "CLOSED" | "LOCKED";
+
+export type PayPeriod = {
+  id: string;
+  startsOn: string;
+  endsOn: string;
+  status: PayPeriodStatus;
+  timeZone: string;
+  submitCutoff: string;
+  closesAt: string;
+  closedAt: string | null;
+  lockedAt: string | null;
+  totals: CurrencyTotal[];
+};
+
+export type LedgerEntryType = "EARNING" | "REVERSAL" | "ADJUSTMENT" | "CONVERSION_OUT" | "CONVERSION_IN";
+export type AdjustmentKind = "MINUTES" | "RATE" | "AMOUNT";
+
+export type LedgerEntry = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  placementId: string | null;
+  organizationId: string;
+  timesheetId: string | null;
+  workDate: string | null;
+  payPeriodId: string;
+  entryType: LedgerEntryType;
+  source: "REVIEW" | "MANUAL" | "LEGACY";
+  adjustmentKind: AdjustmentKind | null;
+  minutes: number;
+  rateMinorPerHour: number | null;
+  currency: string;
+  amountMinor: number;
+  late: boolean;
+  reason: string | null;
+  createdAt: string;
+};
+
+export type PayAdjustment = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  placementId: string;
+  organizationId: string;
+  timesheetId: string | null;
+  kind: AdjustmentKind;
+  newMinutes: number | null;
+  newRateMinorPerHour: number | null;
+  minutes: number;
+  rateMinorPerHour: number | null;
+  /** Null for ops when it would reveal the pay rate. */
+  amountMinor: number | null;
+  currency: string;
+  reason: string;
+  status: "PROPOSED" | "APPROVED" | "REJECTED";
+  proposedByUserId: string;
+  proposedAt: string;
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  ledgerEntryId: string | null;
+  version: number;
+  proposedByMe: boolean;
+};
+
+/** A coach's gross earnings from the ledger (`GET /api/v1/me/earnings`). No bill rate, no margin. */
+export type CoachEarnings = {
+  totals: CurrencyTotal[];
+  periods: { id: string; startsOn: string; endsOn: string; status: PayPeriodStatus }[];
+  lines: {
+    id: string;
+    entryType: LedgerEntryType;
+    adjustmentKind: AdjustmentKind | null;
+    timesheetId: string | null;
+    clubName: string | null;
+    workDate: string | null;
+    payPeriodId: string | null;
+    minutes: number;
+    payRateMinorPerHour: number | null;
+    currency: string;
+    amountMinor: number;
+    late: boolean;
+    legacy: boolean;
+    reason: string | null;
+    createdAt: string;
+  }[];
+  /** Payments from approved batches, newest first. Failed and returned amounts are still owed. */
+  payouts: {
+    id: string;
+    periodStartsOn: string;
+    periodEndsOn: string;
+    currency: string;
+    amountMinor: number;
+    state: "PROCESSING" | "PAID" | "FAILED" | "RETURNED";
+    paidAt: string | null;
+  }[];
+};
+
+export type PayoutBatchStatus = "CALCULATED" | "APPROVED" | "EXPORTED" | "PAID" | "PARTIALLY_PAID" | "CANCELLED";
+export type PayoutLineStatus = "PENDING" | "PAID" | "FAILED" | "RETURNED" | "CANCELLED";
+
+/** A coach balance below zero: neither paid nor deducted until finance decides. */
+export type HeldBalance = {
+  coachUserId: string;
+  coachName: string | null;
+  currency: string;
+  amountMinor: number;
+};
+
+export type PayoutLine = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  minutes: number;
+  amountMinor: number;
+  deductionsMinor: number;
+  status: PayoutLineStatus;
+  externalReference: string | null;
+  paidAt: string | null;
+  failedAt: string | null;
+  failureReason: string | null;
+};
+
+/** One payout calculation (`/api/v1/payout-batches`). `lines` and `held` are empty in lists. */
+export type PayoutBatch = {
+  id: string;
+  payPeriodId: string;
+  periodStartsOn: string;
+  periodEndsOn: string;
+  currency: string;
+  runNo: number;
+  status: PayoutBatchStatus;
+  totalMinor: number;
+  lineCount: number;
+  pendingCount: number;
+  calculatedAt: string;
+  calculatedByMe: boolean;
+  approvedAt: string | null;
+  approvedByMe: boolean;
+  exportedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  lines: PayoutLine[];
+  held: HeldBalance[];
+};
+
+/** A period's hours, ledger, payouts and billing side by side (`GET /api/v1/finance/reconciliation`). */
+export type Reconciliation = {
+  payPeriodId: string;
+  periodStatus: PayPeriodStatus;
+  currencies: ReconciliationCurrency[];
+};
+
+export type ReconciliationCurrency = {
+  currency: string;
+  ledgerMinutes: number;
+  earnedMinor: number;
+  previousProcessMinor: number;
+  needsReviewMinor: number;
+  awaitingApprovalMinor: number;
+  approvedUnpaidMinor: number;
+  paidMinor: number;
+  toCalculateMinor: number;
+  toCalculateCoaches: number;
+  heldMinor: number;
+  differenceMinor: number;
+  approvedEntries: number;
+  approvedMinutes: number;
+  mismatchedEntries: number;
+  billExpectedMinor: number;
+  billedMinor: number;
+  notInvoicedEntries: number;
+  balanced: boolean;
+  held: HeldBalance[];
+  heldEarlier: HeldBalance[];
+  /** Missing from a backend older than this screen. */
+  billingGaps?: BillingGap[];
+  openBatchId: string | null;
+};
+
+/** Pay was corrected, but the club is still billed for the approved minutes. Below zero: billed too much. */
+export type BillingGap = {
+  timesheetId: string;
+  coachName: string | null;
+  clubName: string | null;
+  workDate: string;
+  paidMinutes: number;
+  billedMinutes: number;
+  invoiced: boolean;
+  amountMinor: number;
 };

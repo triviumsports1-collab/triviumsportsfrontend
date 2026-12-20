@@ -1,0 +1,75 @@
+import { DashboardPage } from "@/components/saas/dashboard-page";
+import { EmptyState } from "@/components/saas/empty-state";
+import { LedgerOff } from "@/components/saas/ledger-off";
+import { RateForm } from "@/components/saas/rate-form";
+import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import type { OpsPlacement, Organization, PlacementRate } from "@/lib/api/types";
+import { FINANCE_ROLES } from "@/lib/auth/roles";
+import { formatRate } from "@/lib/saas/money";
+
+export const dynamic = "force-dynamic";
+
+export default async function RatesPage() {
+  const me = await requireRoles(FINANCE_ROLES);
+  if (me.features?.payLedger !== true) {
+    return (
+      <DashboardPage title="Rates">
+        <LedgerOff />
+      </DashboardPage>
+    );
+  }
+  const [orgsRes, placementsRes] = await Promise.all([
+    springFetch("/api/v1/organizations"),
+    springFetch("/api/v1/placements"),
+  ]);
+  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  const placements = placementsRes.ok ? await readJson<OpsPlacement[]>(placementsRes) : [];
+  const names = new Map(orgs.map((org) => [org.id, org.name]));
+  const rates = await Promise.all(
+    placements.map(async (placement) => {
+      const response = await springFetch(`/api/v1/placements/${placement.id}/rates`);
+      return response.ok ? await readJson<PlacementRate[]>(response) : [];
+    }),
+  );
+  return (
+    <DashboardPage title="Rates" wide>
+      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
+        Each rate applies from its date. Hours use the rate in force on the day their work started, frozen when they
+        are approved. Rates are never edited: a change is a new rate.
+      </p>
+      {placements.length === 0 ? (
+        <EmptyState title="No placements" body="Rates appear once coaches are placed at clubs." />
+      ) : (
+        <ul className="grid gap-3">
+          {placements.map((placement, index) => (
+            <li key={placement.id} className="grid gap-2 rounded-2xl border border-line bg-white p-4 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-semibold">{names.get(placement.organizationId) ?? "Club"}</span>
+                <span className="text-ink-muted">
+                  Coach {placement.coachUserId.slice(0, 8)}… · {placement.startsOn ?? "—"} → {placement.endsOn ?? "open"} ·{" "}
+                  {placement.status}
+                </span>
+              </div>
+              <ul className="divide-y divide-line rounded-xl border border-line">
+                {rates[index].map((rate) => (
+                  <li key={rate.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
+                    <span>
+                      From {rate.effectiveFrom}
+                      {rate.current ? <span className="ml-2 font-semibold">(in force today)</span> : null}
+                      <span className="block text-xs text-ink-muted">{rate.reason}</span>
+                    </span>
+                    <span className="tabular-nums">
+                      Coach {formatRate(rate.payMinorPerHour, rate.currency)} · Club{" "}
+                      {formatRate(rate.billMinorPerHour, rate.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {placement.status === "ACTIVE" ? <RateForm placementId={placement.id} startsOn={placement.startsOn} /> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </DashboardPage>
+  );
+}

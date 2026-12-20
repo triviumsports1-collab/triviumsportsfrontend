@@ -32,10 +32,12 @@ function isActive(pathname: string, href: string, audience: string | null) {
 export function OpsWorkspace({
   email,
   role,
+  invitations = false,
   children,
 }: {
   email: string;
   role: Role;
+  invitations?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -48,9 +50,15 @@ export function OpsWorkspace({
       ? [
           { href: "/dashboard/admin/forms", label: "Forms" },
           { href: "/dashboard/finance", label: "Finance" },
+          { href: "/dashboard/admin/staff", label: "Staff" },
         ]
       : [];
-  const links = [...coreLinks, ...extra];
+  extra.push({ href: "/dashboard/security", label: "Security" });
+  const links = [
+    ...coreLinks,
+    ...(invitations ? [{ href: "/dashboard/ops/invitations", label: "Invitations" }] : []),
+    ...extra,
+  ];
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });

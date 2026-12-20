@@ -64,7 +64,7 @@ export function ConvertLeadButton({
     <>
       <button
         type="button"
-        className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm font-semibold text-ink hover:border-brand"
+        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-line px-3 text-sm font-semibold text-ink hover:border-brand"
         onClick={() => setOpen(true)}
       >
         Move to hiring

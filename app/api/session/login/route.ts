@@ -1,20 +1,9 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { parseProblem } from "@/lib/api/problem";
+import { isRecord, parseProblem } from "@/lib/api/problem";
 import type { AuthSessionBody } from "@/lib/api/types";
-import {
-  ACCESS_COOKIE,
-  REFRESH_COOKIE,
-  accessCookieOptions,
-  cookieSecureFromUrl,
-  refreshCookieOptions,
-} from "@/lib/auth/cookies";
+import { MFA_COOKIE, cookieSecureFromUrl, mfaCookieOptions } from "@/lib/auth/cookies";
+import { clientIpHeaders, signedInResponse } from "@/lib/auth/session-response";
 import { resolveSpringBase } from "@/lib/api/spring-base";
-
-function ttlSeconds(expiresIn: unknown): number {
-  const value = typeof expiresIn === "number" && Number.isFinite(expiresIn) ? expiresIn : 900;
-  return Math.max(60, value);
-}
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { email?: string; password?: string };
@@ -24,7 +13,7 @@ export async function POST(request: Request) {
   // the browser; this handler wins over that rewrite for /api/session/login only.
   const response = await fetch(`${resolveSpringBase()}/api/v1/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
     body: JSON.stringify({ email: body.email, password: body.password }),
     cache: "no-store",
   });
@@ -34,16 +23,13 @@ export async function POST(request: Request) {
       status: response.status,
     });
   }
-  const session = payload as AuthSessionBody;
-  const secure = cookieSecureFromUrl(request.url);
-  const accessOpts = accessCookieOptions(ttlSeconds(session.expiresIn), secure);
-  const refreshOpts = refreshCookieOptions(secure);
-  const jar = await cookies();
-  jar.set(ACCESS_COOKIE, session.accessToken, accessOpts);
-  jar.set(REFRESH_COOKIE, session.refreshToken, refreshOpts);
-  const result = NextResponse.json({ role: session.role, publicId: session.publicId });
-  result.cookies.set(ACCESS_COOKIE, session.accessToken, accessOpts);
-  result.cookies.set(REFRESH_COOKIE, session.refreshToken, refreshOpts);
-  result.headers.set("Cache-Control", "no-store");
-  return result;
+  if (isRecord(payload) && payload.mfaRequired === true && typeof payload.challengeToken === "string") {
+    // The password was right but a code is still needed: keep the proof in an httpOnly cookie.
+    const result = NextResponse.json({ codeRequired: true });
+    const ttl = typeof payload.expiresIn === "number" ? payload.expiresIn : 300;
+    result.cookies.set(MFA_COOKIE, payload.challengeToken, mfaCookieOptions(ttl, cookieSecureFromUrl(request.url)));
+    result.headers.set("Cache-Control", "no-store");
+    return result;
+  }
+  return signedInResponse(payload as AuthSessionBody, request);
 }

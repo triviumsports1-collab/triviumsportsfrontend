@@ -1,10 +1,11 @@
 import { ConvertLeadButton } from "@/components/saas/convert-lead-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { InviteButton } from "@/components/saas/invite-button";
 import { LeadStatusForm } from "@/components/saas/lead-status-form";
 import { parseProblem } from "@/lib/api/problem";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
-import type { JobPosting, OpsLead, PageResponse } from "@/lib/api/types";
+import type { JobPosting, OpsLead, Organization, PageResponse } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
@@ -32,19 +33,52 @@ function receivedOn(value: string | undefined): string {
   return value.slice(0, 10);
 }
 
+/** Coaches and clubs can be invited straight from their enquiry. */
+function LeadInvite({ lead, clubs }: { lead: OpsLead; clubs: { id: string; name: string }[] }) {
+  const text = (key: string) => {
+    const value = lead.payload?.[key];
+    return typeof value === "string" ? value.trim() : "";
+  };
+  if (lead.audience === "COACH") {
+    return (
+      <InviteButton label="Invite coach" kind="coach" email={lead.email ?? ""} name={lead.displayName ?? ""} leadId={lead.id} />
+    );
+  }
+  if (lead.audience !== "CLUB") {
+    return null;
+  }
+  // The list shows "club · contact" as the name, which is all there is if the form had other questions.
+  const [shownClub = "", shownContact = ""] = (lead.displayName ?? "").split(" · ");
+  const [city = "", state = ""] = text("location").split(",").map((part) => part.trim());
+  return (
+    <InviteButton
+      label="Invite club"
+      kind="club"
+      email={lead.email ?? ""}
+      name={text("contactName") || shownContact}
+      leadId={lead.id}
+      clubs={clubs}
+      newClub={{ name: text("clubName") || shownClub, city, state }}
+    />
+  );
+}
+
 export default async function OpsLeadsPage({
   searchParams,
 }: {
   searchParams: Promise<{ audience?: string; leadId?: string }>;
 }) {
-  await requireRoles(OPS_ROLES);
+  const me = await requireRoles(OPS_ROLES);
+  const invitations = me.features?.invitations === true;
   const params = await searchParams;
   const audience = params.audience?.trim() ?? "";
   const query = audience ? `?audience=${encodeURIComponent(audience)}&size=200` : "?size=200";
-  const [listResponse, jobsRes] = await Promise.all([
+  const [listResponse, jobsRes, orgsRes] = await Promise.all([
     springFetch(`/api/v1/ops/leads${query}`),
     springFetch("/api/v1/ops/jobs?size=50"),
+    invitations ? springFetch("/api/v1/organizations") : null,
   ]);
+  const clubs = orgsRes?.ok ? (await readJson<Organization[]>(orgsRes)).map(({ id, name }) => ({ id, name })) : [];
   const publishedJobs = jobsRes.ok
     ? ((await readJson<PageResponse<JobPosting>>(jobsRes)).content ?? []).filter((job) => job.status === "PUBLISHED")
     : [];
@@ -149,7 +183,10 @@ export default async function OpsLeadsPage({
                     <td className="px-4 py-3">{row.status}</td>
                     <td className="px-4 py-3 tabular-nums text-ink-muted">{receivedOn(row.createdAt)}</td>
                     <td className="px-4 py-3">
-                      <ConvertLeadButton leadId={row.id} leadName={row.displayName || "this lead"} jobs={publishedJobs} />
+                      <div className="flex gap-2">
+                        <ConvertLeadButton leadId={row.id} leadName={row.displayName || "this lead"} jobs={publishedJobs} />
+                        {invitations ? <LeadInvite lead={row} clubs={clubs} /> : null}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -176,6 +213,7 @@ export default async function OpsLeadsPage({
               <LeadStatusForm leadId={selected.id} current={selected.status} />
             </div>
             <ConvertLeadButton leadId={selected.id} leadName={selected.displayName || "this lead"} jobs={publishedJobs} />
+            {invitations ? <LeadInvite lead={selected} clubs={clubs} /> : null}
           </div>
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             {Object.entries(selected.payload ?? {}).map(([key, value]) => (

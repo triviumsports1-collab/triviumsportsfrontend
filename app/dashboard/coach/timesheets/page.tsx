@@ -1,24 +1,112 @@
+import { ClockCard, type ClockPlacementOption } from "@/components/saas/clock-card";
+import { CoachEntryActions } from "@/components/saas/coach-entry-actions";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { SubmitTimesheetButton, TimesheetForm } from "@/components/saas/timesheet-form";
+import { FlagBadges } from "@/components/saas/flag-badges";
+import { TimedEntryForm, type TimedPlacementOption } from "@/components/saas/timed-entry-form";
+import { SubmitTimesheetButton, TimesheetForm, type TimesheetTarget } from "@/components/saas/timesheet-form";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
-import type { Organization, Placement, Timesheet } from "@/lib/api/types";
+import type { ClockSession, CoachVenue, LocationConsent, Organization, Placement, Timesheet } from "@/lib/api/types";
+import { describeHours } from "@/lib/saas/time-format";
 
-export default async function CoachTimesheetsPage() {
-  await requireRoles(["COACH"]);
-  const [timesheetsRes, placementsRes, orgsRes] = await Promise.all([
-    springFetch("/api/v1/me/timesheets"),
+function isActive(placement: Placement, today: string): boolean {
+  if (placement.status && placement.status !== "ACTIVE") return false;
+  if (placement.startsOn && placement.startsOn > today) return false;
+  if (placement.endsOn && placement.endsOn < today) return false;
+  return true;
+}
+
+const STATUS_TEXT: Record<Timesheet["status"], string> = {
+  DRAFT: "Draft",
+  SUBMITTED: "Waiting for the club",
+  APPROVED: "Approved",
+  REJECTED: "Sent back",
+  LOCKED: "Invoiced",
+  DISPUTED: "Disputed, with Trivium",
+  WITHDRAWN: "Withdrawn",
+};
+
+export default async function CoachTimesheetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ venue?: string; qr?: string }>;
+}) {
+  const me = await requireRoles(["COACH"]);
+  const timed = me.features?.timeTimedEntries === true;
+  const clock = timed && me.features?.timeClock === true;
+  const workflow = me.features?.timeReviewWorkflow === true;
+  const { venue: qrVenue, qr: qrToken } = await searchParams;
+  const [timesheetsRes, placementsRes, orgsRes, venuesRes, clockRes, consentRes] = await Promise.all([
+    springFetch("/api/v1/me/timesheets/search?size=100"),
     springFetch("/api/v1/me/placements"),
     springFetch("/api/v1/organizations"),
+    timed ? springFetch("/api/v1/me/locations") : Promise.resolve(null),
+    clock ? springFetch("/api/v1/me/clock/current") : Promise.resolve(null),
+    clock && me.features?.timeLocationCheck ? springFetch("/api/v1/me/location-consent") : Promise.resolve(null),
   ]);
-  const timesheets = timesheetsRes.ok ? await readJson<Timesheet[]>(timesheetsRes) : [];
+  const currentClock = clockRes?.ok && clockRes.status !== 204 ? await readJson<ClockSession>(clockRes) : null;
+  const consent = consentRes?.ok ? await readJson<LocationConsent>(consentRes) : null;
+  const timesheets = timesheetsRes.ok ? (await readJson<{ content: Timesheet[] }>(timesheetsRes)).content : [];
   const placements = placementsRes.ok ? await readJson<Placement[]>(placementsRes) : [];
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  const organizationId = placements[0]?.organizationId ?? orgs[0]?.id;
+  const venues = venuesRes?.ok ? await readJson<CoachVenue[]>(venuesRes) : [];
+  const venueName = new Map(venues.map((venue) => [venue.locationId, venue.name]));
+
+  const today = new Date().toISOString().slice(0, 10);
+  const placementTargets: TimesheetTarget[] = placements
+    .filter((placement) => isActive(placement, today))
+    .map((placement) => ({
+      key: `placement:${placement.id}`,
+      organizationId: placement.organizationId,
+      placementId: placement.id,
+      label: placement.organizationName ?? orgs.find((org) => org.id === placement.organizationId)?.name ?? "Club placement",
+    }));
+  // Legacy fallback while the API does not yet require a placement: clubs the coach belongs to.
+  const targets: TimesheetTarget[] =
+    placementTargets.length > 0
+      ? placementTargets
+      : orgs.map((org) => ({ key: `org:${org.id}`, organizationId: org.id, label: org.name }));
+  const clubName = new Map<string, string>();
+  for (const target of targets) clubName.set(target.organizationId, target.label);
+  // Timed entries need a real placement; ended placements stay listed while their end date allows hours.
+  const timedOptions: TimedPlacementOption[] = placements
+    .filter((placement) => venues.some((venue) => venue.placementId === placement.id) || placement.status === "ACTIVE")
+    .map((placement) => ({
+      placementId: placement.id,
+      organizationId: placement.organizationId,
+      label: placementTargets.find((target) => target.placementId === placement.id)?.label
+        ?? placement.organizationName
+        ?? orgs.find((org) => org.id === placement.organizationId)?.name
+        ?? "Club placement",
+    }));
+
+  const clockPlacements: ClockPlacementOption[] = timedOptions.map((option) => ({
+    placementId: option.placementId,
+    label: option.label,
+  }));
+  const qr = qrVenue && qrToken ? { venueId: qrVenue, token: qrToken } : null;
+
   return (
     <DashboardPage title="Hours">
-      {organizationId ? (
-        <TimesheetForm organizationId={organizationId} />
+      {clock ? (
+        <ClockCard
+          placements={clockPlacements}
+          venues={venues}
+          current={currentClock}
+          consent={consent}
+          qr={qr}
+          userId={me.publicId}
+          offline={me.features?.timeOfflineClock === true}
+        />
+      ) : null}
+      {timed ? (
+        timedOptions.length > 0 ? (
+          <TimedEntryForm placements={timedOptions} venues={venues} />
+        ) : (
+          <EmptyState title="No placement to log hours against" body="Hours can be saved once you are placed with a club." />
+        )
+      ) : targets.length > 0 ? (
+        <TimesheetForm targets={targets} />
       ) : (
         <EmptyState title="No club to log hours against" body="Hours can be saved once you are placed with a club." />
       )}
@@ -29,14 +117,22 @@ export default async function CoachTimesheetsPage() {
           {timesheets.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
-                <p className="font-medium">
-                  {row.periodStart} → {row.periodEnd}
-                </p>
+                <p className="font-medium">{describeHours(row)}</p>
                 <p className="text-sm text-ink-muted">
-                  {row.minutesWorked} min · {row.status}
+                  {clubName.get(row.organizationId) ? `${clubName.get(row.organizationId)} · ` : ""}
+                  {row.locationId && venueName.get(row.locationId) ? `${venueName.get(row.locationId)} · ` : ""}
+                  {STATUS_TEXT[row.status] ?? row.status}
+                  {row.entryKind === "CLOCK" ? " · clocked" : ""}
                 </p>
+                <FlagBadges flags={row.flags} />
+                {row.status === "REJECTED" && row.rejectionReason ? (
+                  <p className="text-sm text-red-700">Sent back: {row.rejectionReason}</p>
+                ) : null}
               </div>
-              <SubmitTimesheetButton timesheet={row} />
+              <div className="flex flex-wrap items-start gap-2">
+                {row.status === "DISPUTED" ? null : <SubmitTimesheetButton timesheet={row} />}
+                {workflow ? <CoachEntryActions timesheet={row} /> : null}
+              </div>
             </li>
           ))}
         </ul>

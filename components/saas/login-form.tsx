@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { fieldErrorMap, parseProblem } from "@/lib/api/problem";
 import { homeForRole, isRole } from "@/lib/auth/roles";
+import { LoginCodeForm } from "@/components/saas/login-code-form";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { routes } from "@/lib/site";
 
 export function LoginForm() {
   const params = useSearchParams();
@@ -14,6 +16,7 @@ export function LoginForm() {
   const [detail, setDetail] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [codeStep, setCodeStep] = useState(false);
 
   useEffect(() => {
     setReady(true);
@@ -39,6 +42,15 @@ export function LoginForm() {
       setFields(fieldErrorMap(problem));
       return;
     }
+    if (payload && typeof payload === "object" && "codeRequired" in payload) {
+      setPending(false);
+      setCodeStep(true);
+      return;
+    }
+    openWorkspace(payload);
+  }
+
+  function openWorkspace(payload: unknown) {
     const roleValue =
       payload && typeof payload === "object" && "role" in payload ? String((payload as { role: string }).role) : "";
     const next = params.get("next");
@@ -49,6 +61,19 @@ export function LoginForm() {
           ? homeForRole(roleValue)
           : "/dashboard";
     window.location.assign(destination);
+  }
+
+  if (codeStep) {
+    return (
+      <LoginCodeForm
+        onSignedIn={openWorkspace}
+        onStartAgain={(message) => {
+          setCodeStep(false);
+          setPassword("");
+          setDetail(message);
+        }}
+      />
+    );
   }
 
   return (
@@ -87,6 +112,9 @@ export function LoginForm() {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+      <a href={routes.forgotPassword} className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline">
+        Forgot your password?
+      </a>
     </form>
   );
 }

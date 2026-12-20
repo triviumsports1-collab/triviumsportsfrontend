@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { EndPlacementButton } from "@/components/saas/end-placement-button";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
 
+const CAN_END: readonly string[] = ["TRIVIUM_OPS", "TRIVIUM_FINANCE", "PLATFORM_ADMIN", "SUPER_ADMIN"];
+
 export const dynamic = "force-dynamic";
 
 export default async function OpsPlacementsPage() {
-  await requireRoles(OPS_ROLES);
+  const me = await requireRoles(OPS_ROLES);
+  const canEnd = CAN_END.includes(me.role);
   const [orgsRes, placementsRes] = await Promise.all([
     springFetch("/api/v1/organizations"),
     springFetch("/api/v1/placements"),
@@ -39,6 +43,7 @@ export default async function OpsPlacementsPage() {
                 <th className="px-4 py-3 font-medium">Coach</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Dates</th>
+                {canEnd ? <th className="px-4 py-3 font-medium">Actions</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -54,6 +59,11 @@ export default async function OpsPlacementsPage() {
                   <td className="px-4 py-3 text-ink-muted">
                     {row.startsOn ?? "—"} → {row.endsOn ?? "open"}
                   </td>
+                  {canEnd ? (
+                    <td className="px-4 py-3">
+                      {row.status === "ACTIVE" ? <EndPlacementButton placementId={row.id} startsOn={row.startsOn} /> : null}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
