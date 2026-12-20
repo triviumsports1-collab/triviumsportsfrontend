@@ -207,20 +207,86 @@ export type GalleryItem = {
 export type ImageView = { path: string; width: number; height: number; alt: string; caption: string | null };
 export type LinkView = { name: string; path: string };
 
+export type AuthorView = {
+  name: string;
+  slug: string;
+  path: string;
+  roleTitle: string | null;
+  bio: string | null;
+  credentials: string[];
+  sameAs: string[];
+  avatar: ImageView | null;
+};
+
+/** Search and sharing values with every fallback filled in by the API. */
+export type SeoView = {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  index: boolean;
+  follow: boolean;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: ImageView | null;
+  twitterCard: "summary_large_image" | "summary";
+  twitterTitle: string;
+  twitterDescription: string;
+  breadcrumbTitle: string | null;
+  schemaType: "BlogPosting" | "Article" | "NewsArticle";
+  keywords: string[];
+};
+
 export type PublicPost = {
   slug: string;
   path: string;
   title: string | null;
   excerpt: string | null;
   image: ImageView | null;
-  author: { name: string; roleTitle: string | null; bio: string | null; avatar: ImageView | null } | null;
+  author: AuthorView | null;
+  /** Parent first. */
   categories: LinkView[];
   tags: LinkView[];
   publishedAt: string | null;
   modifiedAt: string | null;
+  wordCount: number;
   readingMinutes: number;
   toc: { id: string; level: number; text: string }[];
+  faq: { question: string; answer: string }[];
   segments: { type: "html" | "image" | "gallery"; html: string | null; images: ImageView[] }[];
+  seo: SeoView;
 };
+
+export type PostCard = {
+  slug: string;
+  path: string;
+  title: string;
+  excerpt: string | null;
+  image: ImageView | null;
+  author: LinkView | null;
+  category: LinkView | null;
+  publishedAt: string;
+  modifiedAt: string | null;
+  readingMinutes: number;
+};
+
+/** A category, tag or author page. */
+export type Archive = {
+  name: string;
+  slug: string;
+  path: string;
+  intro: string | null;
+  seoTitle: string;
+  metaDescription: string | null;
+  ogImage: ImageView | null;
+  indexable: boolean;
+  posts: number;
+  modifiedAt: string | null;
+  parent: LinkView | null;
+  children: Archive[];
+  author: AuthorView | null;
+};
+
+/** Old addresses with the current one, and addresses of pages that are gone for good. */
+export type RedirectList = { redirects: Record<string, string>; gone: string[] };
 
 export type Preview = { status: PostStatus; unsavedChanges: boolean; post: PublicPost };

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth/cookies";
+import { movedTo } from "@/lib/blog/moved";
 import { jobsBoardPublic } from "@/lib/site";
 
 function isDashboardPath(pathname: string) {
@@ -27,23 +28,37 @@ function legacyDestination(pathname: string) {
   return legacyRedirects[bare];
 }
 
-export function proxy(request: NextRequest) {
+function plainPage(status: number, title: string, text: string) {
+  return new NextResponse(
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex, nofollow"/><title>${title} | Trivium Sports</title></head><body style="font-family:Inter,sans-serif;background:#f7f6f2;color:#12261a;margin:0"><main style="max-width:32rem;margin:0 auto;padding:5rem 1rem;text-align:center"><h1 style="font-size:1.875rem">${title}</h1><p>${text}</p><p><a href="/">Home</a></p></main></body></html>`,
+    {
+      status,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    },
+  );
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const destination = legacyDestination(pathname);
   if (destination) {
     return NextResponse.redirect(new URL(destination, request.nextUrl.origin), 301);
   }
   if (!jobsBoardPublic && isHeldJobsPath(pathname)) {
-    return new NextResponse(
-      `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex, nofollow"/><title>Page not found | Trivium Sports</title></head><body style="font-family:Inter,sans-serif;background:#f7f6f2;color:#12261a;margin:0"><main style="max-width:32rem;margin:0 auto;padding:5rem 1rem;text-align:center"><h1 style="font-size:1.875rem">Page not found</h1><p>That court is empty. Return home or start an intake.</p><p><a href="/">Home</a></p></main></body></html>`,
-      {
-        status: 404,
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "X-Robots-Tag": "noindex, nofollow",
-        },
-      },
-    );
+    return plainPage(404, "Page not found", "That court is empty. Return home or start an intake.");
+  }
+  // Pages cannot answer 301 or 410 themselves, so blog addresses that changed are handled here.
+  if (process.env.BLOG_PUBLIC_ENABLED === "true" && pathname.startsWith("/blog/")) {
+    const target = await movedTo(pathname);
+    if (target === "gone") {
+      return plainPage(410, "This page was removed", "It is no longer part of our blog.");
+    }
+    if (target) {
+      return NextResponse.redirect(new URL(target, request.nextUrl.origin), 301);
+    }
   }
   if (pathname.length > 1 && pathname.endsWith("/")) {
     const url = new URL(pathname.slice(0, -1), request.nextUrl.origin);
