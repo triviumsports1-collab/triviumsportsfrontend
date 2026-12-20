@@ -146,6 +146,44 @@ export function pageGraph(opts: {
   };
 }
 
+/**
+ * The same single @graph as pageGraph, for pages whose title and address come from the API (blog, gallery)
+ * rather than from lib/seo.ts. `crumbs` is the trail after Home, as the visible breadcrumb shows it.
+ */
+export function apiPageGraph(opts: {
+  path: string;
+  name: string;
+  description: string;
+  type: string;
+  crumbs: BreadcrumbItem[];
+  dateModified?: string | null;
+  datePublished?: string | null;
+  image?: JsonLdNode | null;
+  mainEntity?: { "@id": string };
+  extras?: unknown[];
+}): JsonLdNode {
+  const url = absoluteUrl(opts.path);
+  const crumbs = [{ name: "Home", path: "/" }, ...opts.crumbs];
+  const webPage: JsonLdNode = {
+    "@type": opts.type,
+    "@id": `${url}#webpage`,
+    url,
+    name: opts.name,
+    description: opts.description,
+    isPartOf: { "@id": websiteId },
+    inLanguage: "en-US",
+    breadcrumb: { "@id": `${url}#breadcrumb` },
+    ...(opts.datePublished ? { datePublished: opts.datePublished } : {}),
+    ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
+    ...(opts.image ? { primaryImageOfPage: opts.image } : {}),
+    ...(opts.mainEntity ? { mainEntity: opts.mainEntity } : {}),
+  };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [organizationNode(), websiteNode(), webPage, breadcrumbNode(opts.path, crumbs), ...graphMembers(opts.extras ?? [])],
+  };
+}
+
 /** Org + WebSite + the given nodes, for routes that do not use pageGraph (held /jobs/[slug]). */
 export function siteGraphWith(nodes: unknown[]): JsonLdNode {
   return {

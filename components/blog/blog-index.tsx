@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogHeader, Body, PageLinks, PostGrid, SearchForm, TopicLinks } from "@/components/blog/public-parts";
+import { JsonLd } from "@/components/seo/json-ld";
 import { listMetadata } from "@/lib/blog/metadata";
 import { blogOpen, categoryList, listPosts, requireOpen } from "@/lib/blog/public";
 import { BLOG_PATH, pagePath } from "@/lib/blog/public-paths";
+import { blogIndexGraph } from "@/lib/blog/schema";
 import { blogCopy } from "@/lib/content/blog";
+
+const indexDescription = (page: number) =>
+  page > 1 ? `${blogCopy.description.slice(0, 140)} Page ${page}.` : blogCopy.description;
 
 export async function blogIndexMetadata(page: number): Promise<Metadata> {
   requireOpen(blogOpen);
   const { totalElements } = await listPosts(page);
   return listMetadata({
     title: blogCopy.seoTitle,
-    description: page > 1 ? `${blogCopy.description.slice(0, 140)} Page ${page}.` : blogCopy.description,
+    description: indexDescription(page),
     path: pagePath(BLOG_PATH, page),
     number: page,
     index: totalElements > 0,
+    feed: true,
   });
 }
 
@@ -27,6 +33,7 @@ export async function BlogIndex({ page }: { page: number }) {
   }
   return (
     <main>
+      <JsonLd data={blogIndexGraph(pagePath(BLOG_PATH, page), blogCopy.seoTitle, indexDescription(page))} />
       <BlogHeader crumbs={[{ name: "Blog", href: BLOG_PATH }]} title={blogCopy.title} intro={blogCopy.lede}>
         <TopicLinks label="Categories" items={categories} />
         {posts.totalElements > 0 ? <SearchForm /> : null}

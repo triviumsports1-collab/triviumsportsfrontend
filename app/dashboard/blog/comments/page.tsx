@@ -101,21 +101,20 @@ export default async function BlogCommentsPage({ searchParams }: { searchParams:
           </Link>
         </p>
       ) : null}
-      {queue.content.length === 0 ? (
-        <EmptyState
-          title={query.q || query.postId ? "No comments match" : "No comments here"}
-          body={query.q || query.postId ? "Change the search to see more." : EMPTY[status]}
-        />
-      ) : (
-        <CommentQueue
-          key={`${status}:${queue.page}:${query.q ?? ""}:${query.postId ?? ""}`}
-          status={status}
-          comments={queue.content}
-          postLinks={Object.fromEntries(
-            queue.content.map((comment) => [comment.postId, address({ status: query.status }, { postId: comment.postId })]),
-          )}
-        />
-      )}
+      <CommentQueue
+        key={`${status}:${queue.page}:${query.q ?? ""}:${query.postId ?? ""}`}
+        status={status}
+        comments={queue.content}
+        postLinks={Object.fromEntries(
+          queue.content.map((comment) => [comment.postId, address({ status: query.status }, { postId: comment.postId })]),
+        )}
+        empty={
+          <EmptyState
+            title={query.q || query.postId ? "No comments match" : "No comments here"}
+            body={query.q || query.postId ? "Change the search to see more." : EMPTY[status]}
+          />
+        }
+      />
       <Pages
         page={queue.page}
         size={queue.size}

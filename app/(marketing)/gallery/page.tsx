@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { BlogHeader, Body, Picture } from "@/components/blog/public-parts";
+import { JsonLd } from "@/components/seo/json-ld";
 import { listMetadata } from "@/lib/blog/metadata";
 import { galleryOpen, galleryPictures, requireOpen } from "@/lib/blog/public";
+import { galleryGraph } from "@/lib/blog/schema";
 import { galleryCopy } from "@/lib/content/blog";
 
 export const revalidate = 3600;
@@ -25,6 +27,7 @@ export default async function GalleryPage() {
   const pictures = await galleryPictures();
   return (
     <main>
+      <JsonLd data={galleryGraph(PATH, galleryCopy.seoTitle, galleryCopy.description, pictures)} />
       <BlogHeader crumbs={[{ name: "Gallery", href: PATH }]} title={galleryCopy.title} intro={galleryCopy.lede} />
       <Body>
         {pictures.length === 0 ? <p className="text-ink-muted">{galleryCopy.empty}</p> : null}

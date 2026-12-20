@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { CommentSection } from "@/components/blog/comments";
 import { PostArticle } from "@/components/blog/post-article";
 import { PostGrid } from "@/components/blog/public-parts";
+import { JsonLd } from "@/components/seo/json-ld";
 import { postMetadata } from "@/lib/blog/metadata";
 import { blogOpen, getComments, getPost, listPosts, relatedPosts, requireOpen } from "@/lib/blog/public";
+import { postGraph } from "@/lib/blog/schema";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -26,6 +28,7 @@ export default async function BlogPostPage({ params }: Props) {
   const [related, comments] = await Promise.all([relatedPosts(slug), getComments(slug)]);
   return (
     <main>
+      <JsonLd data={postGraph(post)} />
       <PostArticle post={post} />
       {comments.open ? <CommentSection slug={slug} data={comments} /> : null}
       {related.length > 0 ? (

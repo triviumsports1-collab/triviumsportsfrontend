@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/blog/confirm-dialog";
 import { areaClass, cardClass, labelClass, Notice, outlineButton, Pill, primaryButton } from "@/components/blog/ui";
 import { ProblemAlert } from "@/components/saas/problem-alert";
@@ -36,10 +36,13 @@ export function CommentQueue({
   status,
   comments,
   postLinks,
+  empty,
 }: {
   status: CommentStatus;
   comments: ModeratedComment[];
   postLinks: Record<string, string>;
+  /** Shown when nothing is left. The queue stays on the page, so "1 comment done" stays visible after the last one. */
+  empty: ReactNode;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -85,6 +88,17 @@ export function CommentQueue({
     setSelected(new Set(Object.keys(failed)));
     setDone(worked > 0 ? `${VERB[to]}: ${worked} ${worked === 1 ? "comment" : "comments"} done.` : null);
     router.refresh();
+  }
+
+  if (comments.length === 0) {
+    return (
+      <div className="space-y-3">
+        <p role="status" className="text-sm text-ink-muted empty:hidden">
+          {done ?? ""}
+        </p>
+        {empty}
+      </div>
+    );
   }
 
   return (

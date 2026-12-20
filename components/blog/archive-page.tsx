@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { AuthorDetails } from "@/components/blog/post-article";
 import { BlogHeader, Body, PageLinks, Picture, PostGrid, TopicLinks } from "@/components/blog/public-parts";
+import { JsonLd } from "@/components/seo/json-ld";
 import { listMetadata } from "@/lib/blog/metadata";
 import { blogOpen, getArchive, listPosts, requireOpen, type ArchiveKind } from "@/lib/blog/public";
 import { BLOG_PATH, pagePath, parseArchive } from "@/lib/blog/public-paths";
+import { archiveGraph } from "@/lib/blog/schema";
 import type { Archive } from "@/lib/blog/types";
 
 export type ArchiveProps = { params: Promise<{ path: string[] }> };
@@ -44,6 +46,7 @@ export async function archiveMetadata(kind: ArchiveKind, props: ArchiveProps): P
     number: page,
     index: archive.indexable,
     picture: archive.ogImage,
+    feed: true,
   });
 }
 
@@ -61,6 +64,7 @@ export async function ArchivePage({ kind, ...props }: ArchiveProps & { kind: Arc
   ];
   return (
     <main>
+      <JsonLd data={archiveGraph(archive, pagePath(archive.path, page), archive.seoTitle, description(kind, archive, page))} />
       <BlogHeader crumbs={crumbs} title={archive.name} intro={page === 1 ? archive.intro : null}>
         {author && page === 1 ? (
           <div className="mt-6 flex gap-4">

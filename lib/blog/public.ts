@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { resolveSpringBase } from "@/lib/api/spring-base";
 import type { PageResponse } from "@/lib/api/types";
 import { isSlug } from "@/lib/blog/public-paths";
-import type { Archive, GalleryItem, PostCard, PublicComments, PublicPost } from "@/lib/blog/types";
+import type { Archive, FeedItem, GalleryItem, PostCard, PublicComments, PublicPost, SitemapEntry } from "@/lib/blog/types";
 
 /**
  * What visitors read. Pages are kept until the API asks for a refresh by tag (CacheTags.java), and for an hour at
@@ -67,6 +67,44 @@ export type ArchiveKind = keyof typeof FOLDER;
 
 export const getArchive = (kind: ArchiveKind, slug: string) =>
   read<Archive>(`/blog/${FOLDER[kind]}/${slug}`, ["blog:list", `blog:${kind}:${slug}`]);
+
+/**
+ * For sitemap.xml and the feed, which must not turn into "not found" pages: while the API's own switch is off this
+ * answers an empty list. Any other failure throws, so the copy already kept stays up.
+ */
+async function readList<T>(path: string, tags: string[]): Promise<T[]> {
+  const response = await fetch(`${resolveSpringBase()}/api/v1${path}`, { next: { revalidate: ONE_HOUR, tags } });
+  if (response.status === 404) {
+    return [];
+  }
+  if (!response.ok) {
+    throw new Error(`Blog API answered ${response.status}`);
+  }
+  return (await response.json()) as T[];
+}
+
+/** Indexable posts and archives, newest content date on each. Changes whenever a list of posts changes. */
+export const blogSitemap = () => readList<SitemapEntry>("/blog/sitemap", ["blog:list"]);
+
+/** How many pages /blog has, or 0 while the API's switch is off. */
+export async function blogPageCount(): Promise<number> {
+  const response = await fetch(`${resolveSpringBase()}/api/v1/blog/posts?page=0&size=${PAGE_SIZE}`, {
+    next: { revalidate: ONE_HOUR, tags: ["blog:list"] },
+  });
+  if (response.status === 404) {
+    return 0;
+  }
+  if (!response.ok) {
+    throw new Error(`Blog API answered ${response.status}`);
+  }
+  return Math.ceil(((await response.json()) as PageResponse<PostCard>).totalElements / PAGE_SIZE);
+}
+
+/** The newest 20 indexable posts. */
+export const blogFeed = () => readList<FeedItem>("/blog/feed", ["blog:list", "blog:posts"]);
+
+/** The gallery's pictures, or none while it is switched off in the API. */
+export const gallerySitemap = () => readList<Omit<GalleryItem, "id" | "mediaId">>("/gallery", ["gallery"]);
 
 export const galleryPictures = () => read<Omit<GalleryItem, "id" | "mediaId">[]>("/gallery", ["gallery"]);
 

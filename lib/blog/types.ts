@@ -286,6 +286,22 @@ export type Archive = {
   author: AuthorView | null;
 };
 
+/** One address for sitemap.xml. Paths start with "/"; `images` are the post's featured picture. */
+export type SitemapEntry = { path: string; modifiedAt: string; images: string[] };
+
+/** One post for /blog/feed.xml. `html` already uses full addresses. */
+export type FeedItem = {
+  path: string;
+  title: string;
+  excerpt: string;
+  html: string;
+  author: string;
+  /** Parent first. */
+  categories: string[];
+  publishedAt: string;
+  modifiedAt: string | null;
+};
+
 /** Old addresses with the current one, and addresses of pages that are gone for good. */
 export type RedirectList = { redirects: Record<string, string>; gone: string[] };
 

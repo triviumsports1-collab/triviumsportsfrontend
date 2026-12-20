@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { feedLink } from "@/lib/blog/schema";
 import type { ImageView, SeoView } from "@/lib/blog/types";
 import { absoluteUrl } from "@/lib/seo";
 import { site } from "@/lib/site";
@@ -24,6 +25,8 @@ export function listMetadata(page: {
   number?: number;
   index: boolean;
   picture?: ImageView | null;
+  /** Blog pages point feed readers at /blog/feed.xml. */
+  feed?: boolean;
 }): Metadata {
   const later = page.number && page.number > 1 ? `, page ${page.number}` : "";
   const title = later ? `${page.title.slice(0, TITLE_MAX - later.length)}${later}` : fitTitle(page.title, ` | ${site.name}`);
@@ -32,11 +35,20 @@ export function listMetadata(page: {
   return {
     title: { absolute: title },
     description: page.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, ...(page.feed ? { types: feedLink } : {}) },
     robots: { index: page.index, follow: true },
     openGraph: { type: "website", url, siteName: site.name, locale: "en_US", title, description: page.description, images: [picture] },
     twitter: { card: "summary_large_image", title, description: page.description, images: [picture] },
   };
+}
+
+/**
+ * The API only accepts canonical addresses on this site, and builds them from its own setting. The website keeps the
+ * path and puts its own origin in front, so canonical, og:url, structured data and the sitemap always agree.
+ */
+export function ownCanonical(canonicalUrl: string): string {
+  const url = new URL(canonicalUrl);
+  return absoluteUrl(`${url.pathname}${url.search}`);
 }
 
 export function postMetadata(post: { path: string; seo: SeoView; publishedAt: string | null; modifiedAt: string | null }): Metadata {
@@ -45,7 +57,7 @@ export function postMetadata(post: { path: string; seo: SeoView; publishedAt: st
   return {
     title: { absolute: seo.title },
     description: seo.description,
-    alternates: { canonical: seo.canonicalUrl },
+    alternates: { canonical: ownCanonical(seo.canonicalUrl), types: feedLink },
     robots: { index: seo.index, follow: seo.follow },
     openGraph: {
       type: "article",
