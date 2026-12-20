@@ -12,7 +12,7 @@
 import Script from "next/script";
 import { GA_MEASUREMENT_ID, isAnalyticsEnabled } from "@/lib/analytics/gtag";
 
-const UNMEASURED = ["/kiosk", "/forgot-password", "/reset-password", "/verify-email", "/invite"];
+const UNMEASURED = ["/kiosk", "/forgot-password", "/reset-password", "/verify-email", "/invite", "/blog/preview"];
 
 export default function Analytics() {
   if (!isAnalyticsEnabled()) {

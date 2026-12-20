@@ -66,6 +66,11 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         destination: `${springBase}/api/:path*`,
       },
+      // Pictures from the media library. Their address stays the same wherever the files are kept.
+      {
+        source: "/media/:file",
+        destination: `${springBase}/api/v1/media/files/:file`,
+      },
     ];
   },
 };

@@ -36,6 +36,11 @@ export type MeFeatures = {
   payPayouts?: boolean;
   /** Inviting clubs, their staff and coaches by email. */
   invitations?: boolean;
+  /** Blog: own drafts; every post, categories and authors; comments; pictures, gallery and access. */
+  blogWrite?: boolean;
+  blogEdit?: boolean;
+  blogModerate?: boolean;
+  blogAdmin?: boolean;
 };
 
 /** A club venue with its IANA time zone. */

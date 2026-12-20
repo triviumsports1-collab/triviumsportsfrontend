@@ -123,6 +123,10 @@ export function asMe(value: unknown): Me | null {
           payLedger: value.features.payLedger === true,
           payPayouts: value.features.payPayouts === true,
           invitations: value.features.invitations === true,
+          blogWrite: value.features.blogWrite === true,
+          blogEdit: value.features.blogEdit === true,
+          blogModerate: value.features.blogModerate === true,
+          blogAdmin: value.features.blogAdmin === true,
         }
       : undefined,
   };

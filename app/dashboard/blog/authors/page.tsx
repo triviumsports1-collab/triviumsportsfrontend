@@ -1,0 +1,26 @@
+import { AuthorManager } from "@/components/blog/author-manager";
+import { DashboardPage } from "@/components/saas/dashboard-page";
+import { EmptyState } from "@/components/saas/empty-state";
+import { blogGet, picturesById, requireBlog } from "@/lib/blog/server";
+import type { Author, BlogStaff } from "@/lib/blog/types";
+
+export default async function BlogAuthorsPage() {
+  const me = await requireBlog("blogEdit");
+  const admin = me.features?.blogAdmin === true;
+  const [authors, staff] = await Promise.all([
+    blogGet<Author[]>("/authors"),
+    admin ? blogGet<BlogStaff[]>("/staff") : null,
+  ]);
+  const pictures = await picturesById(authors.map((author) => author.page.ogMediaId));
+  return (
+    <DashboardPage title="Authors">
+      <AuthorManager
+        authors={authors}
+        pictures={pictures}
+        accounts={staff?.map((person) => ({ id: person.userId, email: person.email })) ?? null}
+        canUpload={admin}
+      />
+      {authors.length === 0 ? <EmptyState title="No authors yet" body="A post needs an author before it can be published." /> : null}
+    </DashboardPage>
+  );
+}

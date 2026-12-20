@@ -7,11 +7,13 @@ export function Modal({
   eyebrow,
   title,
   onClose,
+  wide = false,
   children,
 }: {
   eyebrow: string;
   title: string;
   onClose: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,7 +39,7 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-3xl border border-line bg-white p-5 text-left text-ink shadow-2xl backdrop:bg-ink/45 sm:p-6"
+      className={`m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] ${wide ? "max-w-4xl" : "max-w-md"} overflow-y-auto rounded-3xl border border-line bg-white p-5 text-left text-ink shadow-2xl backdrop:bg-ink/45 sm:p-6`}
     >
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-deep">{eyebrow}</p>
       <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">

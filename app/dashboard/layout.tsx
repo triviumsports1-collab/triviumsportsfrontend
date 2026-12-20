@@ -23,7 +23,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <div className="min-h-full bg-canvas">
         {keeper}
         {notice}
-        <OpsWorkspace email={me.email} role={me.role} invitations={me.features?.invitations === true}>
+        <OpsWorkspace
+          email={me.email}
+          role={me.role}
+          invitations={me.features?.invitations === true}
+          blog={me.features?.blogWrite === true}
+        >
           {children}
         </OpsWorkspace>
       </div>
@@ -33,7 +38,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="min-h-full bg-canvas">
       {keeper}
       {notice}
-      <DashboardNav role={me.role} email={me.email} invitations={me.features?.invitations === true} />
+      <DashboardNav
+        role={me.role}
+        email={me.email}
+        invitations={me.features?.invitations === true}
+        blog={me.features?.blogWrite === true}
+      />
       {children}
     </div>
   );

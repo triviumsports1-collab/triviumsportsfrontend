@@ -1,0 +1,226 @@
+/** Blog API shapes. Keep in step with triviumsportsbackend blog/dto, media/dto and gallery/dto. */
+
+export type PostStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+
+/** The editor's JSON (TipTap). The API refuses block types it does not know. */
+export type DocNode = {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: DocNode[];
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  text?: string;
+};
+
+export type SeoInput = {
+  seoTitle: string | null;
+  metaDescription: string | null;
+  focusKeyword: string | null;
+  secondaryKeywords: string[] | null;
+  canonicalUrl: string | null;
+  robotsIndex: boolean | null;
+  robotsFollow: boolean | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogMediaId: string | null;
+  ogImageAlt: string | null;
+  twitterCard: "summary_large_image" | "summary" | null;
+  twitterTitle: string | null;
+  twitterDescription: string | null;
+  breadcrumbTitle: string | null;
+  schemaType: "BlogPosting" | "Article" | "NewsArticle" | null;
+};
+
+export type PostInput = {
+  title: string | null;
+  slug: string | null;
+  excerpt: string | null;
+  content: DocNode | null;
+  featuredMediaId: string | null;
+  featuredAlt: string | null;
+  authorId: string | null;
+  primaryCategoryId: string | null;
+  tagIds: string[] | null;
+  seo: SeoInput | null;
+};
+
+export type Issue = { field: string; message: string; path: string | null };
+export type DenylistHit = { field: string; rule: string; phrase: string };
+export type CheckResult = { missing: Issue[]; warnings: Issue[]; denylistHits: DenylistHit[] };
+
+export type MediaItem = {
+  id: string;
+  path: string;
+  contentType: string;
+  byteSize: number;
+  width: number;
+  height: number;
+  originalName: string | null;
+  alt: string | null;
+  caption: string | null;
+  createdAt: string;
+  duplicateOfId: string | null;
+};
+
+export type UploadTicket = { mediaId: string; uploadUrl: string; contentType: string; expiresAt: string };
+
+export type PostActionKey =
+  | "save"
+  | "requestReview"
+  | "publish"
+  | "schedule"
+  | "unpublish"
+  | "archive"
+  | "delete"
+  | "restore";
+
+export type Autosave = { baseVersion: number; savedAt: string; post: PostInput | null };
+
+export type Post = {
+  id: string;
+  status: PostStatus;
+  version: number;
+  path: string;
+  post: PostInput;
+  check: CheckResult;
+  suggestedLinks: { title: string; path: string }[];
+  media: MediaItem[];
+  wordCount: number;
+  readingMinutes: number;
+  reviewRequestedAt: string | null;
+  scheduledAt: string | null;
+  scheduledLocal: string | null;
+  timeZone: string;
+  scheduleError: string | null;
+  publishedAt: string | null;
+  modifiedAt: string | null;
+  archivedAt: string | null;
+  deletedAt: string | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  actions: PostActionKey[];
+  autosave: Autosave | null;
+};
+
+export type PostSummary = {
+  id: string;
+  title: string;
+  path: string;
+  status: PostStatus;
+  authorName: string | null;
+  categoryName: string | null;
+  createdBy: string | null;
+  mine: boolean;
+  reviewRequestedAt: string | null;
+  scheduledAt: string | null;
+  scheduleError: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  deletedAt: string | null;
+  version: number;
+};
+
+export type TermInput = {
+  name: string;
+  slug: string | null;
+  intro: string | null;
+  seoTitle: string | null;
+  metaDescription: string | null;
+  ogMediaId: string | null;
+  robotsIndex: boolean | null;
+};
+
+export type Category = {
+  id: string;
+  version: number;
+  parentId: string | null;
+  path: string;
+  /** The category posts fall back to. It cannot be deleted. */
+  system: boolean;
+  page: TermInput;
+  posts: number;
+  livePosts: number;
+  children: Category[];
+};
+
+export type Tag = { id: string; version: number; path: string; page: TermInput; livePosts: number };
+
+export type Author = {
+  id: string;
+  version: number;
+  path: string;
+  userId: string | null;
+  roleTitle: string | null;
+  credentials: string[];
+  sameAs: string[];
+  avatar: MediaItem | null;
+  active: boolean;
+  page: TermInput;
+  livePosts: number;
+};
+
+export type AuthorInput = {
+  userId: string | null;
+  roleTitle: string | null;
+  credentials: string[];
+  sameAs: string[];
+  avatarMediaId: string | null;
+  active: boolean;
+  page: TermInput;
+};
+
+export type BlogRole = "EDITOR" | "AUTHOR" | "MODERATOR";
+
+export type BlogStaff = {
+  userId: string;
+  email: string;
+  accountRole: string;
+  blogRole: BlogRole | null;
+  notifyComments: boolean;
+  since: string | null;
+};
+
+export type Revision = {
+  revisionNo: number;
+  status: PostStatus;
+  note: string | null;
+  savedBy: string | null;
+  savedAt: string;
+  post: PostInput | null;
+};
+
+export type HistoryEntry = { at: string; action: string; actor: string | null };
+
+export type SlugCheck = { slug: string; available: boolean; reason: string | null; suggestion: string | null };
+
+export type GalleryItem = {
+  id: string;
+  mediaId: string;
+  path: string;
+  width: number;
+  height: number;
+  alt: string;
+  caption: string | null;
+};
+
+export type ImageView = { path: string; width: number; height: number; alt: string; caption: string | null };
+export type LinkView = { name: string; path: string };
+
+export type PublicPost = {
+  slug: string;
+  path: string;
+  title: string | null;
+  excerpt: string | null;
+  image: ImageView | null;
+  author: { name: string; roleTitle: string | null; bio: string | null; avatar: ImageView | null } | null;
+  categories: LinkView[];
+  tags: LinkView[];
+  publishedAt: string | null;
+  modifiedAt: string | null;
+  readingMinutes: number;
+  toc: { id: string; level: number; text: string }[];
+  segments: { type: "html" | "image" | "gallery"; html: string | null; images: ImageView[] }[];
+};
+
+export type Preview = { status: PostStatus; unsavedChanges: boolean; post: PublicPost };

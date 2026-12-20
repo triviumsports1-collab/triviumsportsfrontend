@@ -33,11 +33,13 @@ export function OpsWorkspace({
   email,
   role,
   invitations = false,
+  blog = false,
   children,
 }: {
   email: string;
   role: Role;
   invitations?: boolean;
+  blog?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -57,6 +59,7 @@ export function OpsWorkspace({
   const links = [
     ...coreLinks,
     ...(invitations ? [{ href: "/dashboard/ops/invitations", label: "Invitations" }] : []),
+    ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : []),
     ...extra,
   ];
 

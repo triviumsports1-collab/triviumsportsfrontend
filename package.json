@@ -9,10 +9,20 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "test:e2e": "playwright test",
     "seo:check": "playwright test e2e/seo.spec.ts"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-document": "3.35.3",
+    "@tiptap/extension-heading": "3.35.3",
+    "@tiptap/extension-link": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "next": "16.3.5",
     "react": "19.2.8",
     "react-dom": "19.2.8"
@@ -26,6 +36,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "3.2.7"
   }
 }

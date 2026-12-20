@@ -53,13 +53,15 @@ export function DashboardNav({
   role,
   email,
   invitations = false,
+  blog = false,
 }: {
   role: Role;
   email: string;
   invitations?: boolean;
+  blog?: boolean;
 }) {
   const router = useRouter();
-  const items = navFor(role, invitations);
+  const items = [...navFor(role, invitations), ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : [])];
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });
