@@ -1,0 +1,23 @@
+name: CI
+
+# Browser tests need the API, which lives in another repository, so they are run locally.
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run denylist
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build

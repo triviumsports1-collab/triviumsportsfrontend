@@ -1,0 +1,28 @@
+{
+  "note": "One list for both apps. triviumsportsbackend/src/main/resources/denylist-terms.json is an identical copy, and npm run denylist fails if they differ. Use only patterns that mean the same in JavaScript and Java.",
+  "commercial": [
+    { "label": "EOR", "pattern": "\\beor\\b", "ignoreCase": true },
+    { "label": "employer of record", "pattern": "employer\\s+of\\s+record", "ignoreCase": true },
+    { "label": "payroll", "pattern": "\\bpayroll\\b", "ignoreCase": true },
+    { "label": "markup", "pattern": "\\bmarkup\\b", "ignoreCase": true },
+    { "label": "bill rate", "pattern": "\\bbill\\s+rate\\b", "ignoreCase": true },
+    { "label": "pay rate", "pattern": "\\bpay\\s+rate\\b", "ignoreCase": true },
+    { "label": "Stripe", "pattern": "\\bstripe\\b", "ignoreCase": true }
+  ],
+  "compliance": [
+    { "label": "sponsor/sponsorship", "pattern": "\\bsponsor", "ignoreCase": true, "allow": [] },
+    {
+      "label": "guarantee",
+      "pattern": "\\bguarantee",
+      "ignoreCase": true,
+      "allow": [
+        "with no guarantee of ranking outcomes",
+        "It is not guaranteed.",
+        "Do you guarantee ranking points or college recruiting outcomes?"
+      ]
+    },
+    { "label": "legal support/clarity", "pattern": "\\blegal\\s+(support|clarity)\\b", "ignoreCase": true, "allow": [] },
+    { "label": "O-1 / P-1 visa category", "pattern": "\\b[OP]-1[ABS]?\\b", "ignoreCase": false, "allow": [] },
+    { "label": "H-1B visa category", "pattern": "\\bH-?1B\\b", "ignoreCase": false, "allow": [] }
+  ]
+}

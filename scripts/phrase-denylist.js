@@ -13,6 +13,8 @@ const SCAN_DIRS = [
   "components/seo",
   "components/forms",
   "lib/content",
+  "components/blog",
+  "lib/blog",
 ];
 const SCAN_FILES = ["lib/seo.ts", "lib/schema.ts", "lib/site.ts", "app/robots.ts", "app/sitemap.ts", "app/layout.tsx", "app/kiosk/page.tsx", "components/saas/venue-screen.tsx",
   "app/login/page.tsx", "components/saas/login-form.tsx", "components/saas/login-code-form.tsx",
@@ -22,15 +24,20 @@ const SCAN_FILES = ["lib/seo.ts", "lib/schema.ts", "lib/site.ts", "app/robots.ts
 const EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".md", ".css", ".html"]);
 const SKIP_DIR_NAMES = new Set(["node_modules", ".next", "dist", "coverage"]);
 
-const TERMS = [
-  { label: "EOR", pattern: /\beor\b/i },
-  { label: "employer of record", pattern: /employer\s+of\s+record/i },
-  { label: "payroll", pattern: /\bpayroll\b/i },
-  { label: "markup", pattern: /\bmarkup\b/i },
-  { label: "bill rate", pattern: /\bbill\s+rate\b/i },
-  { label: "pay rate", pattern: /\bpay\s+rate\b/i },
-  { label: "Stripe", pattern: /\bstripe\b/i },
-];
+/**
+ * The phrases live in denylist-terms.json, which the API also uses to check blog posts before
+ * they can be published (docs/blog-cms-plan.md).
+ */
+const RULES_FILE = path.join(__dirname, "denylist-terms.json");
+const rules = JSON.parse(fs.readFileSync(RULES_FILE, "utf8"));
+const compile = (terms) =>
+  terms.map((term) => ({
+    label: term.label,
+    pattern: new RegExp(term.pattern, term.ignoreCase ? "i" : ""),
+    allow: term.allow ?? [],
+  }));
+
+const TERMS = compile(rules.commercial);
 
 /**
  * Immigration / outcome-promise guardrails (SEO strategy task 10). Trivium is a curated
@@ -42,23 +49,11 @@ const TERMS = [
  * `allow` lists exact approved sentences that NEGATE a promise; a line is exempt only
  * when it contains one of them. lib/content/unpublished/ is exempt because it exists to
  * hold counsel-pending drafts that no route may import.
+ *
+ * O-1, P-1 and H-1B are case-sensitive and hyphenated so Tailwind classes (p-1.5) and object
+ * keys (p1:) never match.
  */
-const COMPLIANCE_TERMS = [
-  { label: "sponsor/sponsorship", pattern: /\bsponsor/i, allow: [] },
-  {
-    label: "guarantee",
-    pattern: /\bguarantee/i,
-    allow: [
-      "with no guarantee of ranking outcomes",
-      "It is not guaranteed.",
-      "Do you guarantee ranking points or college recruiting outcomes?",
-    ],
-  },
-  { label: "legal support/clarity", pattern: /\blegal\s+(support|clarity)\b/i, allow: [] },
-  // Case-sensitive and hyphenated so Tailwind classes (p-1.5) and object keys (p1:) never match.
-  { label: "O-1 / P-1 visa category", pattern: /\b[OP]-1[ABS]?\b/, allow: [] },
-  { label: "H-1B visa category", pattern: /\bH-?1B\b/, allow: [] },
-];
+const COMPLIANCE_TERMS = compile(rules.compliance);
 const COMPLIANCE_EXEMPT_DIRS = ["lib/content/unpublished/"];
 
 function walk(dir, files = []) {
@@ -112,6 +107,17 @@ for (const relFile of SCAN_FILES) {
   const absFile = path.join(ROOT, relFile);
   if (fs.existsSync(absFile)) {
     scanFile(absFile);
+  }
+}
+
+// The API's copy sits next to this repository on a developer machine. Vercel and CI check out one
+// repository at a time, so there is nothing to compare there.
+const API_COPY = path.join(ROOT, "..", "triviumsportsbackend", "src", "main", "resources", "denylist-terms.json");
+if (fs.existsSync(API_COPY)) {
+  const theirs = JSON.parse(fs.readFileSync(API_COPY, "utf8"));
+  if (JSON.stringify(theirs) !== JSON.stringify(rules)) {
+    console.error("scripts/denylist-terms.json and the API's copy differ. Copy this file over:\n" + API_COPY);
+    process.exit(1);
   }
 }
 
