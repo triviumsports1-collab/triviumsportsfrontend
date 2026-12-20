@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           email={me.email}
           role={me.role}
           invitations={me.features?.invitations === true}
-          blog={me.features?.blogWrite === true}
+          blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
         >
           {children}
         </OpsWorkspace>
@@ -42,7 +42,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         role={me.role}
         email={me.email}
         invitations={me.features?.invitations === true}
-        blog={me.features?.blogWrite === true}
+        blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
       />
       {children}
     </div>

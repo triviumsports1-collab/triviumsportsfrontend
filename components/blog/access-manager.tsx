@@ -15,30 +15,35 @@ const ROLES: { value: BlogRole; label: string }[] = [
   { value: "MODERATOR", label: "Moderator: comments only" },
 ];
 
-export function AccessManager({ people }: { people: BlogStaff[] }) {
+/** @param comments whether comments are switched on, so the email choice means something */
+export function AccessManager({ people, comments }: { people: BlogStaff[]; comments: boolean }) {
   return (
     <ul className={`divide-y divide-line ${cardClass}`}>
       {people.map((person) => (
         <li key={person.userId} className="px-4 py-4">
-          <Person person={person} />
+          <Person person={person} comments={comments} />
         </li>
       ))}
     </ul>
   );
 }
 
-function Person({ person }: { person: BlogStaff }) {
+function Person({ person, comments }: { person: BlogStaff; comments: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
   const admin = ["ADMIN", "PLATFORM_ADMIN", "SUPER_ADMIN"].includes(person.accountRole);
 
-  async function change(value: string) {
+  const role = person.blogRole;
+  const canNotify = comments && (admin || role === "EDITOR" || role === "MODERATOR");
+
+  async function change(next: { role: BlogRole | null; notify: boolean }) {
     setPending(true);
     setProblem(null);
     setSaved(false);
-    const result = await setBlogAccessAction(person.userId, (value || null) as BlogRole | null).catch(offline);
+    const notify = next.notify && (admin || next.role === "EDITOR" || next.role === "MODERATOR");
+    const result = await setBlogAccessAction(person.userId, { role: next.role, notify }).catch(offline);
     setPending(false);
     setSaved(result.ok);
     setProblem(result.ok ? null : result);
@@ -54,9 +59,11 @@ function Person({ person }: { person: BlogStaff }) {
         <label className={`${labelClass} w-full sm:w-80`}>
           <span className="sr-only">Blog access for {person.email}</span>
           <select
-            value={person.blogRole ?? ""}
+            value={role ?? ""}
             disabled={pending}
-            onChange={(event) => void change(event.target.value)}
+            onChange={(event) =>
+              void change({ role: (event.target.value || null) as BlogRole | null, notify: person.notifyComments })
+            }
             className={inputClass}
           >
             <option value="">No access</option>
@@ -68,6 +75,20 @@ function Person({ person }: { person: BlogStaff }) {
           </select>
         </label>
       )}
+      {canNotify ? (
+        <label className="flex min-h-11 w-full items-center gap-3 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={person.notifyComments}
+            disabled={pending}
+            onChange={(event) => void change({ role, notify: event.target.checked })}
+            className="size-5 shrink-0 accent-brand"
+          />
+          <span>
+            Email about comments waiting for a decision<span className="sr-only"> to {person.email}</span>
+          </span>
+        </label>
+      ) : null}
       <div className="w-full empty:hidden">
         <ProblemAlert detail={headline(problem)} />
       </div>

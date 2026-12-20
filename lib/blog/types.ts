@@ -290,3 +290,54 @@ export type Archive = {
 export type RedirectList = { redirects: Record<string, string>; gone: string[] };
 
 export type Preview = { status: PostStatus; unsavedChanges: boolean; post: PublicPost };
+
+/* Reader comments. Names and text are plain text: never render them as HTML. */
+
+export type PublicComment = {
+  id: string;
+  name: string;
+  /** Written by the Trivium Sports team. */
+  staff: boolean;
+  body: string;
+  createdAt: string;
+  /** False at the deepest level a conversation may reach. */
+  canReply: boolean;
+  replies: PublicComment[];
+};
+
+/** `open` is false while comments are switched off; then there is nothing to show. */
+export type PublicComments = { open: boolean; total: number; comments: PublicComment[] };
+
+export type CommentStatus = "PENDING" | "APPROVED" | "REJECTED" | "SPAM" | "TRASH";
+
+/** A comment as moderators see it. `emails` says whether the writer asked for emails; the address never leaves the API. */
+export type ModeratedComment = {
+  id: string;
+  version: number;
+  status: CommentStatus;
+  name: string;
+  staff: boolean;
+  body: string;
+  canReply: boolean;
+  emails: boolean;
+  denylistHits: DenylistHit[];
+  postId: string;
+  postTitle: string;
+  postPath: string | null;
+  parent: { name: string; body: string; status: CommentStatus } | null;
+  createdAt: string;
+  editedAt: string | null;
+  moderatedAt: string | null;
+  moderatedBy: string | null;
+};
+
+export type CommentQueue = {
+  content: ModeratedComment[];
+  page: number;
+  size: number;
+  totalElements: number;
+  counts: Partial<Record<CommentStatus, number>>;
+};
+
+/** One answer per comment of a bulk action; `problem` is null when it worked. */
+export type CommentActionResult = { id: string; problem: string | null };

@@ -6,15 +6,18 @@ import { pictureIds } from "@/lib/blog/post-form";
 import type { Category, MediaItem, Post, Tag } from "@/lib/blog/types";
 
 /** Who a blog screen is for. Display only: the API checks again on every call. */
-export type BlogNeed = "blogWrite" | "blogEdit" | "blogAdmin";
+export type BlogNeed = "blogWrite" | "blogEdit" | "blogModerate" | "blogAdmin";
 
-export async function requireBlog(need: BlogNeed): Promise<Me> {
+/** Lets the person in when they have any one of `needs`. */
+export async function requireBlog(...needs: [BlogNeed, ...BlogNeed[]]): Promise<Me> {
   const me = await requireMe();
   if (me.mfaPending) {
     redirect("/dashboard/security");
   }
-  if (me.features?.[need] !== true) {
-    redirect(me.features?.blogWrite ? "/dashboard/blog" : homeForRole(me.role));
+  if (!needs.some((need) => me.features?.[need] === true)) {
+    redirect(
+      me.features?.blogWrite ? "/dashboard/blog" : me.features?.blogModerate ? "/dashboard/blog/comments" : homeForRole(me.role),
+    );
   }
   return me;
 }

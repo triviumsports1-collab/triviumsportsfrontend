@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { CommentSection } from "@/components/blog/comments";
 import { PostArticle } from "@/components/blog/post-article";
 import { PostGrid } from "@/components/blog/public-parts";
 import { postMetadata } from "@/lib/blog/metadata";
-import { blogOpen, getPost, listPosts, relatedPosts, requireOpen } from "@/lib/blog/public";
+import { blogOpen, getComments, getPost, listPosts, relatedPosts, requireOpen } from "@/lib/blog/public";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -22,10 +23,11 @@ export default async function BlogPostPage({ params }: Props) {
   requireOpen(blogOpen);
   const { slug } = await params;
   const post = await getPost(slug);
-  const related = await relatedPosts(slug);
+  const [related, comments] = await Promise.all([relatedPosts(slug), getComments(slug)]);
   return (
     <main>
       <PostArticle post={post} />
+      {comments.open ? <CommentSection slug={slug} data={comments} /> : null}
       {related.length > 0 ? (
         <section aria-labelledby="related" className="border-t border-line">
           <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">

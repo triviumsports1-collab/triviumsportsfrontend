@@ -3,10 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function BlogSubnav({ edit, admin }: { edit: boolean; admin: boolean }) {
+export function BlogSubnav({
+  write,
+  edit,
+  moderate,
+  admin,
+}: {
+  write: boolean;
+  edit: boolean;
+  moderate: boolean;
+  admin: boolean;
+}) {
   const pathname = usePathname();
   const tabs = [
-    { href: "/dashboard/blog", label: "Posts" },
+    ...(write ? [{ href: "/dashboard/blog", label: "Posts" }] : []),
+    ...(moderate ? [{ href: "/dashboard/blog/comments", label: "Comments" }] : []),
     ...(edit
       ? [
           { href: "/dashboard/blog/categories", label: "Categories" },
@@ -14,7 +25,7 @@ export function BlogSubnav({ edit, admin }: { edit: boolean; admin: boolean }) {
           { href: "/dashboard/blog/authors", label: "Authors" },
         ]
       : []),
-    { href: "/dashboard/blog/media", label: "Pictures" },
+    ...(write ? [{ href: "/dashboard/blog/media", label: "Pictures" }] : []),
     ...(admin
       ? [
           { href: "/dashboard/blog/gallery", label: "Gallery" },

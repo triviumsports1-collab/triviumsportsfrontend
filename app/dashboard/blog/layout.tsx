@@ -3,10 +3,15 @@ import { BlogSubnav } from "@/components/blog/blog-subnav";
 import { requireBlog } from "@/lib/blog/server";
 
 export default async function BlogLayout({ children }: { children: ReactNode }) {
-  const me = await requireBlog("blogWrite");
+  const me = await requireBlog("blogWrite", "blogModerate");
   return (
     <>
-      <BlogSubnav edit={me.features?.blogEdit === true} admin={me.features?.blogAdmin === true} />
+      <BlogSubnav
+        write={me.features?.blogWrite === true}
+        edit={me.features?.blogEdit === true}
+        moderate={me.features?.blogModerate === true}
+        admin={me.features?.blogAdmin === true}
+      />
       {children}
     </>
   );

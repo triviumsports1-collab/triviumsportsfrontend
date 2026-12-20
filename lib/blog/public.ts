@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { resolveSpringBase } from "@/lib/api/spring-base";
 import type { PageResponse } from "@/lib/api/types";
 import { isSlug } from "@/lib/blog/public-paths";
-import type { Archive, GalleryItem, PostCard, PublicPost } from "@/lib/blog/types";
+import type { Archive, GalleryItem, PostCard, PublicComments, PublicPost } from "@/lib/blog/types";
 
 /**
  * What visitors read. Pages are kept until the API asks for a refresh by tag (CacheTags.java), and for an hour at
@@ -51,6 +51,10 @@ export function getPost(slug: string): Promise<PublicPost> {
   }
   return read<PublicPost>(`/blog/posts/${slug}`, [`blog:post:${slug}`, "blog:posts"]);
 }
+
+/** Approved comments only. The API answers `open: false` while comments are switched off. */
+export const getComments = (slug: string) =>
+  read<PublicComments>(`/blog/posts/${slug}/comments`, [`blog:comments:${slug}`, `blog:post:${slug}`, "blog:posts"]);
 
 export const relatedPosts = (slug: string) =>
   read<PostCard[]>(`/blog/posts/${slug}/related`, [`blog:post:${slug}`, "blog:posts", "blog:list"]);

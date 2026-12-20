@@ -12,9 +12,12 @@ import type {
   BlogRole,
   Category,
   CheckResult,
+  CommentActionResult,
+  CommentStatus,
   DenylistHit,
   Issue,
   MediaItem,
+  ModeratedComment,
   Post,
   PostInput,
   SlugCheck,
@@ -247,9 +250,16 @@ export async function deleteTermAction(
 
 /* Who may use the blog. */
 
-export async function setBlogAccessAction(userId: string, role: BlogRole | null): Promise<Result> {
+/** `role` null with `notify` on is for admins only: they keep full access and just get the comment emails. */
+export async function setBlogAccessAction(
+  userId: string,
+  access: { role: BlogRole | null; notify: boolean },
+): Promise<Result> {
   const path = `${BLOG}/staff/${ref(userId)}`;
-  const result = role ? await call<null>("PUT", path, { blogRole: role }) : await call<null>("DELETE", path);
+  const result =
+    access.role || access.notify
+      ? await call<null>("PUT", path, { blogRole: access.role, notifyComments: access.notify })
+      : await call<null>("DELETE", path);
   revalidatePath("/dashboard/blog/access");
   return result;
 }
@@ -299,4 +309,26 @@ export async function orderGalleryAction(ids: string[]): Promise<Result> {
 
 export async function removeFromGalleryAction(id: string): Promise<Result> {
   return call("DELETE", `${GALLERY}/${ref(id)}`);
+}
+
+/* Comments. The API refreshes the post's public page itself; these only refresh the queue. */
+
+const COMMENTS = `${BLOG}/comments`;
+
+export async function commentActionsAction(ids: string[], action: CommentStatus): Promise<Result<CommentActionResult[]>> {
+  const result = await call<CommentActionResult[]>("POST", `${COMMENTS}/actions`, { ids: ids.map(ref), action });
+  revalidatePath("/dashboard/blog/comments");
+  return result;
+}
+
+export async function editCommentAction(id: string, version: number, body: string): Promise<Result<ModeratedComment>> {
+  const result = await call<ModeratedComment>("PATCH", `${COMMENTS}/${ref(id)}`, { version, body });
+  revalidatePath("/dashboard/blog/comments");
+  return result;
+}
+
+export async function replyCommentAction(id: string, body: string): Promise<Result<ModeratedComment>> {
+  const result = await call<ModeratedComment>("POST", `${COMMENTS}/${ref(id)}/replies`, { body });
+  revalidatePath("/dashboard/blog/comments");
+  return result;
 }
