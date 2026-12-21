@@ -38,7 +38,8 @@ export async function movedTo(pathname: string): Promise<string | "gone" | null>
 
 export function lookUp({ redirects, gone }: RedirectList, pathname: string): string | "gone" | null {
   const path = pathname.replace(/\/+$/, "");
-  if (Object.hasOwn(redirects, path)) {
+  // Only to another blog address on this site, never to "//elsewhere" or a full address, whatever the list says.
+  if (Object.hasOwn(redirects, path) && /^\/blog\/[a-z0-9/-]+$/.test(redirects[path])) {
     return redirects[path];
   }
   return gone.includes(path) ? "gone" : null;

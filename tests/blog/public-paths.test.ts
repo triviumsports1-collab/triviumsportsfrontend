@@ -25,6 +25,9 @@ it("finds old addresses, and nothing that only looks like one", () => {
   const list = { redirects: { "/blog/old": "/blog/new" }, gone: ["/blog/removed"] };
   expect(lookUp(list, "/blog/old/")).toBe("/blog/new");
   expect(lookUp(list, "/blog/removed")).toBe("gone");
+  // Never off the blog, even if the list were wrong.
+  const bad = { redirects: { "/blog/a": "//evil.example/x", "/blog/b": "https://evil.example", "/blog/c": "/blog/ok\\x" }, gone: [] };
+  for (const path of ["/blog/a", "/blog/b", "/blog/c"]) expect(lookUp(bad, path)).toBeNull();
   expect(lookUp(list, "/blog/new")).toBeNull();
   expect(lookUp(list, "constructor")).toBeNull();
 });
