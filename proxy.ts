@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth/cookies";
+import { PROXY_HEADER, proxyKey } from "@/lib/api/visitor";
 import { movedTo } from "@/lib/blog/moved";
 import { jobsBoardPublic } from "@/lib/site";
 
@@ -41,6 +42,21 @@ function plainPage(status: number, title: string, text: string) {
   );
 }
 
+/**
+ * Requests that next.config.ts rewrites to the API (password reset, invitations, two-step setup and the rest) carry
+ * the website's proxy key, so the API believes the visitor address Vercel put in X-Forwarded-For (plan finding P4).
+ * A key a browser sent itself is always dropped.
+ */
+function withProxyKey(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.delete(PROXY_HEADER);
+  const key = proxyKey();
+  if (key) {
+    headers.set(PROXY_HEADER, key);
+  }
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const destination = legacyDestination(pathname);
@@ -64,6 +80,9 @@ export async function proxy(request: NextRequest) {
     const url = new URL(pathname.slice(0, -1), request.nextUrl.origin);
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url, 308);
+  }
+  if (pathname.startsWith("/api/")) {
+    return withProxyKey(request);
   }
   if (!isDashboardPath(pathname)) {
     return NextResponse.next();

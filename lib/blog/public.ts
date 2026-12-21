@@ -2,6 +2,7 @@ import "server-only";
 import { notFound, permanentRedirect } from "next/navigation";
 import { resolveSpringBase } from "@/lib/api/spring-base";
 import type { PageResponse } from "@/lib/api/types";
+import { visitorHeaders } from "@/lib/api/visitor";
 import { isSlug } from "@/lib/blog/public-paths";
 import type { Archive, FeedItem, GalleryItem, PostCard, PublicComments, PublicPost, SitemapEntry } from "@/lib/blog/types";
 
@@ -114,7 +115,7 @@ export type SearchResult = { found: PageResponse<PostCard> | null; problem: stri
 export async function searchPosts(q: string, page: number, visitor: string): Promise<SearchResult> {
   const response = await fetch(`${resolveSpringBase()}/api/v1/blog/search?${new URLSearchParams({ q, page: String(page - 1) })}`, {
     cache: "no-store",
-    headers: visitor ? { "X-Forwarded-For": visitor, "X-Real-IP": visitor } : {},
+    headers: visitorHeaders(visitor),
   });
   if (response.ok) {
     return { found: (await response.json()) as PageResponse<PostCard>, problem: null };

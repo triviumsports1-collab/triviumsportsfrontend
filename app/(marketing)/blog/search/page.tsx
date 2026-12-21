@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { BlogHeader, Body, PageLinks, PostGrid, SearchForm } from "@/components/blog/public-parts";
 import { blogOpen, requireOpen, searchPosts, type SearchResult } from "@/lib/blog/public";
+import { visitorAddress } from "@/lib/api/visitor";
 import { BLOG_PATH, pageOf, SEARCH_PATH } from "@/lib/blog/public-paths";
 
 export const metadata: Metadata = { title: "Search the blog", robots: { index: false, follow: true } };
@@ -16,7 +17,7 @@ export default async function BlogSearchPage({
   const q = [query.q].flat()[0]?.trim().slice(0, 200) ?? "";
   const page = pageOf([query.page].flat()[0]) ?? 1;
   const sent = await headers();
-  const visitor = sent.get("x-forwarded-for")?.split(",")[0]?.trim() || sent.get("x-real-ip")?.trim() || "";
+  const visitor = visitorAddress(sent);
   const { found, problem }: SearchResult = q ? await searchPosts(q, page, visitor) : { found: null, problem: null };
   const total = found?.totalElements ?? 0;
   return (

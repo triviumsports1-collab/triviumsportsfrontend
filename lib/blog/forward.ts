@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveSpringBase } from "@/lib/api/spring-base";
+import { visitorAddress, visitorHeaders } from "@/lib/api/visitor";
 import { blogOpen } from "@/lib/blog/public";
 
 const LIMIT = 16_384;
@@ -29,15 +30,13 @@ export async function forwardPost(request: NextRequest, path: string, body?: unk
   if (text.length > LIMIT) {
     return problem(413, "Too large", "That is too long to send.");
   }
-  const forwarded = request.headers.get("x-forwarded-for");
-  const clientIp = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "";
   let upstream: Response;
   try {
     upstream = await fetch(`${resolveSpringBase()}/api/v1${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(clientIp ? { "X-Forwarded-For": clientIp, "X-Real-IP": clientIp } : {}),
+        ...visitorHeaders(visitorAddress(request.headers)),
       },
       body: text,
       cache: "no-store",

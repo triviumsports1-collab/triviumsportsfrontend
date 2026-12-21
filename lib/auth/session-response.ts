@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { AuthSessionBody } from "@/lib/api/types";
+import { visitorAddress, visitorHeaders } from "@/lib/api/visitor";
 import {
   ACCESS_COOKIE,
   MFA_COOKIE,
@@ -11,11 +12,9 @@ import {
 } from "@/lib/auth/cookies";
 
 /** Headers that pass the browser IP on: Spring limits failed sign-ins per address, and without them
- *  every visitor would share this server's address. */
+ *  every visitor would share this server's address. They also carry the website's proxy key (lib/api/visitor.ts). */
 export function clientIpHeaders(request: { headers: Pick<Headers, "get"> }): Record<string, string> {
-  const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "";
-  return clientIp ? { "X-Forwarded-For": clientIp, "X-Real-IP": clientIp } : {};
+  return visitorHeaders(visitorAddress(request.headers));
 }
 
 /** Signs the browser in. Tokens go into httpOnly cookies only, never into the body. */
