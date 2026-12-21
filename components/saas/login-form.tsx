@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { fieldErrorMap, parseProblem } from "@/lib/api/problem";
 import { homeForRole, isRole } from "@/lib/auth/roles";
@@ -8,19 +8,20 @@ import { LoginCodeForm } from "@/components/saas/login-code-form";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { routes } from "@/lib/site";
 
+function subscribeToNothing() {
+  return () => {};
+}
+
 export function LoginForm() {
   const params = useSearchParams();
-  const [ready, setReady] = useState(false);
+  // False in the server's HTML, true once the page can handle the form.
+  const ready = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [codeStep, setCodeStep] = useState(false);
-
-  useEffect(() => {
-    setReady(true);
-  }, []);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();

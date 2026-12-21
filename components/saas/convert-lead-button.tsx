@@ -26,8 +26,6 @@ export function ConvertLeadButton({
     if (!open) {
       return;
     }
-    setDetail(null);
-    setJobId((current) => current || jobs[0]?.id || "");
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
@@ -35,7 +33,7 @@ export function ConvertLeadButton({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [jobs, open]);
+  }, [open]);
 
   async function onConvert(event: React.FormEvent) {
     event.preventDefault();
@@ -65,7 +63,11 @@ export function ConvertLeadButton({
       <button
         type="button"
         className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-line px-3 text-sm font-semibold text-ink hover:border-brand"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setDetail(null);
+          setJobId((current) => current || jobs[0]?.id || "");
+          setOpen(true);
+        }}
       >
         Move to hiring
       </button>

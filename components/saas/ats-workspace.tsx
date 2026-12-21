@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AssignPlacementDialog } from "@/components/saas/assign-placement-dialog";
 import { AtsCandidateDrawer } from "@/components/saas/ats-candidate-drawer";
@@ -62,18 +62,20 @@ export function AtsWorkspace({
   const [orgFilter, setOrgFilter] = useState(initialOrgId);
   const [assignOpen, setAssignOpen] = useState(false);
   const [currentView, setCurrentView] = useState<"board" | "list">(view);
-
-  useEffect(() => {
-    setRows(applications);
-  }, [applications]);
-
-  useEffect(() => {
-    setDetail(initialDetail);
-  }, [initialDetail]);
-
-  useEffect(() => {
-    setCurrentView(view);
-  }, [view]);
+  // New data from the server replaces what is on screen.
+  const [given, setGiven] = useState({ applications, initialDetail, view });
+  if (given.applications !== applications || given.initialDetail !== initialDetail || given.view !== view) {
+    setGiven({ applications, initialDetail, view });
+    if (given.applications !== applications) {
+      setRows(applications);
+    }
+    if (given.initialDetail !== initialDetail) {
+      setDetail(initialDetail);
+    }
+    if (given.view !== view) {
+      setCurrentView(view);
+    }
+  }
 
   const jobs = useMemo(() => {
     const map = new Map<string, string>();

@@ -39,16 +39,18 @@ export function AssignPlacementDialog({
   const [pending, setPending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!open) {
-      return;
+  // Start afresh each time it opens, or opens for someone else.
+  const opening = open ? (candidate?.id ?? "") : null;
+  const [shownFor, setShownFor] = useState(opening);
+  if (shownFor !== opening) {
+    setShownFor(opening);
+    if (opening !== null) {
+      setStep(1);
+      setPending(false);
+      setDetail(null);
+      setFields({});
     }
-    setStep(1);
-    setPending(false);
-    setDetail(null);
-    setFields({});
-  }, [open, candidate?.id]);
+  }
 
   useEffect(() => {
     if (!open) {

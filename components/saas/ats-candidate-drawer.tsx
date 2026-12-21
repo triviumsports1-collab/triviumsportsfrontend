@@ -48,6 +48,13 @@ export function AtsCandidateDrawer({
   const titleId = useId();
   const [tab, setTab] = useState<DrawerTab>("profile");
   const [note, setNote] = useState("");
+  // Another applicant opens on their profile, with an empty note.
+  const [shownId, setShownId] = useState(detail?.id);
+  if (shownId !== detail?.id) {
+    setShownId(detail?.id);
+    setTab("profile");
+    setNote("");
+  }
   const orgName =
     detail == null
       ? ""
@@ -69,10 +76,6 @@ export function AtsCandidateDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  useEffect(() => {
-    setTab("profile");
-    setNote("");
-  }, [detail?.id]);
 
   async function submitNote(event: React.FormEvent) {
     event.preventDefault();

@@ -52,7 +52,10 @@ export function TurnstileWidget({
   const hostRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
-  onTokenRef.current = onToken;
+  // Kept current after each render, so the widget always calls the latest handler.
+  useEffect(() => {
+    onTokenRef.current = onToken;
+  }, [onToken]);
 
   useEffect(() => {
     if (!isTurnstileEnabled() || !hostRef.current) {
