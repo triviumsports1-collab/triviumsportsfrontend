@@ -1,10 +1,12 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
+import { LoadError } from "@/components/saas/load-error";
 import { RateForm } from "@/components/saas/rate-form";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PlacementRate } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
+import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { formatRate } from "@/lib/saas/money";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +24,20 @@ export default async function RatesPage() {
     springFetch("/api/v1/organizations"),
     springFetch("/api/v1/placements"),
   ]);
-  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  const placements = placementsRes.ok ? await readJson<OpsPlacement[]>(placementsRes) : [];
+  if (!orgsRes.ok || !placementsRes.ok) {
+    return (
+      <DashboardPage title="Rates">
+        <LoadError what="placements" status={!placementsRes.ok ? placementsRes.status : orgsRes.status} />
+      </DashboardPage>
+    );
+  }
+  const orgs = await readJson<Organization[]>(orgsRes);
+  const placements = await readJson<OpsPlacement[]>(placementsRes);
   const names = new Map(orgs.map((org) => [org.id, org.name]));
   const rates = await Promise.all(
     placements.map(async (placement) => {
       const response = await springFetch(`/api/v1/placements/${placement.id}/rates`);
-      return response.ok ? await readJson<PlacementRate[]>(response) : [];
+      return response.ok ? await readJson<PlacementRate[]>(response) : null;
     }),
   );
   return (
@@ -44,14 +53,17 @@ export default async function RatesPage() {
           {placements.map((placement, index) => (
             <li key={placement.id} className="grid gap-2 rounded-2xl border border-line bg-white p-4 text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold">{names.get(placement.organizationId) ?? "Club"}</span>
+                <span className="font-semibold">
+                  {placement.organizationName ?? names.get(placement.organizationId) ?? "Club"}
+                </span>
                 <span className="text-ink-muted">
-                  Coach {placement.coachUserId.slice(0, 8)}… · {placement.startsOn ?? "—"} → {placement.endsOn ?? "open"} ·{" "}
-                  {placement.status}
+                  {personLabel(placement.coachDisplayName, placement.coachEmail, "Coach without a profile name")} ·{" "}
+                  {placement.startsOn ?? "—"} → {placement.endsOn ?? "open"} · {statusLabel(placement.status)}
                 </span>
               </div>
+              {rates[index] === null ? <LoadError what="this placement's rates" /> : null}
               <ul className="divide-y divide-line rounded-xl border border-line">
-                {rates[index].map((rate) => (
+                {(rates[index] ?? []).map((rate) => (
                   <li key={rate.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
                     <span>
                       From {rate.effectiveFrom}

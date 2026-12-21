@@ -26,7 +26,7 @@ export function AdjustmentList({ rows, canDecide }: { rows: PayAdjustment[]; can
         <li key={row.id} className="grid gap-2 px-4 py-3 text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium">
-              {row.coachName ?? `Coach ${row.coachUserId.slice(0, 8)}…`} · {describe(row)}
+              {row.coachName ?? "Coach without a profile name"} · {describe(row)}
             </span>
             {row.amountMinor !== null ? (
               <span className="tabular-nums font-semibold">{formatSignedMinor(row.amountMinor, row.currency)}</span>
@@ -40,7 +40,7 @@ export function AdjustmentList({ rows, canDecide }: { rows: PayAdjustment[]; can
             {" · proposed "}
             {new Date(row.proposedAt).toLocaleDateString("en-US")}
             {row.proposedByMe ? " by you" : ""}
-            {row.timesheetId ? ` · entry ${row.timesheetId.slice(0, 8)}…` : ""}
+            {row.timesheetId ? " · for one hours entry" : ""}
             {row.decisionNote ? ` · note: ${row.decisionNote}` : ""}
           </p>
           {canDecide && row.status === "PROPOSED" && row.kind === "MINUTES" ? (

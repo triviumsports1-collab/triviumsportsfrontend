@@ -1,7 +1,8 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { CreditNoteList, FinanceInvoiceList } from "@/components/saas/finance-invoices";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { CreditNote, FinanceInvoice } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 
@@ -14,10 +15,14 @@ export default async function FinanceInvoicesPage() {
     springFetch("/api/v1/finance/invoices"),
     creditsOn ? springFetch("/api/v1/finance/credit-notes") : Promise.resolve(null),
   ]);
+  let loadFailed: number | null = null;
   const invoices = invoicesRes.ok ? await readJson<FinanceInvoice[]>(invoicesRes) : [];
+  loadFailed ??= failedStatus(invoicesRes);
   const credits = creditsRes?.ok ? await readJson<CreditNote[]>(creditsRes) : [];
+  loadFailed ??= failedStatus(creditsRes);
   return (
     <DashboardPage title="Invoices" wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         {creditsOn
           ? "An issued invoice is never edited. A credit is its own record and counts once a second finance person approves it. It does not refund money or change coach pay: make the refund separately."

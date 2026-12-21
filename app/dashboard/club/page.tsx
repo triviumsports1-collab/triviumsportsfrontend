@@ -1,17 +1,21 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import { CLUB_ROLES } from "@/lib/auth/roles";
 import type { Invoice, Organization, Shift, Timesheet } from "@/lib/api/types";
 
 export default async function ClubHomePage() {
   await requireRoles(CLUB_ROLES);
   const orgsRes = await springFetch("/api/v1/organizations");
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const org = orgs[0];
   if (!org) {
     return (
       <DashboardPage title="Club workspace">
+        {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
         <EmptyState title="No club profile yet" body="Create a club from the API or ops desk to assign courts and hours." />
       </DashboardPage>
     );
@@ -22,10 +26,14 @@ export default async function ClubHomePage() {
     springFetch(`/api/v1/organizations/${org.id}/invoices`),
   ]);
   const hours = hoursRes.ok ? await readJson<Timesheet[]>(hoursRes) : [];
+  loadFailed ??= failedStatus(hoursRes);
   const shifts = shiftRes.ok ? await readJson<Shift[]>(shiftRes) : [];
+  loadFailed ??= failedStatus(shiftRes);
   const invoices = invoiceRes.ok ? await readJson<Invoice[]>(invoiceRes) : [];
+  loadFailed ??= failedStatus(invoiceRes);
   return (
     <DashboardPage title={`${org.name} workspace`}>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card label="Hour entries" value={String(hours.length)} />
         <Card label="Shifts" value={String(shifts.length)} />

@@ -1,6 +1,7 @@
 import { AtsWorkspace } from "@/components/saas/ats-workspace";
 import { DashboardPage } from "@/components/saas/dashboard-page";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
 import { CLUB_ROLES } from "@/lib/auth/roles";
 
@@ -18,8 +19,11 @@ export default async function ClubHiringPage({
     springFetch("/api/v1/organizations"),
     springFetch("/api/v1/applications"),
   ]);
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const applications = appsRes.ok ? await readJson<PipelineApplication[]>(appsRes) : [];
+  loadFailed ??= failedStatus(appsRes);
   let detail: PipelineApplicationDetail | null = null;
   if (defaults.applicationId) {
     const detailRes = await springFetch(`/api/v1/applications/${defaults.applicationId}`);
@@ -29,6 +33,7 @@ export default async function ClubHiringPage({
   }
   return (
     <DashboardPage title="Hiring" wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Applicants for your club tennis jobs. Update stages on your roster only — Trivium handles club assignment after hire.
       </p>

@@ -1,6 +1,7 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 import type { PayrollRun } from "@/lib/api/types";
 
@@ -14,9 +15,12 @@ const STATUS_TEXT: Record<PayrollRun["status"], string> = {
 export default async function FinancePage() {
   const me = await requireRoles(FINANCE_ROLES);
   const response = await springFetch("/api/v1/payroll/runs");
+  let loadFailed: number | null = null;
   const runs = response.ok ? await readJson<PayrollRun[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   return (
     <DashboardPage title="Remittance runs">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm text-ink-muted">
         Live money movement stays off until dual-control flags and MFA are enabled on the API.
         {me.features?.payPayouts === true

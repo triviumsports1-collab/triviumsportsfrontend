@@ -4,7 +4,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { InvitationList, Pages } from "@/components/saas/invitation-list";
 import { InviteButton } from "@/components/saas/invite-button";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClubPerson, Invitation, Organization, PageResponse } from "@/lib/api/types";
 import { CLUB_ROLES } from "@/lib/auth/roles";
 
@@ -19,11 +20,14 @@ export default async function ClubPeoplePage({ searchParams }: { searchParams: P
   const me = await requireRoles(CLUB_ROLES);
   const params = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const org = orgs.find((candidate) => candidate.id === params.org) ?? orgs[0];
   if (!org || !me.features?.invitations) {
     return (
       <DashboardPage title="People">
+        {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
         <EmptyState title="Nothing to show yet" body="Contact Trivium Sports if a colleague needs access to your club." />
       </DashboardPage>
     );
@@ -40,6 +44,7 @@ export default async function ClubPeoplePage({ searchParams }: { searchParams: P
   const verified = org.verificationStatus === "VERIFIED";
   return (
     <DashboardPage title="People">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       {orgs.length > 1 ? (
         <nav aria-label="Choose club" className="flex flex-wrap gap-2">
           {orgs.map((candidate) => (

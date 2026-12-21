@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ClubHoursList } from "@/components/saas/club-hours-list";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
 
 const PAGE_SIZE = 25;
@@ -34,11 +35,14 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
   await requireRoles(["EMPLOYER", "CLUB_DIRECTOR"]);
   const filters = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const org = orgs.find((candidate) => candidate.id === filters.org) ?? orgs[0];
   if (!org) {
     return (
       <DashboardPage title="Hours to review">
+        {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
         <EmptyState title="No club" body="Hours appear after your club profile exists." />
       </DashboardPage>
     );
@@ -60,6 +64,7 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
     ? await readJson<PageResponse<Timesheet>>(response)
     : { content: [], page: 0, size: PAGE_SIZE, totalElements: 0 };
   const venues = venuesRes.ok ? await readJson<Venue[]>(venuesRes) : [];
+  loadFailed ??= failedStatus(venuesRes);
   const venueNames = Object.fromEntries(venues.map((venue) => [venue.id, venue.name]));
   const current: Filters = { ...filters, org: org.id };
   const lastPage = Math.max(0, Math.ceil(result.totalElements / PAGE_SIZE) - 1);
@@ -67,6 +72,7 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
 
   return (
     <DashboardPage title="Hours to review">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       {orgs.length > 1 ? (
         <nav aria-label="Choose club" className="flex flex-wrap gap-2">
           {orgs.map((candidate) => (

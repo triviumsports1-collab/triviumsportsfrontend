@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { LoadError } from "@/components/saas/load-error";
 import { VisaTimeline } from "@/components/saas/visa-timeline";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { loadJson, requireRoles } from "@/lib/api/server";
+import type { Organization, Placement, VisaSnapshot } from "@/lib/api/types";
 import { CLUB_ROLES } from "@/lib/auth/roles";
-import type { Organization, VisaSnapshot } from "@/lib/api/types";
+import { personLabel } from "@/lib/saas/labels";
 
 type ClubVisa = {
   userId: string;
@@ -23,68 +26,95 @@ export default async function ClubCompliancePage({
 }) {
   await requireRoles(CLUB_ROLES);
   const { coachUserId } = await searchParams;
-  const orgsRes = await springFetch("/api/v1/organizations");
-  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  const org = orgs[0];
-  const snapshot =
-    org && coachUserId
-      ? await (async () => {
-          const response = await springFetch(
-            `/api/v1/organizations/${org.id}/coaches/${coachUserId}/visa-snapshot`,
-          );
-          return response.ok ? readJson<ClubVisa>(response) : null;
-        })()
-      : null;
+  const orgs = await loadJson<Organization[]>("/api/v1/organizations");
+  if (!orgs.ok) {
+    return (
+      <DashboardPage title="Coach authorization flags">
+        <LoadError what="your club" status={orgs.status} />
+      </DashboardPage>
+    );
+  }
+  const org = orgs.data[0];
+  const placements = org ? await loadJson<Placement[]>(`/api/v1/organizations/${org.id}/placements`) : null;
+  // Coaches currently placed with the club, once each: the API shows flags for active placements only.
+  const coaches = new Map<string, string>();
+  if (placements?.ok) {
+    for (const placement of placements.data) {
+      if (placement.status === "ACTIVE" && !coaches.has(placement.coachUserId)) {
+        coaches.set(placement.coachUserId, personLabel(placement.coachDisplayName, null, "Coach without a profile name"));
+      }
+    }
+  }
+  const selected = coachUserId && coaches.has(coachUserId) ? coachUserId : null;
+  const snapshot = org && selected
+    ? await loadJson<ClubVisa>(`/api/v1/organizations/${org.id}/coaches/${encodeURIComponent(selected)}/visa-snapshot`)
+    : null;
+  const visa = snapshot?.ok ? snapshot.data : null;
   return (
     <DashboardPage title="Coach authorization flags">
       <p className="text-sm text-ink-muted">
         Clubs only see flags a coach has chosen to share. Notes and passport details stay private.
       </p>
       {!org ? <EmptyState title="No club" body="Authorization flags need a club profile." /> : null}
-      {org ? (
-        <form className="flex flex-wrap gap-2" action="/dashboard/club/compliance">
-          <label className="text-sm font-medium">
-            Coach user id
-            <input
-              name="coachUserId"
-              defaultValue={coachUserId ?? ""}
-              className="mt-1 min-h-11 min-w-72 rounded-xl border border-line px-3"
-            />
-          </label>
-          <button type="submit" className="mt-6 min-h-11 rounded-full bg-brand px-5 font-semibold text-ink">
-            View flags
-          </button>
-        </form>
+      {placements && !placements.ok ? <LoadError what="your coaches" status={placements.status} /> : null}
+      {placements?.ok && coaches.size === 0 ? (
+        <EmptyState title="No coaches yet" body="Coaches currently placed with your club will be listed here." />
       ) : null}
-      {coachUserId && !snapshot ? (
-        <EmptyState title="Not available" body="This coach has not shared a timeline with the club, or is not placed here." />
+      {coaches.size > 0 ? (
+        <nav aria-label="Coaches" className="flex flex-wrap gap-2">
+          {[...coaches.entries()]
+            .sort((a, b) => a[1].localeCompare(b[1]))
+            .map(([id, name]) => (
+              <Link
+                key={id}
+                href={`/dashboard/club/compliance?coachUserId=${encodeURIComponent(id)}`}
+                aria-current={id === selected ? "page" : undefined}
+                className={
+                  id === selected
+                    ? "inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
+                    : "inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-ink"
+                }
+              >
+                {name}
+              </Link>
+            ))}
+        </nav>
       ) : null}
-      {snapshot && snapshot.shareWithClubs === false ? (
+      {coachUserId && !selected && placements?.ok ? (
+        <EmptyState title="Not available" body="This coach is not placed with your club." />
+      ) : null}
+      {snapshot && !snapshot.ok && snapshot.status !== 404 ? (
+        <LoadError what="this coach's flags" status={snapshot.status} />
+      ) : null}
+      {snapshot && !snapshot.ok && snapshot.status === 404 ? (
+        <EmptyState title="Nothing shared yet" body="This coach has not added work-authorization flags." />
+      ) : null}
+      {visa && visa.shareWithClubs === false ? (
         <EmptyState title="Not shared" body="This coach has not enabled club visibility on their work-authorization flags." />
       ) : null}
-      {snapshot && snapshot.shareWithClubs ? (
+      {visa && visa.shareWithClubs ? (
         <div className="rounded-2xl border border-line bg-white p-4">
-          <p className="text-sm text-ink-muted">{snapshot.disclaimer}</p>
+          <p className="text-sm text-ink-muted">{visa.disclaimer}</p>
           <p className="mt-3 text-sm">
-            Status {snapshot.currentStatus ?? "—"} · Target {snapshot.targetPathway ?? "—"} · Authorized now{" "}
-            {snapshot.workAuthorizedNow ? "yes" : "no"}
+            Status {visa.currentStatus ?? "—"} · Target {visa.targetPathway ?? "—"} · Authorized now{" "}
+            {visa.workAuthorizedNow ? "yes" : "no"}
           </p>
           <div className="mt-4">
             <VisaTimeline
               snapshot={{
-                userId: snapshot.userId,
-                currentStatus: snapshot.currentStatus ?? null,
-                targetPathway: snapshot.targetPathway ?? null,
-                workAuthorizedNow: snapshot.workAuthorizedNow ?? false,
+                userId: visa.userId,
+                currentStatus: visa.currentStatus ?? null,
+                targetPathway: visa.targetPathway ?? null,
+                workAuthorizedNow: visa.workAuthorizedNow ?? false,
                 counselEngaged: false,
                 shareWithClubs: true,
                 statusStartsOn: null,
-                statusExpiresOn: snapshot.statusExpiresOn ?? null,
-                eadExpiresOn: snapshot.eadExpiresOn ?? null,
+                statusExpiresOn: visa.statusExpiresOn ?? null,
+                eadExpiresOn: visa.eadExpiresOn ?? null,
                 passportExpiresOn: null,
                 petitionStage: null,
                 notes: null,
-                disclaimer: snapshot.disclaimer,
+                disclaimer: visa.disclaimer,
               }}
             />
           </div>

@@ -1,6 +1,7 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { Placement, Shift, Timesheet } from "@/lib/api/types";
 
 export default async function CoachHomePage() {
@@ -10,11 +11,16 @@ export default async function CoachHomePage() {
     springFetch("/api/v1/me/shifts"),
     springFetch("/api/v1/me/placements"),
   ]);
+  let loadFailed: number | null = null;
   const timesheets = timesheetsRes.ok ? await readJson<Timesheet[]>(timesheetsRes) : [];
+  loadFailed ??= failedStatus(timesheetsRes);
   const shifts = shiftsRes.ok ? await readJson<Shift[]>(shiftsRes) : [];
+  loadFailed ??= failedStatus(shiftsRes);
   const placements = placementsRes.ok ? await readJson<Placement[]>(placementsRes) : [];
+  loadFailed ??= failedStatus(placementsRes);
   return (
     <DashboardPage title="Coach workspace">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Hours entries" value={String(timesheets.length)} />
         <Stat label="Upcoming shifts" value={String(shifts.filter((shift) => shift.status === "SCHEDULED").length)} />

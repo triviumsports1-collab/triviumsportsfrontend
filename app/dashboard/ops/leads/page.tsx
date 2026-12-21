@@ -7,6 +7,7 @@ import { parseProblem } from "@/lib/api/problem";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { JobPosting, OpsLead, Organization, PageResponse } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
+import { statusLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -180,7 +181,7 @@ export default async function OpsLeadsPage({
                     <td className="px-4 py-3">{row.audience}</td>
                     <td className="px-4 py-3">{row.email ?? "—"}</td>
                     <td className="px-4 py-3">{row.phone ?? "—"}</td>
-                    <td className="px-4 py-3">{row.status}</td>
+                    <td className="px-4 py-3">{statusLabel(row.status)}</td>
                     <td className="px-4 py-3 tabular-nums text-ink-muted">{receivedOn(row.createdAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">

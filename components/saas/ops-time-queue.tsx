@@ -49,7 +49,7 @@ export function OpsTimeQueue({
         <li key={`${item.kind}-${item.timesheetId ?? item.clockSessionId}`} className="grid gap-2 px-4 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-medium">
-              {item.coachDisplayName ?? `Coach ${item.coachUserId.slice(0, 8)}`}
+              {item.coachDisplayName ?? "Coach without a profile name"}
               <span className="font-normal text-ink-muted"> · {item.organizationName ?? "Club"}</span>
             </p>
             <p className="text-sm text-ink-muted">

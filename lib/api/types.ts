@@ -11,6 +11,21 @@ export type Me = {
   mfaPending?: boolean;
   /** Server feature flags (coach time). Missing keys mean off. */
   features?: MeFeatures;
+  /** Clubs this person belongs to and what they may do there. Empty for Trivium staff. */
+  memberships?: Membership[];
+};
+
+/** Mirrors the API's own club checks, so the dashboard only offers tools that will work (RBAC-02). */
+export type Membership = {
+  organizationId: string;
+  organizationName: string;
+  slug: string;
+  memberRole: "CLUB_ADMIN" | "CLUB_STAFF";
+  verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED";
+  /** Run the club: shifts, venues, hours approval, hiring and people. */
+  manage: boolean;
+  /** See and generate the club's invoices. */
+  billing: boolean;
 };
 
 export type MeFeatures = {
@@ -223,7 +238,10 @@ export type PageResponse<T> = {
 export type OpsPlacement = {
   id: string;
   organizationId: string;
+  organizationName: string | null;
   coachUserId: string;
+  coachDisplayName: string | null;
+  coachEmail: string | null;
   jobId: string | null;
   status: string;
   startsOn: string | null;
@@ -236,6 +254,9 @@ export type Placement = {
   /** Present on the coach's own placements (`GET /api/v1/me/placements`). */
   organizationName?: string | null;
   coachUserId: string;
+  /** On club views; null until the coach sets a profile name. */
+  coachDisplayName?: string | null;
+  /** Only for people who see the club's invoices; never for club staff or coaches. */
   billRate?: number;
   payRate?: number;
   currency?: string;
@@ -289,12 +310,61 @@ export type TimesheetStatus =
 export type Shift = {
   id: string;
   organizationId: string;
+  placementId?: string | null;
   coachUserId: string;
   location: string | null;
   activityType: string | null;
   startsAt: string;
   endsAt: string;
   status: "SCHEDULED" | "CANCELLED";
+  locationId?: string | null;
+  /** Null until the coach sets a profile name. */
+  coachDisplayName?: string | null;
+  venueName?: string | null;
+  /** IANA zone to show the times in: the venue's, else the club's; null when neither is set. */
+  timeZone?: string | null;
+};
+
+/** A coach a club may pick for a shift: placed with the club, or applied to its jobs. Email is masked. */
+export type ClubCoachOption = {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  placementId: string | null;
+  placementStartsOn: string | null;
+  placementEndsOn: string | null;
+  placed: boolean;
+  applied: boolean;
+};
+
+/** A coach for Trivium staff pickers. */
+export type CoachOption = {
+  userId: string;
+  displayName: string | null;
+  email: string;
+  status: "ACTIVE" | "DISABLED";
+  activeClubs: string[];
+};
+
+/** A placement for staff pickers. No rates. */
+export type PlacementOption = {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  status: "ACTIVE" | "ENDED" | string;
+};
+
+/** An hours entry for the adjustment picker. No money. */
+export type EntryOption = {
+  id: string;
+  workDate: string | null;
+  organizationId: string;
+  organizationName: string | null;
+  placementId: string | null;
+  minutes: number;
+  status: TimesheetStatus;
 };
 
 export type Invoice = {
@@ -379,12 +449,15 @@ export type PipelineStageEvent = {
   fromStatus: ApplicationStage | string | null;
   toStatus: ApplicationStage | string;
   actorUserId: string | null;
+  /** "Trivium Sports" for staff when a club is reading; otherwise the person's email. */
+  actorName?: string | null;
   createdAt: string;
 };
 
 export type PipelineNote = {
   id: string;
   authorUserId: string;
+  authorName?: string | null;
   body: string;
   createdAt: string;
 };
@@ -392,6 +465,7 @@ export type PipelineNote = {
 export type PipelineRating = {
   id: string;
   raterUserId: string;
+  raterName?: string | null;
   score: number;
   updatedAt: string;
 };

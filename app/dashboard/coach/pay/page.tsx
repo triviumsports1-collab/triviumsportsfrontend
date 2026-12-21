@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { CoachEarnings, Timesheet } from "@/lib/api/types";
 import { formatMinor, formatRate, formatSignedMinor } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
+import { statusLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +36,9 @@ export default async function CoachPayPage({
   const me = await requireRoles(["COACH"]);
   // The ledger may cover only some clubs (pilot). Hours it does not hold keep the statement they had.
   const response = await springFetch("/api/v1/me/timesheets");
+  let loadFailed: number | null = null;
   const rows = response.ok ? await readJson<Timesheet[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   const posted = rows.filter((row) => row.status === "APPROVED" || row.status === "LOCKED");
   if (me.features?.payLedger === true) {
     const { period } = await searchParams;
@@ -45,6 +49,7 @@ export default async function CoachPayPage({
     if (!earningsRes.ok) {
       return (
         <DashboardPage title="Pay statements">
+          {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
           <p role="alert" className="text-sm">Your pay statement could not be loaded. Reload the page to try again.</p>
         </DashboardPage>
       );
@@ -53,11 +58,12 @@ export default async function CoachPayPage({
     if (periodId || earnings.lines.length > 0) {
       const inLedger = new Set(earnings.lines.map((line) => line.timesheetId));
       const others = periodId ? [] : posted.filter((row) => !inLedger.has(row.id));
-      return <Earnings earnings={earnings} periodId={periodId} others={others} />;
+      return <Earnings earnings={earnings} periodId={periodId} others={others} loadFailed={loadFailed} />;
     }
   }
   return (
     <DashboardPage title="Pay statements">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm text-ink-muted">
         Approved hours become remittance lines after the club invoice is paid. Live payouts stay gated on the API.
       </p>
@@ -76,7 +82,7 @@ function PostedHours({ rows }: { rows: Timesheet[] }) {
       {rows.map((row) => (
         <li key={row.id} className="flex justify-between px-4 py-3 text-sm">
           <span>
-            {row.periodStart} → {row.periodEnd} · {row.status}
+            {row.periodStart} → {row.periodEnd} · {statusLabel(row.status)}
           </span>
           <span className="tabular-nums font-medium">{row.minutesWorked} min</span>
         </li>
@@ -89,14 +95,18 @@ function Earnings({
   earnings,
   periodId,
   others,
+  loadFailed,
 }: {
   earnings: CoachEarnings;
   periodId?: string;
   others: Timesheet[];
+  /** Set when the coach's other hours could not be loaded. */
+  loadFailed: number | null;
 }) {
   const selected = earnings.periods.find((period) => period.id === periodId);
   return (
     <DashboardPage title="Pay statements">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm leading-6 text-ink-muted">
         Gross pay before taxes and deductions, from hours your clubs approved. Each currency is shown on its own.
       </p>

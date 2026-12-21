@@ -3,32 +3,40 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { VenueCheckSettings } from "@/components/saas/venue-check-settings";
 import { VenueActiveToggle, VenueForm } from "@/components/saas/venue-form";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { managesClub } from "@/lib/auth/memberships";
 import { CLUB_ROLES } from "@/lib/auth/roles";
 import type { Organization, Venue } from "@/lib/api/types";
 import { timeZoneOptions } from "@/lib/saas/time-format";
 
 export default async function ClubVenuesPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const me = await requireRoles(CLUB_ROLES);
-  const canManage = me.role === "EMPLOYER" || me.role === "CLUB_DIRECTOR";
   const locationFeature = me.features?.timeLocationCheck === true;
   const qrFeature = me.features?.timeQr === true;
   const screenFeature = me.features?.timeVenueScreen === true;
   const { org: requestedOrgId } = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const org = orgs.find((candidate) => candidate.id === requestedOrgId) ?? orgs[0];
   if (!org) {
     return (
       <DashboardPage title="Venues">
+        {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
         <EmptyState title="No club" body="Add venues after your club profile exists." />
       </DashboardPage>
     );
   }
+  // Venues are changed only by people who run this club; other members can still see them.
+  const canManage = managesClub(me.memberships, org.id);
   const response = await springFetch(`/api/v1/organizations/${org.id}/locations`);
   const venues = response.ok ? await readJson<Venue[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   return (
     <DashboardPage title="Venues">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Where your coaches work. Each venue has its own time zone, so hours are recorded in local time,
         including across daylight saving changes.

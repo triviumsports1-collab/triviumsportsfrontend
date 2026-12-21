@@ -4,11 +4,13 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ReconciliationPanel } from "@/components/saas/reconciliation-panel";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { LedgerEntry, PayPeriod, Reconciliation } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { formatRate, formatSignedMinor, totalsText } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
+import { statusLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +40,16 @@ export default async function PayPeriodPage({ params }: { params: Promise<{ peri
   ]);
   if (periodRes.status === 404) notFound();
   const period = await readJson<PayPeriod>(periodRes);
+  let loadFailed: number | null = null;
   const entries = entriesRes.ok ? await readJson<LedgerEntry[]>(entriesRes) : [];
+  loadFailed ??= failedStatus(entriesRes);
   const reconciliation = reconciliationRes?.ok ? await readJson<Reconciliation>(reconciliationRes) : null;
+  loadFailed ??= failedStatus(reconciliationRes);
   return (
     <DashboardPage title={`Pay period ${period.startsOn} → ${period.endsOn}`} wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm text-ink-muted">
-        <span className="font-semibold text-ink">{period.status}</span> · total {totalsText(period.totals)} ·{" "}
+        <span className="font-semibold text-ink">{statusLabel(period.status)}</span> · total {totalsText(period.totals)} ·{" "}
         <Link href="/dashboard/finance/periods" className="underline decoration-brand underline-offset-4">
           All periods
         </Link>
@@ -73,7 +79,7 @@ export default async function PayPeriodPage({ params }: { params: Promise<{ peri
             <tbody>
               {entries.map((row) => (
                 <tr key={row.id} className="border-b border-line align-top last:border-0">
-                  <td className="px-4 py-3 font-medium">{row.coachName ?? `${row.coachUserId.slice(0, 8)}…`}</td>
+                  <td className="px-4 py-3 font-medium">{row.coachName ?? "Coach without a profile name"}</td>
                   <td className="px-4 py-3">
                     {TYPE_TEXT[row.entryType]}
                     {row.adjustmentKind ? ` · ${row.adjustmentKind.toLowerCase()}` : ""}

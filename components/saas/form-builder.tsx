@@ -5,6 +5,7 @@ import type { FormDefinition, JsonSchema } from "@/lib/api/types";
 import { publishFormAction, saveFormDefinitionAction } from "@/lib/saas/actions";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { SchemaForm } from "@/components/saas/schema-form";
+import { statusLabel } from "@/lib/saas/labels";
 
 const starter: JsonSchema = {
   type: "object",
@@ -90,7 +91,7 @@ export function FormBuilder({ forms }: { forms: FormDefinition[] }) {
                   setRaw(JSON.stringify(form.schemaJson, null, 2));
                 }}
               >
-                {form.slug} · v{form.version} · {form.status}
+                {form.slug} · v{form.version} · {statusLabel(form.status)}
               </button>
             </li>
           ))}

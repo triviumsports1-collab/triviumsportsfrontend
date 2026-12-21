@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "denylist": "node scripts/phrase-denylist.js",
+    "check:ids": "node scripts/check-raw-ids.js",
     "prebuild": "node scripts/phrase-denylist.js",
     "dev": "next dev",
     "build": "next build",

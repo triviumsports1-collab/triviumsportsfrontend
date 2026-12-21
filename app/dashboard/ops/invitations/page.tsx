@@ -2,7 +2,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { InvitationList, Pages } from "@/components/saas/invitation-list";
 import { InviteButton } from "@/components/saas/invite-button";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { Invitation, Organization, PageResponse } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
 
@@ -21,9 +22,12 @@ export default async function OpsInvitationsPage({ searchParams }: { searchParam
     springFetch("/api/v1/organizations"),
   ]);
   const list = await readJson<PageResponse<Invitation>>(listRes);
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   return (
     <DashboardPage title="Invitations">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Everyone invited to a club or as a coach. Each link works once, for 7 days. Sending it again replaces the
         earlier link.

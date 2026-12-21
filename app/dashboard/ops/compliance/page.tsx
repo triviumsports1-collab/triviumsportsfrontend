@@ -35,7 +35,7 @@ export default async function OpsCompliancePage() {
               {rows.map((row) => (
                 <tr key={row.userId} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
-                    <p>{row.email || row.userId}</p>
+                    <p>{row.email || "Coach without an email"}</p>
                   </td>
                   <td className="px-4 py-3">
                     {row.currentStatus ?? "—"} → {row.targetPathway ?? "—"}

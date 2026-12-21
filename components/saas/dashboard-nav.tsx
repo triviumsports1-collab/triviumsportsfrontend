@@ -3,28 +3,18 @@
 import { useRouter } from "next/navigation";
 import type { Role } from "@/lib/auth/roles";
 
-const links: Record<string, { href: string; label: string }[]> = {
+type Link = { href: string; label: string };
+
+/** What the person may do across the clubs they belong to (from `/me` memberships; the API checks every call). */
+export type ClubAccess = { manage: boolean; billing: boolean; admin: boolean };
+
+const links: Record<string, Link[]> = {
   COACH: [
     { href: "/dashboard/coach", label: "Home" },
     { href: "/dashboard/coach/timesheets", label: "Hours" },
     { href: "/dashboard/coach/shifts", label: "Shifts" },
     { href: "/dashboard/coach/compliance", label: "Work authorization" },
     { href: "/dashboard/coach/pay", label: "Pay" },
-  ],
-  CLUB: [
-    { href: "/dashboard/club", label: "Home" },
-    { href: "/dashboard/club/hiring", label: "Hiring" },
-    { href: "/dashboard/club/timesheets", label: "Hours" },
-    { href: "/dashboard/club/shifts", label: "Shifts" },
-    { href: "/dashboard/club/venues", label: "Venues" },
-    { href: "/dashboard/club/invoices", label: "Invoices" },
-    { href: "/dashboard/club/compliance", label: "Authorization" },
-  ],
-  OPS: [
-    { href: "/dashboard/ops", label: "Overview" },
-    { href: "/dashboard/ops/jobs", label: "Jobs" },
-    { href: "/dashboard/ops/placements", label: "Placements" },
-    { href: "/dashboard/ops/compliance", label: "Compliance" },
   ],
   FINANCE: [
     { href: "/dashboard/finance", label: "Remittance" },
@@ -37,16 +27,33 @@ const links: Record<string, { href: string; label: string }[]> = {
   ],
 };
 
-function navFor(role: Role, invitations: boolean) {
-  if (role === "COACH") return links.COACH;
-  if ((role === "EMPLOYER" || role === "CLUB_DIRECTOR") && invitations) {
-    return [...links.CLUB, { href: "/dashboard/club/people", label: "People" }];
+/** Club links the person can use: no links to pages that would only answer "not allowed". */
+function clubNav(access: ClubAccess, invitations: boolean): Link[] {
+  const items: Link[] = [{ href: "/dashboard/club", label: "Home" }];
+  if (access.manage) {
+    items.push(
+      { href: "/dashboard/club/hiring", label: "Hiring" },
+      { href: "/dashboard/club/timesheets", label: "Hours" },
+    );
   }
-  if (role === "EMPLOYER" || role === "CLUB_DIRECTOR" || role === "CLUB_BILLING") return links.CLUB;
+  // Every member can see the schedule and venues; only people who run the club change them.
+  items.push(
+    { href: "/dashboard/club/shifts", label: "Shifts" },
+    { href: "/dashboard/club/venues", label: "Venues" },
+  );
+  if (access.billing) items.push({ href: "/dashboard/club/invoices", label: "Invoices" });
+  if (access.admin) items.push({ href: "/dashboard/club/compliance", label: "Authorization" });
+  if (access.manage && invitations) items.push({ href: "/dashboard/club/people", label: "People" });
+  return items;
+}
+
+function navFor(role: Role, invitations: boolean, club: ClubAccess): Link[] {
+  if (role === "COACH") return links.COACH;
+  if (role === "EMPLOYER" || role === "CLUB_DIRECTOR" || role === "CLUB_BILLING") return clubNav(club, invitations);
   if (role === "TRIVIUM_FINANCE") return links.FINANCE;
   if (role === "SUPER_ADMIN") return links.ADMIN;
   if (role === "ATHLETE" || role === "CANDIDATE") return [{ href: "/dashboard/athlete", label: "Home" }];
-  return links.OPS;
+  return [{ href: "/dashboard/ops", label: "Overview" }];
 }
 
 export function DashboardNav({
@@ -54,14 +61,16 @@ export function DashboardNav({
   email,
   invitations = false,
   blog = false,
+  club = { manage: false, billing: false, admin: false },
 }: {
   role: Role;
   email: string;
   invitations?: boolean;
   blog?: boolean;
+  club?: ClubAccess;
 }) {
   const router = useRouter();
-  const items = [...navFor(role, invitations), ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : [])];
+  const items = [...navFor(role, invitations, club), ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : [])];
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { EndPlacementButton } from "@/components/saas/end-placement-button";
+import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
+import { personLabel, statusLabel } from "@/lib/saas/labels";
 
 const CAN_END: readonly string[] = ["TRIVIUM_OPS", "TRIVIUM_FINANCE", "PLATFORM_ADMIN", "SUPER_ADMIN"];
 
@@ -17,6 +19,13 @@ export default async function OpsPlacementsPage() {
     springFetch("/api/v1/organizations"),
     springFetch("/api/v1/placements"),
   ]);
+  if (!orgsRes.ok || !placementsRes.ok) {
+    return (
+      <DashboardPage title="Placements" wide>
+        <LoadError what="placements" status={!placementsRes.ok ? placementsRes.status : orgsRes.status} />
+      </DashboardPage>
+    );
+  }
   const orgs = await readJson<Organization[]>(orgsRes);
   const placements = await readJson<OpsPlacement[]>(placementsRes);
   const names = new Map(orgs.map((org) => [org.id, org.name]));
@@ -49,11 +58,14 @@ export default async function OpsPlacementsPage() {
             <tbody>
               {placements.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 font-medium text-ink">{names.get(row.organizationId) ?? "Club"}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-ink-muted">{shortId(row.coachUserId)}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{row.organizationName ?? names.get(row.organizationId) ?? "Club"}</td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium text-ink">{personLabel(row.coachDisplayName, null, "No profile name")}</span>
+                    {row.coachEmail ? <span className="block text-xs text-ink-muted">{row.coachEmail}</span> : null}
+                  </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex rounded-full bg-brand/20 px-2.5 py-1 text-xs font-semibold text-ink">
-                      {row.status}
+                      {statusLabel(row.status)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-ink-muted">
@@ -72,11 +84,4 @@ export default async function OpsPlacementsPage() {
       )}
     </DashboardPage>
   );
-}
-
-function shortId(value: string): string {
-  if (value.length <= 12) {
-    return value;
-  }
-  return `${value.slice(0, 8)}…`;
 }

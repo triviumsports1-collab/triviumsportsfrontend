@@ -3,7 +3,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayAdjustment } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 
@@ -24,11 +25,14 @@ export default async function AdjustmentsPage({
   }
   const { timesheet } = await searchParams;
   const response = await springFetch("/api/v1/finance/adjustments");
+  let loadFailed: number | null = null;
   const rows = response.ok ? await readJson<PayAdjustment[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   const waiting = rows.filter((row) => row.status === "PROPOSED");
   const decided = rows.filter((row) => row.status !== "PROPOSED");
   return (
     <DashboardPage title="Adjustments" wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Corrections never change a recorded entry. Each one is a new line in the current open period, worked out by the
         system from the ledger, and counts only after a second finance person approves it. A negative balance is held

@@ -146,7 +146,7 @@ export function CreditNoteList({ rows }: { rows: CreditNote[] }) {
           <p className="text-ink-muted">{row.reason}</p>
           <p className="text-xs text-ink-muted">
             Asked for {new Date(row.requestedAt).toLocaleDateString("en-US")}
-            {row.requestedByMe ? " by you" : ""} · invoice {row.invoiceId.slice(0, 8)}…
+            {row.requestedByMe ? " by you" : ""}
             {row.decisionNote ? ` · note: ${row.decisionNote}` : ""}
           </p>
           {row.status === "REQUESTED" ? <CreditDecision row={row} /> : null}

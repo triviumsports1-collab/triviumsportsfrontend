@@ -144,6 +144,8 @@ export async function rejectTimesheetAction(
 export async function assignShiftAction(input: {
   organizationId: string;
   coachUserId: string;
+  placementId?: string;
+  locationId?: string;
   startsAt: string;
   endsAt: string;
   location?: string;
@@ -156,7 +158,7 @@ export async function assignShiftAction(input: {
       body: JSON.stringify(body),
     });
     await readJson(response);
-    revalidatePath("/dashboard/club");
+    revalidatePath("/dashboard/club", "layout");
     return { ok: true };
   } catch (error) {
     return fail(error);

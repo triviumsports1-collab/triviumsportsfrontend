@@ -5,7 +5,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { FlagBadges } from "@/components/saas/flag-badges";
 import { TimedEntryForm, type TimedPlacementOption } from "@/components/saas/timed-entry-form";
 import { SubmitTimesheetButton, TimesheetForm, type TimesheetTarget } from "@/components/saas/timesheet-form";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClockSession, CoachVenue, LocationConsent, Organization, Placement, Timesheet } from "@/lib/api/types";
 import { describeHours } from "@/lib/saas/time-format";
 
@@ -45,11 +46,16 @@ export default async function CoachTimesheetsPage({
     clock && me.features?.timeLocationCheck ? springFetch("/api/v1/me/location-consent") : Promise.resolve(null),
   ]);
   const currentClock = clockRes?.ok && clockRes.status !== 204 ? await readJson<ClockSession>(clockRes) : null;
+  let loadFailed: number | null = null;
   const consent = consentRes?.ok ? await readJson<LocationConsent>(consentRes) : null;
+  loadFailed ??= failedStatus(consentRes);
   const timesheets = timesheetsRes.ok ? (await readJson<{ content: Timesheet[] }>(timesheetsRes)).content : [];
   const placements = placementsRes.ok ? await readJson<Placement[]>(placementsRes) : [];
+  loadFailed ??= failedStatus(placementsRes);
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const venues = venuesRes?.ok ? await readJson<CoachVenue[]>(venuesRes) : [];
+  loadFailed ??= failedStatus(venuesRes);
   const venueName = new Map(venues.map((venue) => [venue.locationId, venue.name]));
 
   const today = new Date().toISOString().slice(0, 10);
@@ -88,6 +94,7 @@ export default async function CoachTimesheetsPage({
 
   return (
     <DashboardPage title="Hours">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       {clock ? (
         <ClockCard
           placements={clockPlacements}

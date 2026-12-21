@@ -56,8 +56,17 @@ export function OpsWorkspace({
         ]
       : [];
   extra.push({ href: "/dashboard/security", label: "Security" });
+  // Hours checks and pay adjustments are refused to PLATFORM_ADMIN by the API, so no link to a dead end.
+  const timeAndPay =
+    role === "PLATFORM_ADMIN"
+      ? []
+      : [
+          { href: "/dashboard/ops/time", label: "Time" },
+          { href: "/dashboard/ops/pay", label: "Pay" },
+        ];
   const links = [
     ...coreLinks,
+    ...timeAndPay,
     ...(invitations ? [{ href: "/dashboard/ops/invitations", label: "Invitations" }] : []),
     ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : []),
     ...extra,

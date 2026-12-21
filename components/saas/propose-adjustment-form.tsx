@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import type { CoachOption, EntryOption, PlacementOption } from "@/lib/api/types";
 import { proposeAdjustmentAction } from "@/lib/saas/actions";
+import { personLabel, statusLabel } from "@/lib/saas/labels";
+import { coachEntriesAction, coachPlacementsAction, searchCoachesAction } from "@/lib/saas/lookup-actions";
 import { parseMajorToMinor } from "@/lib/saas/money";
+import { formatDuration } from "@/lib/saas/time-format";
 
 type Kind = "MINUTES" | "RATE" | "AMOUNT";
 
@@ -23,6 +27,48 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ detail?: string; fieldErrors?: Record<string, string> } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Picked, not typed: coach first, then one of their entries or placements (RBAC plan UX-01).
+  const [linkedEntry, setLinkedEntry] = useState(defaultTimesheetId ?? null);
+  const [query, setQuery] = useState("");
+  const [coaches, setCoaches] = useState<CoachOption[]>([]);
+  const [coachId, setCoachId] = useState("");
+  const [entries, setEntries] = useState<EntryOption[]>([]);
+  const [placements, setPlacements] = useState<PlacementOption[]>([]);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickRun = useRef(0);
+
+  function search(value: string) {
+    setQuery(value);
+    if (timer.current) clearTimeout(timer.current);
+    if (value.trim().length < 2) {
+      setCoaches([]);
+      return;
+    }
+    timer.current = setTimeout(async () => {
+      const result = await searchCoachesAction(value);
+      if (result.ok) {
+        setCoaches(result.options);
+        setLookupError(null);
+      } else {
+        setLookupError(result.detail);
+      }
+    }, 250);
+  }
+
+  async function pickCoach(id: string) {
+    setCoachId(id);
+    setEntries([]);
+    setPlacements([]);
+    if (!id) return;
+    const run = ++pickRun.current;
+    const [entryResult, placementResult] = await Promise.all([coachEntriesAction(id), coachPlacementsAction(id)]);
+    if (run !== pickRun.current) return; // a later pick won
+    if (entryResult.ok) setEntries(entryResult.options);
+    if (placementResult.ok) setPlacements(placementResult.options);
+    setLookupError(!entryResult.ok ? entryResult.detail : !placementResult.ok ? placementResult.detail : null);
+  }
 
   return (
     <form
@@ -71,6 +117,7 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
           return;
         }
         form.reset();
+        setLinkedEntry(null);
         setDone("Proposed. A second finance person must approve it before it counts.");
       }}
     >
@@ -96,22 +143,90 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
           </option>
         ))}
       </select>
-      <label htmlFor="adj-timesheet" className="text-sm font-medium">
-        Entry id {kind === "AMOUNT" ? "(optional)" : ""}
-      </label>
-      <input
-        id="adj-timesheet"
-        name="timesheetId"
-        defaultValue={defaultTimesheetId}
-        required={kind !== "AMOUNT"}
-        className="min-h-11 rounded-xl border border-line px-3 font-mono text-xs"
-      />
+      {linkedEntry ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-canvas px-3 py-2 text-sm">
+          <input type="hidden" name="timesheetId" value={linkedEntry} />
+          <span>Correcting the entry you opened.</span>
+          <button type="button" onClick={() => setLinkedEntry(null)} className="min-h-11 font-semibold underline underline-offset-4">
+            Choose another
+          </button>
+        </div>
+      ) : (
+        <>
+          <label htmlFor="adj-coach-search" className="text-sm font-medium">
+            Find the coach
+          </label>
+          <input
+            id="adj-coach-search"
+            type="search"
+            value={query}
+            onChange={(event) => search(event.currentTarget.value)}
+            placeholder="At least 2 letters of a name or email"
+            className="min-h-11 rounded-xl border border-line px-3"
+          />
+          <label htmlFor="adj-coach" className="text-sm font-medium">
+            Coach
+          </label>
+          <select
+            id="adj-coach"
+            value={coachId}
+            onChange={(event) => void pickCoach(event.currentTarget.value)}
+            required
+            className="min-h-11 rounded-xl border border-line bg-white px-3"
+          >
+            <option value="">{coaches.length === 0 ? "Search to list coaches" : "Choose a coach"}</option>
+            {coaches.map((coach) => (
+              <option key={coach.userId} value={coach.userId}>
+                {personLabel(coach.displayName, coach.email)}
+                {coach.displayName ? ` (${coach.email})` : ""}
+                {coach.activeClubs.length > 0 ? ` · ${coach.activeClubs.join(", ")}` : ""}
+              </option>
+            ))}
+          </select>
+          {lookupError ? <p className="text-sm text-red-700">{lookupError}</p> : null}
+          <label htmlFor="adj-timesheet" className="text-sm font-medium">
+            Entry {kind === "AMOUNT" ? "(optional)" : ""}
+          </label>
+          <select
+            id="adj-timesheet"
+            name="timesheetId"
+            required={kind !== "AMOUNT"}
+            disabled={!coachId}
+            className="min-h-11 rounded-xl border border-line bg-white px-3"
+          >
+            <option value="">{coachId && entries.length === 0 ? "No entries for this coach" : "Choose an entry"}</option>
+            {entries.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.workDate ?? "No date"} · {entry.organizationName ?? "Club"} · {formatDuration(entry.minutes)} ·{" "}
+                {statusLabel(entry.status)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       {kind === "AMOUNT" ? (
         <>
-          <label htmlFor="adj-placement" className="text-sm font-medium">
-            Placement id (if no entry)
-          </label>
-          <input id="adj-placement" name="placementId" className="min-h-11 rounded-xl border border-line px-3 font-mono text-xs" />
+          {linkedEntry ? null : (
+            <>
+              <label htmlFor="adj-placement" className="text-sm font-medium">
+                Placement (if no entry)
+              </label>
+              <select
+                id="adj-placement"
+                name="placementId"
+                disabled={!coachId}
+                className="min-h-11 rounded-xl border border-line bg-white px-3"
+              >
+                <option value="">Choose a placement</option>
+                {placements.map((placement) => (
+                  <option key={placement.id} value={placement.id}>
+                    {placement.organizationName ?? "Club"} · from {placement.startsOn ?? "—"}
+                    {placement.endsOn ? ` to ${placement.endsOn}` : ""} · {statusLabel(placement.status)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <label htmlFor="adj-amount" className="text-sm font-medium">
             Amount (use a minus sign to take money back)
           </label>

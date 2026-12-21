@@ -7,6 +7,7 @@ import { SessionKeeper } from "@/components/saas/session-keeper";
 import { requireMe } from "@/lib/api/server";
 import { OPS_ROLES } from "@/lib/auth/roles";
 import { accessSecondsLeft } from "@/lib/auth/session";
+import { clubAccess } from "@/lib/auth/memberships";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         email={me.email}
         invitations={me.features?.invitations === true}
         blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
+        club={clubAccess(me.memberships ?? [])}
       />
       {children}
     </div>

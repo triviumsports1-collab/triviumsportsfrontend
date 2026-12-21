@@ -18,5 +18,5 @@ export const LINE_STATUS_TEXT: Record<PayoutLineStatus, string> = {
 };
 
 export function coachLabel(row: { coachName: string | null; coachUserId: string }): string {
-  return row.coachName ?? `Coach ${row.coachUserId.slice(0, 8)}…`;
+  return row.coachName ?? "Coach without a profile name";
 }

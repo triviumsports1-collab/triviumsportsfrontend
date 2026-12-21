@@ -58,6 +58,38 @@ export async function readJson<T>(response: Response, options?: { redirectOn401?
   return payload as T;
 }
 
+export type Loaded<T> = { ok: true; data: T } | { ok: false; status: number };
+
+/**
+ * GET a dashboard resource and say whether it loaded, so pages can show an error panel instead of an empty list
+ * when access is refused or the API fails (RBAC plan UX-02). A 401 still sends the person to sign in.
+ */
+export async function loadJson<T>(path: string): Promise<Loaded<T>> {
+  const response = await springFetch(path);
+  if (!response.ok) {
+    if (response.status === 401) {
+      redirect("/login");
+    }
+    if (response.status === 403) {
+      const payload: unknown = await response.json().catch(() => null);
+      if (parseProblem(payload)?.type?.endsWith("/problems/mfa-required")) {
+        redirect("/dashboard/security");
+      }
+    }
+    return { ok: false, status: response.status };
+  }
+  return { ok: true, data: (await response.json()) as T };
+}
+
+/**
+ * The status to report when a dashboard request failed, else null. 404 is left out: on these pages it means
+ * "not created yet", which the page already shows as an empty state.
+ */
+export function failedStatus(response: Response | null | undefined): number | null {
+  if (!response || response.ok || response.status === 404) return null;
+  return response.status;
+}
+
 export async function getMe(): Promise<Me | null> {
   const access = await readAccessToken();
   if (!access) {

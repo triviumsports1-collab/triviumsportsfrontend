@@ -4,9 +4,11 @@ import { DirectorySearch } from "@/components/saas/directory-search";
 import { EmptyState } from "@/components/saas/empty-state";
 import { InviteButton } from "@/components/saas/invite-button";
 import { PlaceCoachButton } from "@/components/saas/place-coach-button";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { OpsDirectory, OpsLead, Organization, PageResponse } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
+import { statusLabel } from "@/lib/saas/labels";
 
 export default async function OpsDirectoryPage({
   searchParams,
@@ -24,10 +26,13 @@ export default async function OpsDirectoryPage({
   ]);
   const directory = await readJson<OpsDirectory>(directoryRes);
   const playerLeads = await readJson<PageResponse<OpsLead>>(playersRes);
+  let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
+  loadFailed ??= failedStatus(orgsRes);
   const players = Array.isArray(playerLeads.content) ? playerLeads.content : [];
   return (
     <DashboardPage title="User directory">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm text-ink-muted">
         Registered coaches and clubs. Player intakes from the public form are listed below — full CRM is under Leads / Players.
       </p>
@@ -59,7 +64,7 @@ export default async function OpsDirectoryPage({
                     {coach.displayName ? <span className="block font-medium">{coach.displayName}</span> : null}
                     <span className={coach.displayName ? "text-ink-muted" : undefined}>{coach.email}</span>
                   </td>
-                  <td className="px-4 py-3">{coach.status}</td>
+                  <td className="px-4 py-3">{statusLabel(coach.status)}</td>
                   <td className="px-4 py-3 tabular-nums text-ink-muted">{coach.createdAt.slice(0, 10)}</td>
                   <td className="px-4 py-3">
                     {coach.status === "ACTIVE" ? (
@@ -134,7 +139,7 @@ export default async function OpsDirectoryPage({
                   </td>
                   <td className="px-4 py-3">{player.email ?? "—"}</td>
                   <td className="px-4 py-3">{player.phone ?? "—"}</td>
-                  <td className="px-4 py-3">{player.status}</td>
+                  <td className="px-4 py-3">{statusLabel(player.status)}</td>
                 </tr>
               ))}
             </tbody>

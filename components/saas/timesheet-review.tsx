@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { approveTimesheetAction, rejectTimesheetAction } from "@/lib/saas/actions";
 import type { Timesheet } from "@/lib/api/types";
+import { statusLabel } from "@/lib/saas/labels";
 
 const MIN_REASON = 10;
 
@@ -14,7 +15,7 @@ export function TimesheetReview({ timesheet }: { timesheet: Timesheet }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const flagged = (timesheet.flags?.length ?? 0) > 0;
   if (timesheet.status !== "SUBMITTED") {
-    return <span className="text-sm text-ink-muted">{timesheet.status}</span>;
+    return <span className="text-sm text-ink-muted">{statusLabel(timesheet.status)}</span>;
   }
   const reasonId = `reject-reason-${timesheet.id}`;
   const reasonTooShort = reason.trim().length < MIN_REASON;

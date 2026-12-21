@@ -6,9 +6,10 @@ import { TimesheetReview } from "@/components/saas/timesheet-review";
 import { bulkApproveTimesheetsAction } from "@/lib/saas/actions";
 import type { Timesheet } from "@/lib/api/types";
 import { describeHours } from "@/lib/saas/time-format";
+import { statusLabel } from "@/lib/saas/labels";
 
 function coachLabel(row: Timesheet): string {
-  return row.coachDisplayName?.trim() || `Coach ${row.coachUserId.slice(0, 8)}`;
+  return row.coachDisplayName?.trim() || "Coach without a profile name";
 }
 
 function isFlagged(row: Timesheet): boolean {
@@ -125,7 +126,7 @@ export function ClubHoursList({
                 <p className="font-medium">{coachLabel(row)}</p>
                 <p className="text-sm">{describeHours(row)}</p>
                 <p className="text-sm text-ink-muted">
-                  {row.status}
+                  {statusLabel(row.status)}
                   {row.locationId && venueNames[row.locationId] ? ` · ${venueNames[row.locationId]}` : ""}
                   {row.placementId ? "" : " · no placement linked"}
                 </p>

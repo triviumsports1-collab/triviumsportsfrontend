@@ -1,15 +1,19 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { VisaForm } from "@/components/saas/visa-form";
 import { VisaTimeline } from "@/components/saas/visa-timeline";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { VisaSnapshot } from "@/lib/api/types";
 
 export default async function CoachCompliancePage() {
   await requireRoles(["COACH"]);
   const response = await springFetch("/api/v1/me/visa-snapshot");
+  let loadFailed: number | null = null;
   const snapshot = response.ok ? await readJson<VisaSnapshot>(response) : null;
+  loadFailed ??= failedStatus(response);
   return (
     <DashboardPage title="Work authorization">
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <VisaTimeline snapshot={snapshot} />
       <VisaForm snapshot={snapshot} />
     </DashboardPage>

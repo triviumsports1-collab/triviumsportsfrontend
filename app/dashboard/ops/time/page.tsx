@@ -2,7 +2,8 @@ import { ClubDigestDraft } from "@/components/saas/club-digest-draft";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { OpsTimeQueue } from "@/components/saas/ops-time-queue";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { TimeException } from "@/lib/api/types";
 import { OPS_ROLES } from "@/lib/auth/roles";
 
@@ -21,7 +22,9 @@ export default async function OpsTimePage() {
     );
   }
   const response = await springFetch("/api/v1/ops/time/exceptions");
+  let loadFailed: number | null = null;
   const items = response.ok ? await readJson<TimeException[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   const canDecide = me.features?.timeReviewWorkflow === true;
   const aiDrafts = me.features?.aiDrafts === true;
   const clubs = [...new Map(items.map((item) => [item.organizationId, item.organizationName ?? "Club"]))].map(
@@ -29,6 +32,7 @@ export default async function OpsTimePage() {
   );
   return (
     <DashboardPage title="Time" wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Hours that need a person: disputes, entries a club has not reviewed in time, flagged entries and clocks left
         running. Every decision needs a reason, is recorded, and is shared with the club and coach.

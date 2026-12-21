@@ -278,7 +278,10 @@ export function AtsCandidateDrawer({
                         {event.fromStatus ? `${stageLabel(String(event.fromStatus))} → ` : ""}
                         {stageLabel(String(event.toStatus))}
                       </p>
-                      <p className="text-xs text-ink-muted">{formatWhen(event.createdAt)}</p>
+                      <p className="text-xs text-ink-muted">
+                        {formatWhen(event.createdAt)}
+                        {event.actorName ? ` · ${event.actorName}` : ""}
+                      </p>
                     </li>
                   ))}
                 </ol>
@@ -292,7 +295,10 @@ export function AtsCandidateDrawer({
                     (detail.notes ?? []).map((item) => (
                       <li key={item.id} className="rounded-xl bg-canvas px-3 py-2">
                         <p className="whitespace-pre-wrap">{item.body}</p>
-                        <p className="mt-1 text-xs text-ink-muted">{formatWhen(item.createdAt)}</p>
+                        <p className="mt-1 text-xs text-ink-muted">
+                          {formatWhen(item.createdAt)}
+                          {item.authorName ? ` · ${item.authorName}` : ""}
+                        </p>
                       </li>
                     ))
                   )}

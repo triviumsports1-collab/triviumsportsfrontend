@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { JobPublishToggle } from "@/components/saas/job-publish-toggle";
 import type { JobPosting, Organization } from "@/lib/api/types";
+import { statusLabel } from "@/lib/saas/labels";
 
 function location(job: JobPosting) {
   const parts = [job.city, job.state].filter(Boolean);
@@ -34,9 +35,9 @@ export function OpsJobTable({
           {jobs.map((job) => (
             <tr key={job.id} className="border-b border-line last:border-0">
               <td className="px-4 py-3 font-medium text-ink">{job.title}</td>
-              <td className="px-4 py-3 text-ink-muted">{names.get(job.organizationId) ?? job.organizationId}</td>
+              <td className="px-4 py-3 text-ink-muted">{names.get(job.organizationId) ?? "Club"}</td>
               <td className="px-4 py-3 text-ink-muted">{location(job)}</td>
-              <td className="px-4 py-3 tabular-nums">{job.status}</td>
+              <td className="px-4 py-3 tabular-nums">{statusLabel(job.status)}</td>
               <td className="px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <JobPublishToggle jobId={job.id} published={job.status === "PUBLISHED"} />

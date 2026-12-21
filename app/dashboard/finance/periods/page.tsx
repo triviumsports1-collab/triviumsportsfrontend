@@ -3,7 +3,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { PeriodLockButton } from "@/components/saas/period-lock-button";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { LoadError } from "@/components/saas/load-error";
+import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayPeriod } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { totalsText } from "@/lib/saas/money";
@@ -38,9 +39,12 @@ export default async function PayPeriodsPage() {
     );
   }
   const response = await springFetch("/api/v1/finance/pay-periods");
+  let loadFailed: number | null = null;
   const periods = response.ok ? await readJson<PayPeriod[]>(response) : [];
+  loadFailed ??= failedStatus(response);
   return (
     <DashboardPage title="Pay periods" wide>
+      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Approved hours are recorded in the period their work started. A period closes at the club approval deadline;
         hours approved later go into the current period, marked late. Locking is final.
