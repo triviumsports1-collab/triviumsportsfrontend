@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { InvoicePaymentPanel } from "@/components/saas/payments/invoice-payment-panel";
 import type { CreditNote, FinanceInvoice } from "@/lib/api/types";
 import { decideCreditNoteAction, requestCreditNoteAction, sendInvoiceAction } from "@/lib/saas/actions";
+import { statusLabel } from "@/lib/saas/labels";
 import { formatMinor, parseMajorToMinor } from "@/lib/saas/money";
+import { dayText } from "@/lib/saas/payment-text";
+
+/** Null while recording and taking payments is switched off. */
+export type PaymentsView = { manualOn: boolean; today: string } | null;
 
 const DELIVERY_TEXT: Record<FinanceInvoice["deliveryStatus"], string | null> = {
   NOT_NEEDED: null,
@@ -13,17 +19,25 @@ const DELIVERY_TEXT: Record<FinanceInvoice["deliveryStatus"], string | null> = {
   FAILED: "Not accepted by the payment provider",
 };
 
-export function FinanceInvoiceList({ rows, creditsOn }: { rows: FinanceInvoice[]; creditsOn: boolean }) {
+export function FinanceInvoiceList({
+  rows,
+  creditsOn,
+  payments,
+}: {
+  rows: FinanceInvoice[];
+  creditsOn: boolean;
+  payments: PaymentsView;
+}) {
   return (
     <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
       {rows.map((row) => (
-        <InvoiceRow key={row.id} row={row} creditsOn={creditsOn} />
+        <InvoiceRow key={row.id} row={row} creditsOn={creditsOn} payments={payments} />
       ))}
     </ul>
   );
 }
 
-function InvoiceRow({ row, creditsOn }: { row: FinanceInvoice; creditsOn: boolean }) {
+function InvoiceRow({ row, creditsOn, payments }: { row: FinanceInvoice; creditsOn: boolean; payments: PaymentsView }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
@@ -60,13 +74,18 @@ function InvoiceRow({ row, creditsOn }: { row: FinanceInvoice; creditsOn: boolea
     <li className="grid gap-2 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">
-          {row.organizationName} · {row.periodStart} → {row.periodEnd}
+          {row.organizationName}
+          {row.invoiceNumber ? ` · ${row.invoiceNumber}` : ""} · {row.periodStart} → {row.periodEnd}
         </span>
         <span className="tabular-nums font-semibold">{formatMinor(row.totalCents, row.currency)}</span>
       </div>
       <p className="text-ink-muted">
-        {row.status.replace("_", " ").toLowerCase()}
+        <span className={row.status === "PAST_DUE" ? "font-semibold text-red-700" : "font-semibold text-ink"}>
+          {statusLabel(row.status)}
+        </span>
+        {row.dueOn && (row.status === "ISSUED" || row.status === "PAST_DUE") ? ` · due ${dayText(row.dueOn)}` : ""}
         {row.creditedCents > 0 ? ` · ${formatMinor(row.creditedCents, row.currency)} credited` : ""}
+        {row.creditedCents > 0 && row.balanceCents > 0 ? ` · ${formatMinor(row.balanceCents, row.currency)} left to pay` : ""}
         {delivery ? ` · ${delivery}` : ""}
         {row.deliveryStatus === "FAILED" && row.deliveryError ? ` (${row.deliveryError})` : ""}
       </p>
@@ -75,7 +94,8 @@ function InvoiceRow({ row, creditsOn }: { row: FinanceInvoice; creditsOn: boolea
           {error}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      {payments ? <InvoicePaymentPanel row={row} manualOn={payments.manualOn} today={payments.today} /> : null}
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {row.deliveryStatus === "FAILED" || row.deliveryStatus === "PENDING" ? (
           <button
             type="button"

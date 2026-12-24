@@ -12,6 +12,7 @@ import type {
   ClockSession,
   InvoiceDeliveryStatus,
   MfaSetup,
+  PaymentMethod,
   QrRotateResult,
   QueryCategory,
   Timesheet,
@@ -1082,15 +1083,23 @@ export async function decidePayoutBatchAction(input: {
 /** Records what happened to a payment made outside the system. Nothing here moves money. */
 export async function recordPayoutAction(
   input: { batchId: string; lineId: string } & (
-    | { outcome: "mark-paid"; externalReference: string; paidOn?: string }
-    | { outcome: "mark-failed" | "mark-returned"; reason: string }
+    | { outcome: "mark-paid"; externalReference?: string; paidOn?: string; method?: PaymentMethod; note?: string }
+    | { outcome: "mark-failed" | "mark-returned" | "void"; reason: string }
+    | { outcome: "pay-online" }
   ),
 ): Promise<ActionResult> {
   try {
     const body =
       input.outcome === "mark-paid"
-        ? { externalReference: input.externalReference, paidOn: input.paidOn }
-        : { reason: input.reason };
+        ? {
+            externalReference: input.externalReference,
+            paidOn: input.paidOn,
+            method: input.method,
+            note: input.note,
+          }
+        : input.outcome === "pay-online"
+          ? {}
+          : { reason: input.reason };
     const response = await springFetch(`/api/v1/payout-lines/${encodeURIComponent(input.lineId)}/${input.outcome}`, {
       method: "POST",
       body: JSON.stringify(body),

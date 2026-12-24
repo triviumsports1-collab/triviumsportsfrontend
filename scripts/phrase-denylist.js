@@ -75,12 +75,18 @@ function walk(dir, files = []) {
 
 const hits = [];
 
+/** Payment screens and their wording belong to signed-in dashboards only; public files must not pull them in. */
+const DASHBOARD_ONLY = /from\s+["'][^"']*(components\/saas\/payments\/|lib\/saas\/payment-(text|actions))/;
+
 function scanFile(absFile) {
   const content = fs.readFileSync(absFile, "utf8");
   const lines = content.split(/\r?\n/);
   const rel = path.relative(ROOT, absFile).replaceAll("\\", "/");
   const complianceExempt = COMPLIANCE_EXEMPT_DIRS.some((dir) => rel.startsWith(dir));
   lines.forEach((line, index) => {
+    if (DASHBOARD_ONLY.test(line)) {
+      hits.push({ file: rel, line: index + 1, term: "dashboard-only payment screens", text: line.trim() });
+    }
     for (const term of TERMS) {
       if (term.pattern.test(line)) {
         hits.push({ file: rel, line: index + 1, term: term.label, text: line.trim() });

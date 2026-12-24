@@ -64,6 +64,81 @@ export type MeFeatures = {
   rateCards?: boolean;
   /** Compliance records (background check, safeguarding, certification, tax, contract) for readiness gates. */
   readinessRecords?: boolean;
+  /** Clubs pay invoices online. */
+  paymentsOnline?: boolean;
+  /** Finance records payments made outside the system, with a method and a reference. */
+  paymentsManual?: boolean;
+  /** Finance pays coaches through the payout provider (test provider only for now). */
+  payoutsOnline?: boolean;
+};
+
+export type PaymentMethod = "CARD" | "ACH_DEBIT" | "BANK_TRANSFER" | "CHEQUE" | "CASH" | "OTHER";
+export type PaymentChannel = "ONLINE" | "OFFLINE";
+export type PaymentStatus =
+  | "CREATED"
+  | "OPEN"
+  | "CLOSING"
+  | "PROCESSING"
+  | "AWAITING_APPROVAL"
+  | "SUCCEEDED"
+  | "EXPIRED"
+  | "FAILED"
+  | "REJECTED"
+  | "RETURNED"
+  | "VOIDED";
+
+/** The latest payment of an invoice, as the club sees it. */
+export type ClubPayment = {
+  channel: PaymentChannel;
+  method: PaymentMethod | null;
+  status: PaymentStatus;
+  amountMinor: number;
+  refundedMinor: number;
+  currency: string;
+  reference: string | null;
+  paidOn: string | null;
+  settledAt: string | null;
+};
+
+/** A payment of an invoice, as finance sees it. */
+export type InvoicePayment = ClubPayment & {
+  id: string;
+  note: string | null;
+  reversalReason: string | null;
+  createdAt: string;
+  recordedByMe: boolean;
+};
+
+/** Approved hours of one club that are not on an invoice yet. */
+export type ReadyToInvoice = {
+  organizationId: string;
+  organizationName: string;
+  entries: number;
+  minutes: number;
+  firstDay: string;
+  lastDay: string;
+};
+
+export type PaymentProblem = {
+  id: string;
+  kind: "DUPLICATE" | "AMOUNT_MISMATCH" | "UNMATCHED" | "REFUND" | "DISPUTE";
+  open: boolean;
+  amountMinor: number | null;
+  currency: string | null;
+  providerPaymentId: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  organizationName: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+};
+
+export type PaymentProblems = {
+  problems: PaymentProblem[];
+  failedEvents: { id: string; type: string; error: string | null; attempts: number; receivedAt: string }[];
 };
 
 /** A club venue with its IANA time zone. */
@@ -109,6 +184,12 @@ export type FinanceInvoice = {
   issuedAt: string | null;
   deliveryStatus: InvoiceDeliveryStatus;
   deliveryError: string | null;
+  invoiceNumber: string | null;
+  dueOn: string | null;
+  /** What is still owed: the total less credits, and zero once paid or voided. */
+  balanceCents: number;
+  /** The payment that counts, or the last attempt. */
+  payment: InvoicePayment | null;
 };
 
 export type CreditNote = {
@@ -478,6 +559,12 @@ export type Invoice = {
   /** Approved credits. The total above never changes. */
   creditedCents?: number;
   credits?: { id: string; amountCents: number; reason: string; creditedAt: string }[];
+  invoiceNumber: string | null;
+  dueOn: string | null;
+  issuedAt: string | null;
+  /** What is still owed: the total less credits, and zero once paid or voided. */
+  balanceCents: number;
+  payment: ClubPayment | null;
 };
 
 export type VisaPathway = "F_1" | "OPT" | "O_1" | "P_1";
@@ -998,6 +1085,10 @@ export type CoachEarnings = {
     amountMinor: number;
     state: "PROCESSING" | "PAID" | "FAILED" | "RETURNED";
     paidAt: string | null;
+    method: PaymentMethod | null;
+    reference: string | null;
+    /** Marked as paid by mistake: nothing was sent. */
+    voided: boolean;
   }[];
 };
 
@@ -1024,6 +1115,11 @@ export type PayoutLine = {
   paidAt: string | null;
   failedAt: string | null;
   failureReason: string | null;
+  method: PaymentMethod | null;
+  channel: PaymentChannel | null;
+  note: string | null;
+  onlineUnderWay: boolean;
+  voided: boolean;
 };
 
 /** One payout calculation (`/api/v1/payout-batches`). `lines` and `held` are empty in lists. */

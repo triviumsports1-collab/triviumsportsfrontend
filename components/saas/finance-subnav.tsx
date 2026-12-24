@@ -16,6 +16,7 @@ const RATE_CARDS = [
   { href: "/dashboard/finance/rate-cards", label: "Rate cards" },
   { href: "/dashboard/finance/approvals", label: "Approvals" },
 ] as const;
+const PAYMENTS = [{ href: "/dashboard/finance/payment-problems", label: "Payment problems" }] as const;
 const PAYOUTS = [{ href: "/dashboard/finance/payouts", label: "Payouts" }] as const;
 
 /** Finance tabs. Ledger, rate card and payout tabs appear only when those features are switched on. */
@@ -23,13 +24,21 @@ export function FinanceSubnav({
   ledger,
   payouts,
   rateCards = false,
+  payments = false,
 }: {
   ledger: boolean;
   payouts: boolean;
   rateCards?: boolean;
+  payments?: boolean;
 }) {
   const pathname = usePathname();
-  const tabs = [...BASE, ...(ledger ? LEDGER : []), ...(rateCards ? RATE_CARDS : []), ...(payouts ? PAYOUTS : [])];
+  const tabs = [
+    ...BASE,
+    ...(payments ? PAYMENTS : []),
+    ...(ledger ? LEDGER : []),
+    ...(rateCards ? RATE_CARDS : []),
+    ...(payouts ? PAYOUTS : []),
+  ];
   return (
     <nav className="border-b border-line bg-white" aria-label="Finance">
       <div className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">

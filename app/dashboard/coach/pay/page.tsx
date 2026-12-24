@@ -6,6 +6,7 @@ import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/ser
 import type { CoachEarnings, Timesheet } from "@/lib/api/types";
 import { formatMinor, formatRate, formatSignedMinor } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
+import { METHOD_TEXT } from "@/lib/saas/payment-text";
 import { statusLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
@@ -145,12 +146,14 @@ function Earnings({
             {earnings.payouts.map((payout) => (
               <li key={payout.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
                 <span>
-                  <span className="font-medium">{PAYOUT_TEXT[payout.state]}</span>
+                  <span className="font-medium">{payout.voided ? "Not sent yet, still owed to you" : PAYOUT_TEXT[payout.state]}</span>
                   <span className="text-ink-muted">
                     {` · ${payout.periodStartsOn} → ${payout.periodEndsOn}`}
                     {payout.state === "PAID" && payout.paidAt
                       ? ` · ${new Date(payout.paidAt).toLocaleDateString("en-US", { timeZone: "America/New_York" })}`
                       : ""}
+                    {payout.state === "PAID" && payout.method ? ` · ${METHOD_TEXT[payout.method]}` : ""}
+                    {payout.state === "PAID" && payout.reference ? ` · ref ${payout.reference}` : ""}
                   </span>
                 </span>
                 <span className="font-semibold tabular-nums">{formatMinor(payout.amountMinor, payout.currency)}</span>

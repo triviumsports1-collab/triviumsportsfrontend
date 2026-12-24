@@ -8,7 +8,8 @@ import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
-import { BATCH_STATUS_TEXT, LINE_STATUS_TEXT, coachLabel } from "@/lib/saas/payout-text";
+import { METHOD_TEXT } from "@/lib/saas/payment-text";
+import { BATCH_STATUS_TEXT, coachLabel, lineStatusText } from "@/lib/saas/payout-text";
 import { formatDuration } from "@/lib/saas/time-format";
 
 export const dynamic = "force-dynamic";
@@ -74,17 +75,27 @@ export default async function PayoutBatchPage({ params }: { params: Promise<{ ba
             </div>
             <p className="text-ink-muted">
               <span className="font-semibold text-ink">
-                {line.amountMinor === 0 ? "Nothing to pay" : LINE_STATUS_TEXT[line.status]}
+                {line.amountMinor === 0 ? "Nothing to pay" : lineStatusText(line)}
               </span>
               {line.minutes > 0 ? ` · ${formatDuration(line.minutes)}` : ""}
               {line.deductionsMinor < 0
                 ? ` · includes corrections of ${formatSignedMinor(line.deductionsMinor, batch.currency)}`
                 : ""}
               {line.paidAt && line.amountMinor > 0 ? ` · paid ${day(line.paidAt)}` : ""}
+              {line.method ? ` · ${METHOD_TEXT[line.method].toLowerCase()}` : ""}
               {line.externalReference ? ` · ref ${line.externalReference}` : ""}
               {line.failureReason ? ` · ${line.failureReason}` : ""}
+              {line.note ? ` · note: ${line.note}` : ""}
             </p>
-            {payable ? <PayoutLineActions batchId={batch.id} line={line} today={today} /> : null}
+            {payable ? (
+              <PayoutLineActions
+                batchId={batch.id}
+                line={line}
+                today={today}
+                manualOn={me.features?.paymentsManual === true}
+                onlineOn={me.features?.payoutsOnline === true}
+              />
+            ) : null}
           </li>
         ))}
       </ul>

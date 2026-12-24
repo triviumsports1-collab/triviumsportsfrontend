@@ -11,6 +11,7 @@ export default async function FinanceLayout({ children }: { children: ReactNode 
         ledger={me.features?.payLedger === true}
         payouts={me.features?.payPayouts === true}
         rateCards={me.features?.rateCards === true}
+        payments={me.features?.paymentsOnline === true || me.features?.paymentsManual === true}
       />
       {children}
     </>
