@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { InviteLinkCard } from "@/components/saas/invite-link-card";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
-import type { StaffAccess } from "@/lib/api/types";
+import type { InvitationLink, StaffAccess } from "@/lib/api/types";
 import { inviteStaffAction, type InvitationResult } from "@/lib/saas/invitation-actions";
 import { STAFF_ROLE_LABEL, STAFF_ROLES } from "@/lib/saas/staff-roles";
 
@@ -32,7 +33,7 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
   const [access, setAccess] = useState<StaffAccess>("TRIVIUM_OPS");
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<InvitationResult | null>(null);
-  const [done, setDone] = useState<{ email: string; waiting: boolean } | null>(null);
+  const [done, setDone] = useState<{ email: string; link?: InvitationLink } | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,18 +51,22 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
       setProblem(result);
       return;
     }
-    setDone({ email, waiting: result.waiting === true });
+    setDone({ email, link: result.link });
     router.refresh();
   }
 
   return (
-    <Modal eyebrow="Trivium Sports team" title="Invite staff" onClose={onClose}>
-      {done ? (
+    <Modal
+      eyebrow="Trivium Sports team"
+      title={done ? (done.link?.inviteUrl ? "Invitation created" : "Waiting for approval") : "Invite staff"}
+      onClose={onClose}
+    >
+      {done?.link ? (
+        <InviteLinkCard link={done.link} onDone={onClose} />
+      ) : done ? (
         <div className="mt-4 space-y-4">
           <p role="status" className="break-words rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink">
-            {done.waiting
-              ? `Nothing was sent to ${done.email} yet. Another super admin has to approve it first; they have been emailed.`
-              : `Invitation made for ${done.email}. The email is on its way, and its link works for 24 hours.`}
+            Invitation made for {done.email}. Reload the list to see it.
           </p>
           <div className="flex justify-end">
             <button

@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { InviteLinkCard } from "@/components/saas/invite-link-card";
 import { Modal } from "@/components/saas/modal";
+import { PlacementTermsFields, readPlacementTerms } from "@/components/saas/placement-terms-fields";
 import { ProblemAlert } from "@/components/saas/problem-alert";
-import type { InvitationAccess } from "@/lib/api/types";
+import type { InvitationAccess, InvitationLink, RoleOption } from "@/lib/api/types";
 import { createClubAction, inviteAction } from "@/lib/saas/invitation-actions";
 
 const field = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base text-ink";
@@ -31,6 +33,8 @@ type Props = {
   /** A club administrator inviting into their own club. */
   ownClub?: { id: string; name: string };
   primary?: boolean;
+  /** Trivium placement staff, workflow on: offer a placement that is made when the coach accepts. */
+  placement?: { clubs: { id: string; name: string }[]; roles: RoleOption[]; cardRates?: boolean };
 };
 
 export function InviteButton(props: Props) {
@@ -60,15 +64,17 @@ function InviteDialog({
   clubs = [],
   newClub,
   ownClub,
+  placement,
   onClose,
 }: Props & { onClose: () => void }) {
+  const [withDefault, setWithDefault] = useState(false);
   const router = useRouter();
   const [club, setClub] = useState(newClub ? NEW_CLUB : "");
   // Kept so that trying again after a refused email does not set the club up twice.
   const [createdClub, setCreatedClub] = useState<{ id: string; name: string } | null>(null);
   const [access, setAccess] = useState<InvitationAccess>("ADMIN");
   const [pending, setPending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [issued, setIssued] = useState<InvitationLink | null>(null);
   const [problem, setProblem] = useState<{ detail?: string; fieldErrors?: Record<string, string> } | null>(null);
   const coach = kind === "coach";
   const settingUp = !coach && !ownClub && club === NEW_CLUB && !createdClub;
@@ -103,12 +109,15 @@ function InviteDialog({
         leadId,
         applicationId,
         asClub: Boolean(ownClub),
+        placementDefault: coach && placement && withDefault ? readPlacementTerms(data) : undefined,
       });
       if (!result.ok) {
         setProblem(result);
         return;
       }
-      setSentTo(text("email"));
+      if (result.link) {
+        setIssued(result.link);
+      }
       router.refresh();
     } catch {
       setProblem({ detail: "That did not go through. Check your connection and try again." });
@@ -118,30 +127,22 @@ function InviteDialog({
   }
 
   return (
-    <Modal eyebrow="Invitation" title={coach ? "Invite a coach" : "Invite to a club"} onClose={onClose}>
-      {sentTo ? (
-        <div className="mt-4 space-y-4">
-          <p role="status" className="break-words rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink">
-            Invitation made for {sentTo}. The email is on its way, and its link works for 7 days. The invitations list
-            shows if it could not be sent.
-          </p>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              autoFocus
-              onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink"
-            >
-              Done
-            </button>
-          </div>
-        </div>
+    <Modal
+      eyebrow="Invitation"
+      title={issued ? "Invitation created" : coach ? "Invite a coach" : "Invite to a club"}
+      onClose={onClose}
+    >
+      {issued ? (
+        <InviteLinkCard link={issued} onDone={onClose} />
       ) : (
         <form onSubmit={(event) => void onSubmit(event)} className="mt-4 space-y-4">
           <ProblemAlert detail={problem?.detail} fieldErrors={problem?.fieldErrors} />
           {coach ? (
             <p className="text-sm leading-6 text-ink-muted">
-              They choose a password and confirm their name. After that you can place them with a club.
+              They choose a password and confirm their name.{" "}
+              {placement
+                ? "You can choose their club now: the placement is made as soon as they accept."
+                : "After that you can place them with a club."}
             </p>
           ) : null}
           {ownClub || createdClub ? (
@@ -196,6 +197,20 @@ function InviteDialog({
             Name (optional)
             <input name="name" maxLength={128} autoComplete="off" defaultValue={name} className={field} />
           </label>
+          {coach && placement ? (
+            <div className="space-y-3 rounded-2xl border border-line p-3">
+              <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={withDefault}
+                  onChange={(event) => setWithDefault(event.target.checked)}
+                  className="size-5 accent-brand-deep"
+                />
+                Place them with a club when they accept
+              </label>
+              {withDefault ? <PlacementTermsFields clubs={placement.clubs} roles={placement.roles} cardRates={placement.cardRates} /> : null}
+            </div>
+          ) : null}
           {coach ? null : (
             <fieldset>
               <legend className={labelClass}>What they can do</legend>

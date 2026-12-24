@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClubHoursList } from "@/components/saas/club-hours-list";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
@@ -32,7 +33,8 @@ function hrefWith(filters: Filters, change: Partial<Filters>): string {
 }
 
 export default async function ClubTimesheetsPage({ searchParams }: { searchParams: Promise<Filters> }) {
-  await requireRoles(["EMPLOYER", "CLUB_DIRECTOR"]);
+  const me = await requireRoles(["EMPLOYER", "CLUB_DIRECTOR"]);
+  const queries = me.features?.timeQueries === true;
   const filters = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;
@@ -49,26 +51,35 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
   }
 
   const status = STATUSES.find((value) => value === filters.status);
+  // Not a status of its own: submitted entries where the coach answered a question.
+  const answered = queries && filters.status === "ANSWERED";
+  // Sent back by Trivium and not answered yet.
+  const needsReply = queries && filters.status === "NEEDS_REPLY";
   const page = Math.max(0, Number.parseInt(filters.page ?? "0", 10) || 0);
   const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
   if (status) query.set("status", status);
+  if (answered) query.set("answered", "true");
+  if (needsReply) query.set("needsReply", "true");
   if (filters.venue) query.set("locationId", filters.venue);
   if (isDate(filters.from)) query.set("from", filters.from);
   if (isDate(filters.to)) query.set("to", filters.to);
 
-  const [response, venuesRes] = await Promise.all([
+  const [response, venuesRes, needsReplyRes] = await Promise.all([
     springFetch(`/api/v1/organizations/${org.id}/timesheets/search?${query.toString()}`),
     springFetch(`/api/v1/organizations/${org.id}/locations`),
+    queries ? springFetch(`/api/v1/organizations/${org.id}/timesheets/search?needsReply=true&size=1`) : null,
   ]);
   const result = response.ok
     ? await readJson<PageResponse<Timesheet>>(response)
     : { content: [], page: 0, size: PAGE_SIZE, totalElements: 0 };
   const venues = venuesRes.ok ? await readJson<Venue[]>(venuesRes) : [];
   loadFailed ??= failedStatus(venuesRes);
+  const waiting = needsReplyRes?.ok ? (await readJson<PageResponse<Timesheet>>(needsReplyRes)).totalElements : 0;
+  loadFailed ??= failedStatus(needsReplyRes);
   const venueNames = Object.fromEntries(venues.map((venue) => [venue.id, venue.name]));
   const current: Filters = { ...filters, org: org.id };
   const lastPage = Math.max(0, Math.ceil(result.totalElements / PAGE_SIZE) - 1);
-  const filtered = Boolean(status || filters.venue || filters.from || filters.to);
+  const filtered = Boolean(status || answered || needsReply || filters.venue || filters.from || filters.to);
 
   return (
     <DashboardPage title="Hours to review">
@@ -90,6 +101,10 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
         </nav>
       ) : null}
 
+      {waiting > 0 && !needsReply ? (
+        <NeedsReplyBanner count={waiting} href={`/dashboard/club/timesheets?org=${org.id}&status=NEEDS_REPLY`} />
+      ) : null}
+
       <form
         action="/dashboard/club/timesheets"
         className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
@@ -99,10 +114,12 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
           Status
           <select
             name="status"
-            defaultValue={status ?? ""}
+            defaultValue={answered ? "ANSWERED" : needsReply ? "NEEDS_REPLY" : (status ?? "")}
             className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
           >
             <option value="">All</option>
+            {queries ? <option value="NEEDS_REPLY">Needs your reply</option> : null}
+            {queries ? <option value="ANSWERED">Answered by coach</option> : null}
             {STATUSES.map((value) => (
               <option key={value} value={value}>
                 {value.charAt(0) + value.slice(1).toLowerCase()}
@@ -164,7 +181,7 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
           body={filtered ? "Try a wider date range or another status." : "Submitted coach hours will land here."}
         />
       ) : (
-        <ClubHoursList organizationId={org.id} rows={result.content} venueNames={venueNames} />
+        <ClubHoursList organizationId={org.id} rows={result.content} venueNames={venueNames} queries={queries} />
       )}
 
       {lastPage > 0 ? (

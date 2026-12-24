@@ -13,6 +13,7 @@ import type {
   InvoiceDeliveryStatus,
   MfaSetup,
   QrRotateResult,
+  QueryCategory,
   Timesheet,
   VenueScreenLink,
   VerificationCheckResult,
@@ -105,6 +106,36 @@ export async function submitTimesheetAction(timesheetId: string): Promise<Action
   }
 }
 
+/** Left-out fields stay as they are. Local times are wall-clock times at the venue. */
+export type ResolveQueryInput = {
+  reply: string;
+  version?: number;
+  startedAtLocal?: string;
+  startOffset?: string;
+  endedAtLocal?: string;
+  endOffset?: string;
+  breakMinutes?: number;
+  periodStart?: string;
+  periodEnd?: string;
+  minutesWorked?: number;
+  notes?: string;
+};
+
+/** Answers the club's question, corrects the entry and resubmits it, in one step. */
+export async function resolveQueryAction(timesheetId: string, input: ResolveQueryInput): Promise<ActionResult> {
+  try {
+    const response = await springFetch(`/api/v1/me/timesheets/${timesheetId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    await readJson(response);
+    revalidateHours();
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export async function approveTimesheetAction(
   timesheetId: string,
   version?: number,
@@ -127,11 +158,47 @@ export async function rejectTimesheetAction(
   timesheetId: string,
   reason: string,
   version?: number,
+  category?: QueryCategory,
 ): Promise<ActionResult> {
   try {
     const response = await springFetch(`/api/v1/timesheets/${timesheetId}/reject`, {
       method: "POST",
-      body: JSON.stringify(version === undefined ? { reason } : { reason, version }),
+      body: JSON.stringify({ reason, version, category }),
+    });
+    await readJson(response);
+    revalidateHours();
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** The club answers Trivium's question and sends the entry back to Trivium. The hours do not change. */
+export async function clubReplyAction(timesheetId: string, reply: string, version?: number): Promise<ActionResult> {
+  try {
+    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ reply, version }),
+    });
+    await readJson(response);
+    revalidateHours();
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** The club asks the coach before answering Trivium. */
+export async function clubAskCoachAction(
+  timesheetId: string,
+  reason: string,
+  version?: number,
+  category?: QueryCategory,
+): Promise<ActionResult> {
+  try {
+    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/ask-coach`, {
+      method: "POST",
+      body: JSON.stringify({ reason, version, category }),
     });
     await readJson(response);
     revalidateHours();
@@ -271,24 +338,35 @@ export async function updateOpsJobAction(
   }
 }
 
+/**
+ * Places a coach. With rate cards on the rates may be left out (the cards decide); typed rates that differ ask
+ * Finance. `waitingForRates` means nothing is placed until Finance approves; `ratesRequested` means the placement
+ * runs at the card rates until they approve the others.
+ */
 export async function assignPlacementAction(input: {
   organizationId: string;
   coachUserId: string;
   jobId?: string;
-  billCentsPerHour: number;
-  payCentsPerHour: number;
+  billCentsPerHour?: number;
+  payCentsPerHour?: number;
+  rateReason?: string;
   startsOn: string;
-}): Promise<ActionResult> {
+  override?: { checks: string[]; reason: string };
+}): Promise<ActionResult & { waitingForRates?: boolean; ratesRequested?: boolean }> {
   try {
     const body: Record<string, unknown> = {
       organizationId: input.organizationId,
       coachUserId: input.coachUserId,
-      billCentsPerHour: input.billCentsPerHour,
-      payCentsPerHour: input.payCentsPerHour,
       startsOn: input.startsOn,
     };
+    if (input.billCentsPerHour !== undefined) body.billCentsPerHour = input.billCentsPerHour;
+    if (input.payCentsPerHour !== undefined) body.payCentsPerHour = input.payCentsPerHour;
+    if (input.rateReason) body.rateReason = input.rateReason;
     if (input.jobId) {
       body.jobId = input.jobId;
+    }
+    if (input.override) {
+      body.override = input.override;
     }
     const response = await springFetch("/api/v1/placements", {
       method: "POST",
@@ -297,7 +375,11 @@ export async function assignPlacementAction(input: {
     await readJson(response);
     revalidatePath("/dashboard/ops");
     revalidatePath("/dashboard/ops/hiring");
-    return { ok: true };
+    return {
+      ok: true,
+      waitingForRates: response.status === 202,
+      ratesRequested: response.headers.get("X-Rate-Request-Id") !== null,
+    };
   } catch (error) {
     return fail(error);
   }
@@ -445,6 +527,7 @@ export async function createVenueAction(input: {
     });
     const created = await readJson<{ id: string }>(response);
     revalidatePath("/dashboard/club/venues");
+    revalidatePath("/dashboard/ops/clubs/[id]", "page");
     return { ok: true, id: created.id };
   } catch (error) {
     return fail(error);
@@ -473,6 +556,7 @@ export async function updateVenueAction(
     });
     await readJson(response);
     revalidatePath("/dashboard/club/venues");
+    revalidatePath("/dashboard/ops/clubs/[id]", "page");
     return { ok: true };
   } catch (error) {
     return fail(error);
@@ -601,6 +685,7 @@ export async function rotateVenueQrAction(locationId: string): Promise<ActionRes
     const response = await springFetch(`/api/v1/locations/${locationId}/qr/rotate`, { method: "POST" });
     const qr = await readJson<QrRotateResult>(response);
     revalidatePath("/dashboard/club/venues");
+    revalidatePath("/dashboard/ops/clubs/[id]", "page");
     return { ok: true, qr };
   } catch (error) {
     return fail(error);
@@ -615,6 +700,7 @@ export async function issueVenueScreenAction(
     const response = await springFetch(`/api/v1/locations/${locationId}/screen`, { method: "POST" });
     const screen = await readJson<VenueScreenLink>(response);
     revalidatePath("/dashboard/club/venues");
+    revalidatePath("/dashboard/ops/clubs/[id]", "page");
     return { ok: true, screen };
   } catch (error) {
     return fail(error);
@@ -711,6 +797,7 @@ export async function decideCreditNoteAction(
 }
 
 function revalidateOpsTime() {
+  revalidatePath("/dashboard/ops");
   revalidatePath("/dashboard/ops/time");
   revalidateHours();
 }
@@ -745,6 +832,47 @@ export async function opsResolveDisputeAction(input: {
   try {
     const { timesheetId, ...body } = input;
     const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/resolve-dispute`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    await readJson(response);
+    revalidateOpsTime();
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Trivium sends a submitted entry back to the coach with a question. */
+export async function opsSendBackAction(input: {
+  timesheetId: string;
+  reason: string;
+  category?: QueryCategory;
+  version?: number;
+}): Promise<ActionResult> {
+  try {
+    const { timesheetId, ...body } = input;
+    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/send-back`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    await readJson(response);
+    revalidateOpsTime();
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Trivium closes its own open question and decides without an answer. */
+export async function opsTakeBackAction(input: {
+  timesheetId: string;
+  reason: string;
+  version?: number;
+}): Promise<ActionResult> {
+  try {
+    const { timesheetId, ...body } = input;
+    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/take-back`, {
       method: "POST",
       body: JSON.stringify(body),
     });

@@ -34,12 +34,15 @@ export function OpsWorkspace({
   role,
   invitations = false,
   blog = false,
+  talentPool = false,
   children,
 }: {
   email: string;
   role: Role;
   invitations?: boolean;
   blog?: boolean;
+  /** Placement staff with the workflow on. */
+  talentPool?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -66,6 +69,12 @@ export function OpsWorkspace({
         ];
   const links = [
     ...coreLinks,
+    ...(talentPool
+      ? [
+          { href: "/dashboard/ops/talent-pool", label: "Talent Pool" },
+          { href: "/dashboard/ops/placements/review", label: "Needs review" },
+        ]
+      : []),
     ...timeAndPay,
     ...(invitations ? [{ href: "/dashboard/ops/invitations", label: "Invitations" }] : []),
     ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : []),

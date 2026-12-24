@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { AnswerTriviumForm, ClubReplyForm } from "@/components/saas/club-reply-form";
 import { FlagBadges } from "@/components/saas/flag-badges";
+import { ReviewThread } from "@/components/saas/review-thread";
 import { TimesheetReview } from "@/components/saas/timesheet-review";
 import { bulkApproveTimesheetsAction } from "@/lib/saas/actions";
 import type { Timesheet } from "@/lib/api/types";
 import { describeHours } from "@/lib/saas/time-format";
 import { statusLabel } from "@/lib/saas/labels";
+import { coachAnswered, needsClubReply, waitsForCoach } from "@/lib/saas/review-thread";
 
 function coachLabel(row: Timesheet): string {
   return row.coachDisplayName?.trim() || "Coach without a profile name";
@@ -14,6 +17,25 @@ function coachLabel(row: Timesheet): string {
 
 function isFlagged(row: Timesheet): boolean {
   return (row.flags?.length ?? 0) > 0;
+}
+
+/** Resubmitted with an answer: read it before approving, so never part of a bulk approval. */
+function isAnswered(row: Timesheet): boolean {
+  return row.status === "SUBMITTED" && (row.reviewThread ?? []).some((event) => event.kind === "REPLY" && event.side !== "TRIVIUM");
+}
+
+/** Trivium looks at the entry next: the club answered, or Trivium took its question back. */
+function withTrivium(row: Timesheet): boolean {
+  return row.turn === "TRIVIUM";
+}
+
+function statusText(row: Timesheet): string {
+  if (needsClubReply(row)) return coachAnswered(row) ? "The coach answered you" : "Sent back by Trivium";
+  if (waitsForCoach(row)) return "Waiting for the coach's answer";
+  if (withTrivium(row)) {
+    return row.reviewThread?.at(-1)?.side === "CLUB" ? "Your club answered, waiting for Trivium" : "With Trivium";
+  }
+  return isAnswered(row) ? "Answered, waiting for approval" : statusLabel(row.status);
 }
 
 /**
@@ -24,17 +46,20 @@ export function ClubHoursList({
   organizationId,
   rows,
   venueNames,
+  queries = false,
 }: {
   organizationId: string;
   rows: Timesheet[];
   venueNames: Record<string, string>;
+  queries?: boolean;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const submitted = rows.filter((row) => row.status === "SUBMITTED" && !isFlagged(row));
-  const flaggedWaiting = rows.filter((row) => row.status === "SUBMITTED" && isFlagged(row)).length;
+  const submitted = rows.filter((row) => row.status === "SUBMITTED" && !isFlagged(row) && !isAnswered(row) && !withTrivium(row));
+  const answeredWaiting = rows.filter((row) => isAnswered(row) && !isFlagged(row) && !withTrivium(row)).length;
+  const flaggedWaiting = rows.filter((row) => row.status === "SUBMITTED" && isFlagged(row) && !withTrivium(row)).length;
   const allSelected = submitted.length > 0 && submitted.every((row) => selected.has(row.id));
 
   function toggle(id: string) {
@@ -89,6 +114,12 @@ export function ClubHoursList({
           >
             {pending ? "Approving…" : `Approve selected (${selected.size})`}
           </button>
+          {answeredWaiting > 0 ? (
+            <p className="w-full text-sm text-ink-muted">
+              {answeredWaiting} answered {answeredWaiting === 1 ? "entry is" : "entries are"} not included. Read the answer,
+              then approve below.
+            </p>
+          ) : null}
           {flaggedWaiting > 0 ? (
             <p className="w-full text-sm text-ink-muted">
               {flaggedWaiting} flagged {flaggedWaiting === 1 ? "entry is" : "entries are"} not included. Review
@@ -113,7 +144,7 @@ export function ClubHoursList({
         {rows.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-start gap-3">
-              {row.status === "SUBMITTED" && !isFlagged(row) && submitted.length > 1 ? (
+              {row.status === "SUBMITTED" && !isFlagged(row) && !isAnswered(row) && !withTrivium(row) && submitted.length > 1 ? (
                 <input
                   type="checkbox"
                   aria-label={`Select hours for ${coachLabel(row)}`}
@@ -123,16 +154,23 @@ export function ClubHoursList({
                 />
               ) : null}
               <div>
-                <p className="font-medium">{coachLabel(row)}</p>
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {coachLabel(row)}
+                  {needsClubReply(row) ? (
+                    <span className="rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-ink">Needs your reply</span>
+                  ) : null}
+                </p>
                 <p className="text-sm">{describeHours(row)}</p>
                 <p className="text-sm text-ink-muted">
-                  {statusLabel(row.status)}
+                  {statusText(row)}
                   {row.locationId && venueNames[row.locationId] ? ` · ${venueNames[row.locationId]}` : ""}
                   {row.placementId ? "" : " · no placement linked"}
                 </p>
                 <FlagBadges flags={row.flags} />
                 {row.reviewMode === "ON_BEHALF" && row.reviewNote ? (
-                  <p className="text-sm text-ink-muted">Approved by Trivium on your behalf: {row.reviewNote}</p>
+                  <p className="text-sm text-ink-muted">
+                    {row.status === "REJECTED" ? "Trivium's decision" : "Approved by Trivium on your behalf"}: {row.reviewNote}
+                  </p>
                 ) : null}
                 {row.status === "DISPUTED" && row.disputeReason ? (
                   <p className="text-sm text-ink-muted">Coach disputes: {row.disputeReason}</p>
@@ -140,7 +178,15 @@ export function ClubHoursList({
                 {row.notes ? <p className="text-sm text-ink-muted">{row.notes}</p> : null}
               </div>
             </div>
-            <TimesheetReview timesheet={row} />
+            {row.triviumAsks || withTrivium(row) ? null : <TimesheetReview timesheet={row} queries={queries} />}
+            <ReviewThread thread={row.reviewThread} viewer="CLUB" />
+            {needsClubReply(row) ? <ClubReplyForm key={row.version} timesheet={row} /> : null}
+            {waitsForCoach(row) ? (
+              <details className="w-full text-sm">
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">Answer Trivium without waiting</summary>
+                <AnswerTriviumForm key={row.version} timesheet={row} />
+              </details>
+            ) : null}
           </li>
         ))}
       </ul>

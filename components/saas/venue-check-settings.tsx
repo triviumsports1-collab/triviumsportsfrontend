@@ -18,11 +18,14 @@ export function VenueCheckSettings({
   locationFeature,
   qrFeature,
   screenFeature,
+  atVenue = true,
 }: {
   venue: Venue;
   locationFeature: boolean;
   qrFeature: boolean;
   screenFeature: boolean;
+  /** Offer "Use my location": only for people who can stand at the venue. */
+  atVenue?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -111,7 +114,7 @@ export function VenueCheckSettings({
         onClick={() => setOpen((value) => !value)}
         className="min-h-11 text-sm font-medium text-ink underline underline-offset-4"
       >
-        Clock-in checks{summary.length > 0 ? ` · ${summary.join(" · ")}` : ""}
+        {locationFeature ? "Position and clock-in checks" : "Clock-in checks"}{summary.length > 0 ? ` · ${summary.join(" · ")}` : ""}
       </button>
       {open ? (
         <div className="mt-2 grid gap-4 rounded-xl border border-line p-4">
@@ -129,7 +132,8 @@ export function VenueCheckSettings({
               }}
             >
               <p className="text-sm text-ink-muted sm:col-span-3">
-                Venue position for the location check. Stand at the venue and use your location, or enter it from a map.
+                Venue position for the location check.{" "}
+                {atVenue ? "Stand at the venue and use your location, or enter it from a map." : "Enter it from a map."}
               </p>
               <label className="text-sm font-medium">
                 Latitude
@@ -164,14 +168,16 @@ export function VenueCheckSettings({
                 />
               </label>
               <div className="flex flex-wrap gap-2 sm:col-span-3">
-                <button
-                  type="button"
-                  onClick={readMyLocation}
-                  disabled={locating}
-                  className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
-                >
-                  {locating ? "Reading location…" : "Use my location"}
-                </button>
+                {atVenue ? (
+                  <button
+                    type="button"
+                    onClick={readMyLocation}
+                    disabled={locating}
+                    className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
+                  >
+                    {locating ? "Reading location…" : "Use my location"}
+                  </button>
+                ) : null}
                 <button
                   type="submit"
                   disabled={pending}

@@ -45,6 +45,8 @@ export type MeFeatures = {
   aiDrafts?: boolean;
   /** Withdraw, dispute and the ops review queue. */
   timeReviewWorkflow?: boolean;
+  /** Sent-back hours carry a question the coach answers when resubmitting. */
+  timeQueries?: boolean;
   /** Rates, pay periods, the pay ledger and coach earnings. */
   payLedger?: boolean;
   /** Payout batches, reconciliation and coach payment status. */
@@ -56,6 +58,12 @@ export type MeFeatures = {
   blogEdit?: boolean;
   blogModerate?: boolean;
   blogAdmin?: boolean;
+  /** Pause, change, move and placement timelines. */
+  placementWorkflow?: boolean;
+  /** Rate cards for placements. */
+  rateCards?: boolean;
+  /** Compliance records (background check, safeguarding, certification, tax, contract) for readiness gates. */
+  readinessRecords?: boolean;
 };
 
 /** A club venue with its IANA time zone. */
@@ -168,7 +176,7 @@ export type LocationConsent = {
 
 /** One item in the ops time queue (`GET /api/v1/ops/time/exceptions`). */
 export type TimeException = {
-  kind: "DISPUTED" | "OVERDUE" | "FLAGGED" | "OPEN_CLOCK";
+  kind: "DISPUTED" | "OVERDUE" | "FLAGGED" | "OPEN_CLOCK" | "WAITING" | "AWAITING_ANSWER" | "APPROVED";
   timesheetId: string | null;
   clockSessionId: string | null;
   organizationId: string;
@@ -179,6 +187,8 @@ export type TimeException = {
   flags: string[];
   since: string | null;
   version: number | null;
+  /** The hours themselves. Null for a clock left running. */
+  entry: Timesheet | null;
 };
 
 /** Verification detail for ops. Metres only; coordinates are never stored. */
@@ -246,7 +256,63 @@ export type OpsPlacement = {
   status: string;
   startsOn: string | null;
   endsOn: string | null;
+  state?: PlacementState | null;
+  roleCode?: string | null;
+  roleLabel?: string | null;
+  venues?: PlacementVenue[];
+  pausedFrom?: string | null;
+  pausedUntil?: string | null;
+  /** Staff-only notes. */
+  notes?: string | null;
+  source?: "MANUAL" | "INVITATION" | "TRANSFER" | "BULK" | "LEGACY" | null;
+  replacesPlacementId?: string | null;
+  /** Send back as If-Match when changing the placement. */
+  rowVersion?: number;
 };
+
+/** Derived from status, dates and pauses; never stored. */
+export type PlacementState = "SCHEDULED" | "ACTIVE" | "PAUSED" | "ENDING" | "ENDED";
+
+export type PlacementVenue = { id: string; name: string };
+
+export type ShiftHandling = "CANCEL" | "REASSIGN" | "MOVE" | "KEEP";
+
+export type PlacementTimelineEntry = {
+  id: string;
+  placementId: string;
+  action:
+    | "CREATED"
+    | "EDITED"
+    | "PAUSED"
+    | "RESUMED"
+    | "ENDED"
+    | "TRANSFERRED_OUT"
+    | "TRANSFERRED_IN"
+    | "GATE_OVERRIDDEN"
+    | "RATE_CHANGED"
+    | "BACKFILLED";
+  effectiveOn: string | null;
+  at: string;
+  /** "Trivium Sports" for clubs and coaches; the staff member for Trivium staff. */
+  actor?: string | null;
+  /** Staff only. */
+  reason?: string | null;
+  details?: Record<string, unknown> | null;
+};
+
+/** What a pause, end or move would touch (`GET /api/v1/placements/{id}/impact`). No money. */
+export type PlacementImpact = {
+  action: string;
+  effectiveOn: string;
+  futureShifts: { id: string; startsAt: string; endsAt: string; venueName: string | null; day: string }[];
+  openEntries: PlacementImpactEntry[];
+  settledEntries: PlacementImpactEntry[];
+  openClockSession: boolean;
+  unpaidEntries: number;
+  blockedReason?: string | null;
+};
+
+export type PlacementImpactEntry = { id: string; workDate: string; minutes: number; status: string };
 
 export type Placement = {
   id: string;
@@ -263,6 +329,11 @@ export type Placement = {
   startsOn?: string | null;
   endsOn?: string | null;
   status?: "ACTIVE" | "ENDED";
+  state?: PlacementState | null;
+  roleLabel?: string | null;
+  venues?: PlacementVenue[];
+  pausedFrom?: string | null;
+  pausedUntil?: string | null;
 };
 
 export type Timesheet = {
@@ -296,6 +367,32 @@ export type Timesheet = {
   reviewNote?: string | null;
   disputeReason?: string | null;
   clockSessionId?: string | null;
+  /** Questions and answers, oldest first. Null while queries are switched off. */
+  reviewThread?: ReviewEvent[] | null;
+  /** Who acts next on a question. Null when the usual review applies or queries are off. */
+  turn?: "COACH" | "CLUB" | "TRIVIUM" | null;
+  /** Trivium's question to the club is still open. */
+  triviumAsks?: boolean;
+};
+
+export type QueryCategory = "WRONG_TIME" | "LOCATION" | "BREAK" | "NO_SHIFT" | "MISSING_NOTES" | "OTHER";
+
+/** A question or an answer about an hour entry, with the entry as it stood then. */
+export type ReviewEvent = {
+  round: number;
+  kind: "QUERY" | "REPLY";
+  category: QueryCategory | null;
+  message: string;
+  side: "CLUB" | "TRIVIUM" | "COACH";
+  createdAt: string;
+  periodStart: string;
+  periodEnd: string;
+  minutesWorked: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  breakMinutes: number;
+  timeZone: string | null;
+  notes: string | null;
 };
 
 export type TimesheetStatus =
@@ -511,6 +608,125 @@ export type Invitation = {
   expiresAt: string;
   lastSentAt: string | null;
   acceptedAt: string | null;
+  /** Trivium staff only: the coach account made on accept. */
+  acceptedUserId?: string | null;
+  /** Trivium staff only: the coach invitation's default placement. No rates. */
+  placementDefault?: PlacementDefaultSummary | null;
+};
+
+export type PlacementDefaultSummary = {
+  organizationId: string;
+  organizationName: string | null;
+  roleLabel: string | null;
+  startsOn: string | null;
+  state: "PENDING" | "APPLIED" | "NEEDS_REVIEW" | "DROPPED";
+  droppedReason: "EXPIRED" | "REVOKED" | "CLEARED" | "NOT_APPLIED" | "NEEDS_REVIEW" | null;
+  placementId: string | null;
+};
+
+/** What a placement form sends: one club, its venues (none = every venue), role, dates and rates. */
+export type PlacementTerms = {
+  organizationId: string;
+  locationIds: string[];
+  roleCode?: string;
+  startsOn?: string;
+  endsOn?: string;
+  /** Optional while rate cards are on: the cards decide, a typed value asks Finance for other rates. */
+  billCentsPerHour?: number;
+  payCentsPerHour?: number;
+  /** Why the typed rates differ from the cards. */
+  rateReason?: string;
+  notes?: string;
+};
+
+export type RoleOption = { code: string; label: string };
+
+export type VenueOption = { id: string; name: string; timeZone: string };
+
+/** An active coach with no current or upcoming placement. Computed, never stored. */
+export type TalentPoolEntry = {
+  coachUserId: string;
+  displayName: string | null;
+  email: string;
+  waitingSince: string;
+  daysWaiting: number;
+  sources: ("INVITATION" | "APPLICATION" | "CLUB_MEMBER" | "PAST_PLACEMENT")[];
+  memberOf: { id: string; name: string }[];
+  lastClubName: string | null;
+  defaultNotApplied: boolean;
+  /** The coach's own readiness checks; null while the workflow is off. */
+  readiness: ReadinessStatus | null;
+  blockingChecks: string[];
+  /** A default placement waits in Needs review. */
+  needsReview: boolean;
+};
+
+export type ReadinessStatus = "PASS" | "WARN" | "BLOCK";
+
+/** One readiness check (staff only). UNKNOWN: nothing recorded to check yet. */
+export type ReadinessCheck = {
+  check: string;
+  label: string;
+  result: ReadinessStatus | "UNKNOWN";
+  detail: string | null;
+  expiresOn: string | null;
+  overridable: boolean;
+};
+
+export type ReadinessReport = {
+  coachUserId: string;
+  status: ReadinessStatus;
+  blocking: string[];
+  checks: ReadinessCheck[];
+};
+
+/** Go ahead despite blocking checks: which ones, and why (10 characters or more). */
+export type GateOverride = { checks: string[]; reason: string };
+
+/** A default placement a readiness check stopped when the coach accepted. No rates. */
+export type PlacementRequest = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  coachEmail: string | null;
+  organizationId: string;
+  clubName: string;
+  roleLabel: string | null;
+  startsOn: string;
+  endsOn: string | null;
+  state: "AWAITING_READINESS" | "APPROVED" | "CANCELLED";
+  checksAtRequest: string[];
+  readiness: ReadinessReport | null;
+  invitationId: string | null;
+  requestedAt: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  placementId: string | null;
+};
+
+/** A required check that failed while the coach is placed; `held` once the grace period is over. */
+export type ReadinessFlag = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  check: string;
+  checkLabel: string;
+  problem: string;
+  flaggedOn: string;
+  graceUntil: string;
+  held: boolean;
+};
+
+export type BulkPlacementResult = {
+  dryRun: boolean;
+  placed: number;
+  refused: number;
+  results: {
+    coachUserId: string;
+    outcome: "PLACED" | "WOULD_PLACE" | "REFUSED" | "AWAITING_RATE_APPROVAL" | "WOULD_REQUEST_RATES";
+    placementId: string | null;
+    problem: string | null;
+  }[];
 };
 
 export type InvitationStatus =
@@ -523,6 +739,25 @@ export type InvitationStatus =
   | "CANCELLED";
 
 export type StaffAccess = "TRIVIUM_OPS" | "TRIVIUM_FINANCE" | "PLATFORM_ADMIN" | "SUPER_ADMIN";
+
+export type InviteEmailStatus = "SENT" | "DISABLED" | "FAILED";
+
+/**
+ * What the API answers when an invitation is made, approved or its link regenerated. The only place the link is
+ * ever shown: it is not stored, so it cannot be fetched again later.
+ */
+export type InvitationLink = {
+  invitationId: string;
+  /** Null while a staff invitation waits for a second approval. */
+  inviteUrl: string | null;
+  expiresAt: string;
+  emailStatus: InviteEmailStatus | null;
+  email: string | null;
+  name: string | null;
+  access: InvitationAccess | StaffAccess;
+  organizationName: string | null;
+  status: InvitationStatus;
+};
 
 export type StaffAccount = {
   id: string;
@@ -858,4 +1093,120 @@ export type BillingGap = {
   billedMinutes: number;
   invoiced: boolean;
   amountMinor: number;
+};
+
+/** Which card level set a rate. */
+export type RateScope = "PLATFORM" | "ORGANIZATION" | "COACH" | "COACH_AT_ORGANIZATION";
+
+/** The rates the cards give a placement. Pay is null for Ops: they only see that a card sets it. */
+export type RateQuote = {
+  enabled: boolean;
+  billMinorPerHour: number | null;
+  billFrom: RateScope | null;
+  paySet: boolean;
+  payMinorPerHour: number | null;
+  payFrom: RateScope | null;
+};
+
+/** One placement a rate card change moves (Finance only). */
+export type RateImpactLine = {
+  placementId: string;
+  coachName: string | null;
+  clubName: string | null;
+  effectiveOn: string;
+  fromBill: number;
+  fromPay: number;
+  toBill: number;
+  toPay: number;
+};
+
+export type RateCardVersionStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+
+export type RateCardVersion = {
+  id: string;
+  rateCardId: string;
+  versionNo: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  billMinorPerHour: number | null;
+  payMinorPerHour: number | null;
+  status: RateCardVersionStatus;
+  reason: string | null;
+  proposedBy: string | null;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  impact: RateImpactLine[];
+  mayDecide: boolean;
+};
+
+export type RateCard = {
+  id: string;
+  scope: RateScope;
+  organizationId: string | null;
+  organizationName: string | null;
+  coachUserId: string | null;
+  coachName: string | null;
+  name: string;
+  currency: string;
+  status: string;
+  createdAt: string;
+  versions: RateCardVersion[];
+};
+
+export type RatePreview = { placements: number; impact: RateImpactLine[] };
+
+/** Rates Ops asked for that differ from the cards (Finance only). */
+export type RateRequest = {
+  id: string;
+  coachUserId: string;
+  coachName: string | null;
+  organizationId: string;
+  clubName: string | null;
+  placementId: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  requestedBillMinorPerHour: number;
+  requestedPayMinorPerHour: number;
+  cardBillMinorPerHour: number | null;
+  cardPayMinorPerHour: number | null;
+  rateReason: string | null;
+  requestedBy: string | null;
+  requestedAt: string;
+  state: string;
+  decisionReason: string | null;
+  mayDecide: boolean;
+};
+
+export type ReadinessRecordStatus = "VERIFIED" | "PENDING" | "FAILED" | "REVOKED";
+
+/** One compliance record (Trivium staff only, never clubs). */
+export type ReadinessRecord = {
+  id: string;
+  checkCode: string;
+  status: ReadinessRecordStatus;
+  completedOn: string | null;
+  expiresOn: string | null;
+  hasEvidence: boolean;
+  evidenceContentType: string | null;
+  notes: string | null;
+  recordedBy: string | null;
+  recordedAt: string;
+};
+
+export type CoachReadinessRecords = {
+  coachUserId: string;
+  coachName: string | null;
+  checks: {
+    code: string;
+    label: string;
+    mode: "BLOCK" | "WARN" | "OFF";
+    result: "PASS" | "WARN" | "BLOCK" | "OFF";
+    detail: string | null;
+    expiresOn: string | null;
+    flaggedUntil: string | null;
+    current: ReadinessRecord | null;
+    history: ReadinessRecord[];
+  }[];
 };

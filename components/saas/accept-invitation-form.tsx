@@ -7,6 +7,7 @@ import {
   lookupInvitationAction,
   type AccountResult,
   type InvitationLookup,
+  type LinkGoneReason,
 } from "@/lib/auth/account-actions";
 import { useLinkToken } from "@/lib/auth/use-link-token";
 import { routes } from "@/lib/site";
@@ -26,6 +27,19 @@ const AS: Record<string, string> = {
 };
 
 type Loaded = { token: string; result: AccountResult & { invitation?: InvitationLookup } };
+
+const GONE: Record<LinkGoneReason | "UNKNOWN", string> = {
+  EXPIRED: "This invitation link has expired. Ask your admin to send you a new link.",
+  USED: "This invitation link was already used. If it was you, sign in. If not, ask your admin to send you a new link.",
+  REVOKED: "This invitation was cancelled. Ask your admin to send you a new link if you still need access.",
+  INVALID: "This invitation link is not valid. Check that you opened the whole link, or ask your admin to send you a new link.",
+  UNKNOWN: "This invitation has expired, was cancelled or was already used. Ask your admin to send you a new link.",
+};
+
+async function signOut() {
+  await fetch("/api/session/logout", { method: "POST" }).catch(() => undefined);
+  window.location.reload();
+}
 
 export function AcceptInvitationForm() {
   const token = useLinkToken();
@@ -82,10 +96,10 @@ export function AcceptInvitationForm() {
   if (token === null || result?.linkGone) {
     return (
       <div className="space-y-4">
-        <p role="status" className={box}>
+        <p role="alert" className={box}>
           {token === null
-            ? "This page needs the link from your invitation email. Open the email again."
-            : "This invitation has expired, was cancelled or was already used. Ask the person who invited you to send it again."}
+            ? "This page needs the whole invitation link. Open the link again, or ask your admin to send you a new one."
+            : GONE[result?.reason ?? "UNKNOWN"]}
         </p>
         <p className="text-sm text-ink-muted">Already accepted it?</p>
         <a href={routes.login} className={button}>
@@ -108,6 +122,21 @@ export function AcceptInvitationForm() {
           }}
         >
           Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (invitation.signedInAsSomeoneElse) {
+    return (
+      <div className="space-y-4">
+        <p role="alert" className={`${box} break-words`}>
+          You are signed in with a different account from the one this invitation is for ({invitation.maskedEmail}).
+          Sign out, then open the link again. If this invitation is not meant for you, ask your admin to send a new
+          link to the right address.
+        </p>
+        <button type="button" className={button} onClick={() => void signOut()}>
+          Sign out and continue
         </button>
       </div>
     );

@@ -3,20 +3,61 @@
 import { useState } from "react";
 import { AiDraftPanel } from "@/components/saas/ai-draft-panel";
 import { FlagBadges } from "@/components/saas/flag-badges";
+import { ReviewThread } from "@/components/saas/review-thread";
 import {
   loadVerificationChecksAction,
   opsApproveOnBehalfAction,
   opsCloseClockAction,
+  opsReopenTimesheetAction,
   opsResolveDisputeAction,
+  opsSendBackAction,
+  opsTakeBackAction,
 } from "@/lib/saas/actions";
-import type { TimeException, VerificationCheckResult } from "@/lib/api/types";
+import type { QueryCategory, TimeException, VerificationCheckResult } from "@/lib/api/types";
+import { QUERY_CATEGORIES, answeredBy } from "@/lib/saas/review-thread";
+import { describeHours } from "@/lib/saas/time-format";
 
 const KIND_TEXT: Record<TimeException["kind"], string> = {
   DISPUTED: "Disputed by the coach",
   OVERDUE: "Waiting too long for the club",
   FLAGGED: "Submitted with flags",
   OPEN_CLOCK: "Clock left running",
+  WAITING: "Waiting for the club",
+  AWAITING_ANSWER: "Waiting for the club's answer",
+  APPROVED: "Approved",
 };
+
+const DECIDE_TEXT: Record<TimeException["kind"], string> = {
+  DISPUTED: "Resolve",
+  OVERDUE: "Approve on behalf",
+  FLAGGED: "Approve on behalf",
+  OPEN_CLOCK: "Close clock",
+  WAITING: "Approve on behalf",
+  AWAITING_ANSWER: "Take back",
+  APPROVED: "Reopen",
+};
+
+/** Submitted entries: Trivium may approve them for the club or ask about them. */
+function isSubmitted(item: TimeException): boolean {
+  return item.kind === "OVERDUE" || item.kind === "FLAGGED" || item.kind === "WAITING";
+}
+
+/** Who has the item, and why it is here. */
+function kindText(item: TimeException): string {
+  if (item.kind === "AWAITING_ANSWER" && item.entry?.turn === "COACH") return "The club asked the coach";
+  if (isSubmitted(item) && item.entry?.turn === "TRIVIUM") return "Waiting for Trivium";
+  return KIND_TEXT[item.kind];
+}
+
+function AnsweredBadge({ item }: { item: TimeException }) {
+  const side = item.entry ? answeredBy(item.entry) : null;
+  if (!side) return null;
+  return (
+    <span className="ml-2 inline-flex rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-ink">
+      {side === "CLUB" ? "Answered by club" : "Answered by coach"}
+    </span>
+  );
+}
 
 const CHECK_TEXT: Record<VerificationCheckResult["kind"], string> = {
   SCHEDULE: "Schedule",
@@ -33,14 +74,16 @@ function since(iso: string | null): string {
   );
 }
 
-/** The ops exception queue. Every decision needs a written reason; nothing is decided automatically. */
+/** The ops time queue. Every decision needs a written reason; nothing is decided automatically. */
 export function OpsTimeQueue({
   items,
   canDecide,
   aiDrafts,
+  queries = false,
 }: {
   items: TimeException[];
   canDecide: boolean;
+  queries?: boolean;
   aiDrafts: boolean;
 }) {
   return (
@@ -51,13 +94,24 @@ export function OpsTimeQueue({
             <p className="font-medium">
               {item.coachDisplayName ?? "Coach without a profile name"}
               <span className="font-normal text-ink-muted"> · {item.organizationName ?? "Club"}</span>
+              <AnsweredBadge item={item} />
             </p>
             <p className="text-sm text-ink-muted">
-              {KIND_TEXT[item.kind]} · since {since(item.since)}
+              {kindText(item)} · {item.kind === "APPROVED" ? "" : "since "}
+              {since(item.since)}
             </p>
           </div>
+          {item.entry ? <p className="text-sm">{describeHours(item.entry)}</p> : null}
+          {item.entry?.notes ? <p className="text-sm text-ink-muted">Notes: {item.entry.notes}</p> : null}
+          {item.entry?.disputeReason ? (
+            <p className="text-sm text-ink-muted">Coach disputes: {item.entry.disputeReason}</p>
+          ) : null}
+          {item.entry?.reviewNote ? (
+            <p className="text-sm text-ink-muted">Trivium&apos;s note: {item.entry.reviewNote}</p>
+          ) : null}
           <FlagBadges flags={item.flags} />
-          {canDecide ? <ItemActions item={item} /> : null}
+          <ReviewThread thread={item.entry?.reviewThread} viewer="OPS" />
+          {canDecide ? <ItemActions item={item} queries={queries} /> : null}
           {aiDrafts && item.timesheetId ? (
             <AiDraftPanel
               target={{
@@ -73,8 +127,8 @@ export function OpsTimeQueue({
   );
 }
 
-function ItemActions({ item }: { item: TimeException }) {
-  const [mode, setMode] = useState<"none" | "decide" | "checks">("none");
+function ItemActions({ item, queries }: { item: TimeException; queries: boolean }) {
+  const [mode, setMode] = useState<"none" | "decide" | "sendBack" | "checks">("none");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -97,7 +151,22 @@ function ItemActions({ item }: { item: TimeException }) {
     setPending(true);
     setError(null);
     let result;
-    if (item.kind === "OPEN_CLOCK" && item.clockSessionId) {
+    let saved = "Saved. The people involved are notified.";
+    if (mode === "sendBack" && item.timesheetId) {
+      result = await opsSendBackAction({
+        timesheetId: item.timesheetId,
+        reason,
+        category: (String(data.get("category") ?? "") || undefined) as QueryCategory | undefined,
+        version: item.version ?? undefined,
+      });
+      saved = "Sent back.";
+    } else if (item.kind === "APPROVED" && item.timesheetId) {
+      result = await opsReopenTimesheetAction({ timesheetId: item.timesheetId, reason, version: item.version ?? undefined });
+      saved = "Reopened. The entry is waiting for review again.";
+    } else if (item.kind === "AWAITING_ANSWER" && item.timesheetId) {
+      result = await opsTakeBackAction({ timesheetId: item.timesheetId, reason, version: item.version ?? undefined });
+      saved = "Taken back. The entry is under Needs attention for you to decide.";
+    } else if (item.kind === "OPEN_CLOCK" && item.clockSessionId) {
       const local = String(data.get("endedAt") ?? "");
       result = await opsCloseClockAction({
         sessionId: item.clockSessionId,
@@ -125,7 +194,7 @@ function ItemActions({ item }: { item: TimeException }) {
       setError(result?.problem?.detail ?? "Could not save");
       return;
     }
-    setDone("Saved. The people involved are notified.");
+    setDone(saved);
   }
 
   return (
@@ -137,8 +206,17 @@ function ItemActions({ item }: { item: TimeException }) {
           onClick={() => setMode(mode === "decide" ? "none" : "decide")}
           className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
         >
-          {item.kind === "OPEN_CLOCK" ? "Close clock" : item.kind === "DISPUTED" ? "Resolve" : "Approve on behalf"}
+          {DECIDE_TEXT[item.kind]}
         </button>
+        {isSubmitted(item) ? (
+          <button
+            type="button"
+            onClick={() => setMode(mode === "sendBack" ? "none" : "sendBack")}
+            className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+          >
+            Send back
+          </button>
+        ) : null}
         {item.timesheetId ? (
           <button
             type="button"
@@ -165,8 +243,47 @@ function ItemActions({ item }: { item: TimeException }) {
           </ul>
         )
       ) : null}
+      {mode === "sendBack" ? (
+        <form key="sendBack" onSubmit={submit} className="grid gap-2 rounded-xl border border-line p-3">
+          {queries ? (
+            <label className="text-sm font-medium">
+              What is the question about?
+              <select
+                name="category"
+                required
+                defaultValue=""
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
+              >
+                <option value="">Choose…</option>
+                {QUERY_CATEGORIES.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label className="text-sm font-medium">
+            {queries ? "Your question (the club answers it, and can ask the coach first; both can see it)" : "Reason (the coach and the club see this)"}
+            <textarea
+              name="reason"
+              required
+              minLength={10}
+              maxLength={512}
+              className="mt-1 min-h-20 w-full rounded-xl border border-line px-3 py-2"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60 sm:justify-self-start"
+          >
+            {pending ? "Saving…" : "Confirm send back"}
+          </button>
+        </form>
+      ) : null}
       {mode === "decide" ? (
-        <form onSubmit={submit} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
+        <form key="decide" onSubmit={submit} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
           {item.kind === "OPEN_CLOCK" ? (
             <label className="text-sm font-medium">
               Actual end time (your local time)
@@ -180,11 +297,25 @@ function ItemActions({ item }: { item: TimeException }) {
                 <input type="radio" name="outcome" value="APPROVE" defaultChecked /> Approve the hours
               </label>
               <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="outcome" value="UPHOLD" /> Uphold the club&apos;s decision
+                <input type="radio" name="outcome" value="UPHOLD" /> {item.entry?.triviumAsks
+                  ? "Do not approve yet. The question goes back to the club"
+                  : "Uphold the club's decision"}
               </label>
             </fieldset>
           ) : null}
-          {item.kind === "OVERDUE" || item.kind === "FLAGGED" ? (
+          {item.kind === "AWAITING_ANSWER" ? (
+            <p className="text-sm text-ink-muted sm:col-span-2">
+              Your question is closed without an answer and the entry comes back to Trivium. Then you can approve it or
+              send it back again.
+            </p>
+          ) : null}
+          {item.kind === "APPROVED" ? (
+            <p className="text-sm text-ink-muted sm:col-span-2">
+              The entry goes back to waiting for review and its earning is reversed. Hours in a locked pay period need a
+              pay correction instead.
+            </p>
+          ) : null}
+          {isSubmitted(item) ? (
             <label className="text-sm font-medium sm:col-span-2">
               Evidence relied on (shown to the club)
               <input
@@ -198,7 +329,11 @@ function ItemActions({ item }: { item: TimeException }) {
             </label>
           ) : null}
           <label className="text-sm font-medium sm:col-span-2">
-            Reason (recorded and shared)
+            {item.kind === "APPROVED"
+              ? "Reason (recorded)"
+              : item.kind === "AWAITING_ANSWER"
+                ? "Reason (the club and the coach see this)"
+                : "Reason (recorded and shared)"}
             <textarea
               name="reason"
               required
@@ -207,7 +342,7 @@ function ItemActions({ item }: { item: TimeException }) {
               className="mt-1 min-h-20 w-full rounded-xl border border-line px-3 py-2"
             />
           </label>
-          {(item.kind === "OVERDUE" || item.kind === "FLAGGED") && item.flags.length > 0 ? (
+          {isSubmitted(item) && item.flags.length > 0 ? (
             <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" name="acknowledge" required className="size-5" /> I have checked the flags on this
               entry

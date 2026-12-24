@@ -5,7 +5,7 @@ import { DashboardNav } from "@/components/saas/dashboard-nav";
 import { OpsWorkspace } from "@/components/saas/ops-workspace";
 import { SessionKeeper } from "@/components/saas/session-keeper";
 import { requireMe } from "@/lib/api/server";
-import { OPS_ROLES } from "@/lib/auth/roles";
+import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
 import { accessSecondsLeft } from "@/lib/auth/session";
 import { clubAccess } from "@/lib/auth/memberships";
 
@@ -29,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           role={me.role}
           invitations={me.features?.invitations === true}
           blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
+          talentPool={me.features?.placementWorkflow === true && PLACEMENT_ROLES.includes(me.role)}
         >
           {children}
         </OpsWorkspace>
@@ -45,6 +46,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         invitations={me.features?.invitations === true}
         blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
         club={clubAccess(me.memberships ?? [])}
+        placements={me.features?.placementWorkflow === true}
       />
       {children}
     </div>

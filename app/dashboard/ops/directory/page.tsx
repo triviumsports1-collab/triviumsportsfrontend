@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { VerifyClubButton } from "@/components/saas/confirm-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { DirectorySearch } from "@/components/saas/directory-search";
@@ -7,8 +8,9 @@ import { PlaceCoachButton } from "@/components/saas/place-coach-button";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { OpsDirectory, OpsLead, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
+import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
 import { statusLabel } from "@/lib/saas/labels";
+import { placementPickers } from "@/lib/saas/placement-pickers";
 
 export default async function OpsDirectoryPage({
   searchParams,
@@ -30,6 +32,7 @@ export default async function OpsDirectoryPage({
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
   loadFailed ??= failedStatus(orgsRes);
   const players = Array.isArray(playerLeads.content) ? playerLeads.content : [];
+  const placement = await placementPickers(me, orgs);
   return (
     <DashboardPage title="User directory">
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
@@ -40,7 +43,7 @@ export default async function OpsDirectoryPage({
       {invitations ? (
         <div className="flex flex-wrap gap-2">
           <InviteButton label="Invite to a club" kind="club" clubs={orgs.map(({ id, name }) => ({ id, name }))} primary />
-          <InviteButton label="Invite a coach" kind="coach" />
+          <InviteButton label="Invite a coach" kind="coach" placement={placement} />
         </div>
       ) : null}
       <h2 className="text-lg font-semibold text-ink">Coaches</h2>
@@ -67,7 +70,7 @@ export default async function OpsDirectoryPage({
                   <td className="px-4 py-3">{statusLabel(coach.status)}</td>
                   <td className="px-4 py-3 tabular-nums text-ink-muted">{coach.createdAt.slice(0, 10)}</td>
                   <td className="px-4 py-3">
-                    {coach.status === "ACTIVE" ? (
+                    {coach.status === "ACTIVE" && PLACEMENT_ROLES.includes(me.role) ? (
                       <PlaceCoachButton coachId={coach.id} name={coach.displayName || coach.email} organizations={orgs} />
                     ) : null}
                   </td>
@@ -94,7 +97,12 @@ export default async function OpsDirectoryPage({
             <tbody>
               {directory.clubs.map((club) => (
                 <tr key={club.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 font-medium">{club.name}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <Link href={`/dashboard/ops/clubs/${club.id}`} className="underline decoration-brand underline-offset-4">
+                      {club.name}
+                    </Link>
+                    <span className="block text-sm font-normal text-ink-muted">Coaches and venues</span>
+                  </td>
                   <td className="px-4 py-3 text-ink-muted">
                     {[club.city, club.state].filter(Boolean).join(", ") || "—"}
                   </td>

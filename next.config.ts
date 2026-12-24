@@ -45,6 +45,14 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" }],
       })),
+      // The invitation page holds a one-time secret in its address: never pass the page address on, and never cache it.
+      {
+        source: "/invite",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
   async redirects() {

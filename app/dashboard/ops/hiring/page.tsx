@@ -4,7 +4,7 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { HiringExcelExportButton } from "@/components/saas/hiring-excel-export-button";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
+import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ export default async function OpsHiringPage({
         view={view}
         selectedId={defaults.applicationId}
         path="/dashboard/ops/hiring"
-        showPlacement
+        showPlacement={PLACEMENT_ROLES.includes(me.role)}
         canInvite={me.features?.invitations === true}
         initialQuery={defaults.q ?? ""}
         initialStage={defaults.stage ?? ""}

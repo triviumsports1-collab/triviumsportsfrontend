@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { readRate } from "@/components/saas/placement-terms-fields";
+import { RateQuotePanel, useRateQuote } from "@/components/saas/rate-quote-panel";
+import { ReadinessPanel, readGateOverride, useReadiness } from "@/components/saas/readiness-panel";
 import type { Organization } from "@/lib/api/types";
 import { assignPlacementAction } from "@/lib/saas/actions";
 import { initials } from "@/lib/saas/ats-stages";
@@ -32,6 +35,7 @@ export function AssignPlacementDialog({
   candidate: PlacementCandidate | null;
   organizations: Organization[];
   onClose: () => void;
+  /** Called after a placement is made, or sent to Finance (after the person has read that). */
   onAssigned: () => void;
 }) {
   const titleId = useId();
@@ -39,6 +43,9 @@ export function AssignPlacementDialog({
   const [pending, setPending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [organizationId, setOrganizationId] = useState("");
+  const [startsOn, setStartsOn] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
   // Start afresh each time it opens, or opens for someone else.
   const opening = open ? (candidate?.id ?? "") : null;
   const [shownFor, setShownFor] = useState(opening);
@@ -49,8 +56,18 @@ export function AssignPlacementDialog({
       setPending(false);
       setDetail(null);
       setFields({});
+      setOrganizationId(candidate?.organizationId ?? "");
+      setStartsOn("");
+      setSent(null);
     }
   }
+  // Readiness for the chosen club, shown with the terms (Trivium staff only; nothing otherwise).
+  const readiness = useReadiness(
+    open && step === 2 ? (candidate?.applicantUserId ?? null) : null,
+    organizationId,
+    startsOn,
+  );
+  const rates = useRateQuote(open && step === 2 ? (candidate?.applicantUserId ?? null) : null, organizationId, startsOn);
 
   useEffect(() => {
     if (!open) {
@@ -83,14 +100,24 @@ export function AssignPlacementDialog({
       return;
     }
     const data = new FormData(event.currentTarget);
+    const bill = readRate(data, "billUsd");
+    const pay = readRate(data, "payUsd");
+    const rateReason = String(data.get("rateReason") ?? "").trim();
+    const cards = rates.quote?.enabled !== false;
+    if (cards && (bill !== undefined || pay !== undefined) && rateReason.length < 3) {
+      setDetail("Say why other rates are needed, so Finance can decide.");
+      return;
+    }
     setPending(true);
     const result = await assignPlacementAction({
       organizationId: String(data.get("organizationId") ?? ""),
       coachUserId: target.applicantUserId,
       jobId: target.jobId || undefined,
-      billCentsPerHour: Math.round(Number(data.get("billUsd") ?? 0) * 100),
-      payCentsPerHour: Math.round(Number(data.get("payUsd") ?? 0) * 100),
+      billCentsPerHour: bill,
+      payCentsPerHour: pay,
+      rateReason: cards ? rateReason || undefined : undefined,
       startsOn: String(data.get("startsOn") ?? ""),
+      override: readGateOverride(data, readiness.report),
     });
     setPending(false);
     if (!result.ok) {
@@ -98,7 +125,13 @@ export function AssignPlacementDialog({
       setFields(result.fieldErrors ?? {});
       return;
     }
-    onAssigned();
+    if (result.waitingForRates) {
+      setSent("Sent to Finance. The placement is made once they approve the rates; the coach and club are told then.");
+    } else if (result.ratesRequested) {
+      setSent("Placed at the rate card rates. The other rates go to Finance, and apply once they approve them.");
+    } else {
+      onAssigned();
+    }
   }
 
   return (
@@ -138,6 +171,22 @@ export function AssignPlacementDialog({
             2 · Terms
           </li>
         </ol>
+        {sent ? (
+          <div className="mt-4 grid gap-3">
+            <p role="status" className="rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink">
+              {sent}
+            </p>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onAssigned}
+                className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={(event) => void onSubmit(event)} className="mt-4 space-y-3">
           <ProblemAlert detail={detail} fieldErrors={fields} />
           {!ready ? (
@@ -150,7 +199,8 @@ export function AssignPlacementDialog({
             <select
               name="organizationId"
               required
-              defaultValue={candidate.organizationId ?? ""}
+              value={organizationId}
+              onChange={(event) => setOrganizationId(event.target.value)}
               className={fieldClass}
               disabled={!ready}
             >
@@ -163,19 +213,20 @@ export function AssignPlacementDialog({
             </select>
           </label>
           <div className={step === 2 ? "grid gap-3 sm:grid-cols-2" : "hidden"} aria-hidden={step !== 2}>
-            <label className={labelClass}>
-              Club bill rate (USD / hour)
-              <input name="billUsd" type="number" min={0} step="0.01" required={step === 2} className={fieldClass} />
-            </label>
-            <label className={labelClass}>
-              Coach pay rate (USD / hour)
-              <input name="payUsd" type="number" min={0} step="0.01" required={step === 2} className={fieldClass} />
-            </label>
             <label className={`${labelClass} sm:col-span-2`}>
               Start date
-              <input name="startsOn" type="date" required={step === 2} className={fieldClass} />
+              <input
+                name="startsOn"
+                type="date"
+                required={step === 2}
+                value={startsOn}
+                onChange={(event) => setStartsOn(event.target.value)}
+                className={fieldClass}
+              />
             </label>
           </div>
+          {step === 2 ? <RateQuotePanel quote={rates.quote} loading={rates.loading} /> : null}
+          {step === 2 ? <ReadinessPanel report={readiness.report} loading={readiness.loading} /> : null}
           <div className="flex flex-wrap justify-end gap-2 pt-2">
             {step === 2 ? (
               <button
@@ -203,6 +254,7 @@ export function AssignPlacementDialog({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

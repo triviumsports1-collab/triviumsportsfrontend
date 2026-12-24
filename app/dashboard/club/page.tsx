@@ -1,12 +1,13 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import { CLUB_ROLES } from "@/lib/auth/roles";
-import type { Invoice, Organization, Shift, Timesheet } from "@/lib/api/types";
+import type { Invoice, Organization, PageResponse, Shift, Timesheet } from "@/lib/api/types";
 
 export default async function ClubHomePage() {
-  await requireRoles(CLUB_ROLES);
+  const me = await requireRoles(CLUB_ROLES);
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
@@ -31,9 +32,29 @@ export default async function ClubHomePage() {
   loadFailed ??= failedStatus(shiftRes);
   const invoices = invoiceRes.ok ? await readJson<Invoice[]>(invoiceRes) : [];
   loadFailed ??= failedStatus(invoiceRes);
+  // Only people who run a club may answer; for everyone else the API refuses and there is nothing to show.
+  const reviewsHours = me.role !== "CLUB_BILLING" && me.features?.timeQueries === true;
+  const needsReply = reviewsHours
+    ? await Promise.all(
+        orgs.map(async (club) => {
+          const response = await springFetch(`/api/v1/organizations/${club.id}/timesheets/search?needsReply=true&size=1`);
+          return { club, count: response.ok ? (await readJson<PageResponse<Timesheet>>(response)).totalElements : 0 };
+        }),
+      )
+    : [];
   return (
     <DashboardPage title={`${org.name} workspace`}>
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
+      {needsReply
+        .filter((item) => item.count > 0)
+        .map(({ club, count }) => (
+          <NeedsReplyBanner
+            key={club.id}
+            count={count}
+            club={orgs.length > 1 ? club.name : undefined}
+            href={`/dashboard/club/timesheets?org=${club.id}&status=NEEDS_REPLY`}
+          />
+        ))}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card label="Hour entries" value={String(hours.length)} />
         <Card label="Shifts" value={String(shifts.length)} />

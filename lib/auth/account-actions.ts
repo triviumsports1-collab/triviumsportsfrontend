@@ -5,6 +5,7 @@ import { fieldErrorMap, parseProblem } from "@/lib/api/problem";
 import { springFetch } from "@/lib/api/server";
 import { resolveSpringBase } from "@/lib/api/spring-base";
 import type { InvitationAccess, StaffAccess } from "@/lib/api/types";
+import { readAccessToken } from "@/lib/auth/session";
 import { clientIpHeaders } from "@/lib/auth/session-response";
 
 /** Password reset, email confirmation and invitations. All but the resend are for people who are not signed in. */
@@ -12,9 +13,15 @@ export type AccountResult = {
   ok: boolean;
   /** The link was already used, has expired or never existed. */
   linkGone?: boolean;
+  /** Invitations only: why the link no longer opens. */
+  reason?: LinkGoneReason;
   detail?: string;
   fieldErrors?: Record<string, string>;
 };
+
+export type LinkGoneReason = "EXPIRED" | "USED" | "REVOKED" | "INVALID";
+
+const REASONS: readonly string[] = ["EXPIRED", "USED", "REVOKED", "INVALID"];
 
 const TRY_AGAIN = "That did not go through. Check your connection and try again.";
 
@@ -25,7 +32,13 @@ async function toResult(request: Promise<Response>): Promise<AccountResult> {
       return { ok: true };
     }
     if (response.status === 410) {
-      return { ok: false, linkGone: true };
+      const payload: unknown = await response.json().catch(() => null);
+      const reason = payload && typeof payload === "object" ? (payload as { reason?: unknown }).reason : undefined;
+      return {
+        ok: false,
+        linkGone: true,
+        reason: typeof reason === "string" && REASONS.includes(reason) ? (reason as LinkGoneReason) : undefined,
+      };
     }
     const problem = parseProblem(await response.json().catch(() => null));
     const fieldErrors = fieldErrorMap(problem);
@@ -37,10 +50,14 @@ async function toResult(request: Promise<Response>): Promise<AccountResult> {
   }
 }
 
-async function post(path: string, body: object): Promise<Response> {
+async function post(path: string, body: object, bearer?: string): Promise<Response> {
   return fetch(`${resolveSpringBase()}/api/v1/${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...clientIpHeaders({ headers: await headers() }) },
+    headers: {
+      "Content-Type": "application/json",
+      ...clientIpHeaders({ headers: await headers() }),
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
     body: JSON.stringify(body),
     cache: "no-store",
   });
@@ -65,11 +82,18 @@ export type InvitationLookup = {
   maskedEmail: string;
   name: string | null;
   existingAccount: boolean;
+  /** True when this browser is signed in with another email than the invitation's. */
+  signedInAsSomeoneElse?: boolean | null;
 };
 
 export async function lookupInvitationAction(token: string): Promise<AccountResult & { invitation?: InvitationLookup }> {
   try {
-    const response = await post("invitations/lookup", { token });
+    // Sent with the session, if there is one, only so the page can warn about a different signed-in account.
+    const session = await readAccessToken();
+    let response = await post("invitations/lookup", { token }, session);
+    if (session && response.status === 401) {
+      response = await post("invitations/lookup", { token });
+    }
     if (response.ok) {
       return { ok: true, invitation: (await response.json()) as InvitationLookup };
     }

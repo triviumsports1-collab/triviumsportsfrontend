@@ -7,7 +7,11 @@ export default async function FinanceLayout({ children }: { children: ReactNode 
   const me = await requireRoles(FINANCE_ROLES);
   return (
     <>
-      <FinanceSubnav ledger={me.features?.payLedger === true} payouts={me.features?.payPayouts === true} />
+      <FinanceSubnav
+        ledger={me.features?.payLedger === true}
+        payouts={me.features?.payPayouts === true}
+        rateCards={me.features?.rateCards === true}
+      />
       {children}
     </>
   );

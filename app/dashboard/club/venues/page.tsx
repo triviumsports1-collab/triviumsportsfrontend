@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { VenueCheckSettings } from "@/components/saas/venue-check-settings";
-import { VenueActiveToggle, VenueForm } from "@/components/saas/venue-form";
+import { VenueForm } from "@/components/saas/venue-form";
+import { VenueList } from "@/components/saas/venue-list";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import { managesClub } from "@/lib/auth/memberships";
@@ -12,9 +12,6 @@ import { timeZoneOptions } from "@/lib/saas/time-format";
 
 export default async function ClubVenuesPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const me = await requireRoles(CLUB_ROLES);
-  const locationFeature = me.features?.timeLocationCheck === true;
-  const qrFeature = me.features?.timeQr === true;
-  const screenFeature = me.features?.timeVenueScreen === true;
   const { org: requestedOrgId } = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;
@@ -58,35 +55,7 @@ export default async function ClubVenuesPage({ searchParams }: { searchParams: P
         </nav>
       ) : null}
       {canManage ? <VenueForm organizationId={org.id} defaultTimeZone={org.defaultTimeZone} zones={timeZoneOptions()} /> : null}
-      {venues.length === 0 ? (
-        <EmptyState title="No venues yet" body="Add the courts or sites where your coaches work." />
-      ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-          {venues.map((venue) => (
-            <li key={venue.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div>
-                <p className="font-medium">
-                  {venue.name}
-                  {venue.active ? "" : <span className="ml-2 text-sm font-normal text-ink-muted">(inactive)</span>}
-                </p>
-                <p className="text-sm text-ink-muted">
-                  {venue.timeZone.replaceAll("_", " ")}
-                  {venue.addressText ? ` · ${venue.addressText}` : ""}
-                </p>
-              </div>
-              {canManage ? <VenueActiveToggle locationId={venue.id} active={venue.active} /> : null}
-              {canManage && venue.active ? (
-                <VenueCheckSettings
-                  venue={venue}
-                  locationFeature={locationFeature}
-                  qrFeature={qrFeature}
-                  screenFeature={screenFeature}
-                />
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <VenueList venues={venues} features={me.features} canManage={canManage} />
     </DashboardPage>
   );
 }

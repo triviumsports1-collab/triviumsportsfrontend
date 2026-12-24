@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import { approveTimesheetAction, rejectTimesheetAction } from "@/lib/saas/actions";
-import type { Timesheet } from "@/lib/api/types";
+import type { QueryCategory, Timesheet } from "@/lib/api/types";
 import { statusLabel } from "@/lib/saas/labels";
+import { QUERY_CATEGORIES } from "@/lib/saas/review-thread";
 
 const MIN_REASON = 10;
 
-export function TimesheetReview({ timesheet }: { timesheet: Timesheet }) {
+export function TimesheetReview({ timesheet, queries = false }: { timesheet: Timesheet; queries?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [category, setCategory] = useState<QueryCategory | "">("");
   const [pending, setPending] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const flagged = (timesheet.flags?.length ?? 0) > 0;
@@ -67,7 +69,7 @@ export function TimesheetReview({ timesheet }: { timesheet: Timesheet }) {
             event.preventDefault();
             if (reasonTooShort) return;
             setPending(true);
-            const result = await rejectTimesheetAction(timesheet.id, reason.trim(), timesheet.version);
+            const result = await rejectTimesheetAction(timesheet.id, reason.trim(), timesheet.version, category || undefined);
             setPending(false);
             if (!result.ok) {
               setError(result.problem?.detail ?? "Could not send back");
@@ -75,10 +77,29 @@ export function TimesheetReview({ timesheet }: { timesheet: Timesheet }) {
             }
             setRejecting(false);
             setReason("");
+            setCategory("");
           }}
         >
+          {queries ? (
+            <label className="text-sm font-medium">
+              What is the question about?
+              <select
+                value={category}
+                required
+                onChange={(event) => setCategory(event.target.value as QueryCategory | "")}
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
+              >
+                <option value="">Choose…</option>
+                {QUERY_CATEGORIES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label htmlFor={reasonId} className="text-sm font-medium">
-            Reason for sending back (the coach will see this)
+            {queries ? "Your question (the coach will see this and answer it)" : "Reason for sending back (the coach will see this)"}
           </label>
           <textarea
             id={reasonId}

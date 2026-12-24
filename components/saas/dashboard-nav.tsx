@@ -28,8 +28,10 @@ const links: Record<string, Link[]> = {
 };
 
 /** Club links the person can use: no links to pages that would only answer "not allowed". */
-function clubNav(access: ClubAccess, invitations: boolean): Link[] {
+function clubNav(access: ClubAccess, invitations: boolean, placements: boolean): Link[] {
   const items: Link[] = [{ href: "/dashboard/club", label: "Home" }];
+  // Every member sees which coaches Trivium has placed at the club (read only).
+  if (placements) items.push({ href: "/dashboard/club/coaches", label: "Coaches" });
   if (access.manage) {
     items.push(
       { href: "/dashboard/club/hiring", label: "Hiring" },
@@ -47,9 +49,9 @@ function clubNav(access: ClubAccess, invitations: boolean): Link[] {
   return items;
 }
 
-function navFor(role: Role, invitations: boolean, club: ClubAccess): Link[] {
+function navFor(role: Role, invitations: boolean, club: ClubAccess, placements: boolean): Link[] {
   if (role === "COACH") return links.COACH;
-  if (role === "EMPLOYER" || role === "CLUB_DIRECTOR" || role === "CLUB_BILLING") return clubNav(club, invitations);
+  if (role === "EMPLOYER" || role === "CLUB_DIRECTOR" || role === "CLUB_BILLING") return clubNav(club, invitations, placements);
   if (role === "TRIVIUM_FINANCE") return links.FINANCE;
   if (role === "SUPER_ADMIN") return links.ADMIN;
   if (role === "ATHLETE" || role === "CANDIDATE") return [{ href: "/dashboard/athlete", label: "Home" }];
@@ -62,15 +64,17 @@ export function DashboardNav({
   invitations = false,
   blog = false,
   club = { manage: false, billing: false, admin: false },
+  placements = false,
 }: {
   role: Role;
   email: string;
   invitations?: boolean;
   blog?: boolean;
   club?: ClubAccess;
+  placements?: boolean;
 }) {
   const router = useRouter();
-  const items = [...navFor(role, invitations, club), ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : [])];
+  const items = [...navFor(role, invitations, club, placements), ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : [])];
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });

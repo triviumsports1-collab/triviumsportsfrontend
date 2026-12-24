@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ApproveStaffButton, CancelInvitationButton, SendAgainButton } from "@/components/saas/confirm-button";
+import { ApproveStaffButton, CancelInvitationButton, RegenerateLinkButton } from "@/components/saas/confirm-button";
 import { DisableStaffButton } from "@/components/saas/disable-staff-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
@@ -124,7 +124,7 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
     <>
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Finance and admin accounts need a second super admin to approve them
-        before anything is sent. Links work once, for 24 hours.
+        before anything is sent. Links work once, for 24 hours, and are shown to you once to share.
       </p>
       <InviteStaffButton />
       {list.content.length === 0 ? (
@@ -144,7 +144,9 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
                     <p className="mt-1 text-sm text-ink">You asked for this, so another super admin has to approve it.</p>
                   ) : null}
                   {row.status === "NOT_SENT" ? (
-                    <p className="mt-1 text-sm text-red-800">The email could not be sent. Check the address, then send it again.</p>
+                    <p className="mt-1 text-sm text-red-800">
+                      No email went out. Check the address, then use Regenerate link to share a new link yourself.
+                    </p>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +154,7 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
                   {row.canApprove ? (
                     <ApproveStaffButton id={row.id} email={email} role={role} invitedBy={row.invitedBy ?? ""} />
                   ) : null}
-                  {row.canSendAgain ? <SendAgainButton id={row.id} email={email} from="staff" /> : null}
+                  {row.canSendAgain ? <RegenerateLinkButton id={row.id} email={email} from="staff" /> : null}
                   {open ? <CancelInvitationButton id={row.id} email={email} from="staff" /> : null}
                 </div>
               </li>

@@ -1,21 +1,20 @@
-import { CancelInvitationButton, SendAgainButton } from "@/components/saas/confirm-button";
-import type { Invitation, InvitationAccess, InvitationStatus } from "@/lib/api/types";
+import Link from "next/link";
+import { ClearPlacementDefaultButton } from "@/components/saas/clear-placement-default-button";
+import { CancelInvitationButton, RegenerateLinkButton } from "@/components/saas/confirm-button";
+import type { Invitation, InvitationAccess, InvitationStatus, PlacementDefaultSummary } from "@/lib/api/types";
+import { CLUB_ACCESS_LABEL } from "@/lib/saas/invite-message";
 
-export const ACCESS_LABEL: Record<InvitationAccess, string> = {
-  ADMIN: "Administrator",
-  STAFF: "Staff",
-  BILLING: "Billing",
-  COACH: "Coach",
-};
+export const ACCESS_LABEL: Record<InvitationAccess, string> = CLUB_ACCESS_LABEL;
 
 const STATUS: Record<InvitationStatus, { label: string; tone: string }> = {
   AWAITING_APPROVAL: { label: "Waiting for approval", tone: "border-amber-300 bg-amber-50 text-amber-900" },
-  SENDING: { label: "Sending", tone: "border-line bg-canvas text-ink" },
-  SENT: { label: "Sent", tone: "border-line bg-canvas text-ink" },
-  NOT_SENT: { label: "Not sent", tone: "border-red-200 bg-red-50 text-red-800" },
+  // Open and waiting to be accepted, whatever happened to the email; the row says if it was not sent.
+  SENDING: { label: "Pending", tone: "border-line bg-canvas text-ink" },
+  SENT: { label: "Pending", tone: "border-line bg-canvas text-ink" },
+  NOT_SENT: { label: "Pending", tone: "border-line bg-canvas text-ink" },
   EXPIRED: { label: "Expired", tone: "border-amber-300 bg-amber-50 text-amber-900" },
   ACCEPTED: { label: "Accepted", tone: "border-brand bg-brand/15 text-ink" },
-  CANCELLED: { label: "Cancelled", tone: "border-line bg-white text-ink-muted" },
+  CANCELLED: { label: "Revoked", tone: "border-line bg-white text-ink-muted" },
 };
 
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -35,11 +34,32 @@ function when(row: Invitation): string {
   if (row.status === "CANCELLED") {
     return `Invited ${day.format(new Date(row.createdAt))}`;
   }
-  return `${row.status === "EXPIRED" ? "Expired" : "Link works until"} ${day.format(new Date(row.expiresAt))}`;
+  return `${row.status === "EXPIRED" ? "Expired" : "Expires"} ${day.format(new Date(row.expiresAt))}`;
 }
 
-/** @param clubId set when a club looks at its own invitations */
-export function InvitationList({ rows, clubId }: { rows: Invitation[]; clubId?: string }) {
+const DROPPED: Record<NonNullable<PlacementDefaultSummary["droppedReason"]>, string> = {
+  EXPIRED: "not made: the invitation expired",
+  REVOKED: "not made: the invitation was revoked",
+  CLEARED: "removed",
+  NOT_APPLIED: "could not be made when they accepted; place them from the Talent Pool",
+  NEEDS_REVIEW: "waiting in Needs review: a readiness check blocked it",
+};
+
+function defaultLine(value: PlacementDefaultSummary): string {
+  const where = [value.organizationName ?? "Club", value.roleLabel, value.startsOn ? `from ${value.startsOn}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  if (value.state === "APPLIED") return `Placed on accept: ${where}`;
+  if (value.state === "PENDING") return `Placement on accept: ${where}`;
+  if (value.state === "NEEDS_REVIEW") return `Placement ${DROPPED.NEEDS_REVIEW} (${where})`;
+  return `Placement ${DROPPED[value.droppedReason ?? "CLEARED"]} (${where})`;
+}
+
+/**
+ * @param clubId set when a club looks at its own invitations
+ * @param canPlace Trivium placement staff: may remove a pending default placement
+ */
+export function InvitationList({ rows, clubId, canPlace = false }: { rows: Invitation[]; clubId?: string; canPlace?: boolean }) {
   return (
     <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
       {rows.map((row) => {
@@ -54,14 +74,35 @@ export function InvitationList({ rows, clubId }: { rows: Invitation[]; clubId?: 
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {row.placementDefault ? (
+                <p className="mt-1 break-words text-sm text-ink">
+                  {defaultLine(row.placementDefault)}
+                  {row.placementDefault.placementId ? (
+                    <>
+                      {" · "}
+                      <Link
+                        href={`/dashboard/ops/placements/${row.placementDefault.placementId}`}
+                        className="font-medium underline decoration-brand underline-offset-4"
+                      >
+                        Open placement
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               {row.status === "NOT_SENT" ? (
-                <p className="mt-1 text-sm text-red-800">The email could not be sent. Check the address, then send it again.</p>
+                <p className="mt-1 text-sm text-red-800">
+                  No email went out. Check the address, then use Regenerate link to share a new link yourself.
+                </p>
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill status={row.status} />
-              {open && row.canSendAgain ? <SendAgainButton id={row.id} email={email} from={clubId ?? "ops"} /> : null}
+              {open && row.canSendAgain ? <RegenerateLinkButton id={row.id} email={email} from={clubId ?? "ops"} /> : null}
               {open ? <CancelInvitationButton id={row.id} email={email} from={clubId ?? "ops"} /> : null}
+              {open && canPlace && row.placementDefault?.state === "PENDING" ? (
+                <ClearPlacementDefaultButton invitationId={row.id} />
+              ) : null}
             </div>
           </li>
         );

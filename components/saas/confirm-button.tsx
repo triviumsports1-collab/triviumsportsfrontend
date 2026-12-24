@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { InviteLinkCard } from "@/components/saas/invite-link-card";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import type { InvitationLink } from "@/lib/api/types";
 import {
   changeInvitationAction,
   removePersonAction,
@@ -14,7 +16,7 @@ import {
 const outline =
   "inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-line bg-white px-4 text-sm font-medium text-ink hover:border-brand disabled:opacity-60";
 
-/** A button that asks once before it acts. */
+/** A button that asks once before it acts. When the answer carries an invite link, the dialog shows it once. */
 function ConfirmButton({
   label,
   about,
@@ -33,6 +35,11 @@ function ConfirmButton({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [issued, setIssued] = useState<InvitationLink | null>(null);
+  function close() {
+    setOpen(false);
+    setIssued(null);
+  }
   return (
     <>
       <button
@@ -47,13 +54,17 @@ function ConfirmButton({
         {label}
       </button>
       {open ? (
-        <Modal eyebrow={about} title={title} onClose={() => setOpen(false)}>
+        <Modal eyebrow={about} title={issued ? (issued.inviteUrl ? "New invite link" : title) : title} onClose={close}>
+          {issued ? (
+            <InviteLinkCard link={issued} onDone={close} />
+          ) : (
+          <>
           <p className="mt-2 text-sm leading-6 text-ink-muted">{body}</p>
           <div className="mt-3">
             <ProblemAlert detail={detail} />
           </div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button type="button" autoFocus className={outline} onClick={() => setOpen(false)}>
+            <button type="button" autoFocus className={outline} onClick={close}>
               Go back
             </button>
             <button
@@ -65,8 +76,12 @@ function ConfirmButton({
                 const result = await action().catch((): InvitationResult => ({ ok: false }));
                 setPending(false);
                 if (result.ok) {
-                  setOpen(false);
                   router.refresh();
+                  if (result.link) {
+                    setIssued(result.link);
+                  } else {
+                    setOpen(false);
+                  }
                 } else {
                   setDetail(result.detail ?? "That did not go through. Try again.");
                 }
@@ -75,6 +90,8 @@ function ConfirmButton({
               {pending ? "Saving…" : label}
             </button>
           </div>
+          </>
+          )}
         </Modal>
       ) : null}
     </>
@@ -87,7 +104,7 @@ export function ApproveStaffButton({ id, email, role, invitedBy }: { id: string;
       label="Approve"
       about={email}
       title={`Approve a ${role.toLowerCase()} account?`}
-      body={`${invitedBy} asked for this. Approve only if you know who uses this address, and that it is a different person from the other finance and admin accounts. The invitation is emailed at once.`}
+      body={`${invitedBy} asked for this. Approve only if you know who uses this address, and that it is a different person from the other finance and admin accounts. The invitation is emailed at once, and you see its link once to share it yourself.`}
       action={() => changeInvitationAction(id, "approve", "staff")}
     />
   );
@@ -96,10 +113,10 @@ export function ApproveStaffButton({ id, email, role, invitedBy }: { id: string;
 export function CancelInvitationButton({ id, email, from }: { id: string; email: string; from: string }) {
   return (
     <ConfirmButton
-      label="Cancel invitation"
+      label="Revoke"
       about={email}
-      title="Cancel this invitation?"
-      body="The link in the email stops working at once. You can invite them again later."
+      title="Revoke this invitation?"
+      body="Its link stops working at once, wherever it was shared. You can invite them again later."
       action={() => changeInvitationAction(id, "revoke", from)}
     />
   );
@@ -129,40 +146,15 @@ export function VerifyClubButton({ organizationId, name }: { organizationId: str
   );
 }
 
-export function SendAgainButton({ id, email, from }: { id: string; email: string; from: string }) {
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
+/** A new link replaces the old one, which stops working at once. The new link is shown once. */
+export function RegenerateLinkButton({ id, email, from }: { id: string; email: string; from: string }) {
   return (
-    <>
-      <button
-        type="button"
-        disabled={pending}
-        className={outline}
-        aria-label={`Send again: ${email}`}
-        onClick={async () => {
-          setPending(true);
-          setMessage(null);
-          const result = await changeInvitationAction(id, "resend", from).catch((): InvitationResult => ({ ok: false }));
-          setPending(false);
-          setMessage(
-            result.ok
-              ? { text: "A new link is on its way. The earlier one no longer works.", failed: false }
-              : { text: result.detail ?? "That did not go through. Try again.", failed: true },
-          );
-          if (result.ok) {
-            // The email goes out just after the answer, so look again for how it went.
-            setTimeout(() => router.refresh(), 3000);
-          }
-        }}
-      >
-        {pending ? "Sending…" : "Send again"}
-      </button>
-      {message ? (
-        <p role={message.failed ? "alert" : "status"} className={`w-full text-sm ${message.failed ? "text-red-700" : "text-ink-muted"}`}>
-          {message.text}
-        </p>
-      ) : null}
-    </>
+    <ConfirmButton
+      label="Regenerate link"
+      about={email}
+      title="Regenerate the invite link?"
+      body="The current link stops working at once, including any copy already shared. A new link is made, the full expiry starts again, and it is emailed again if email is on."
+      action={() => changeInvitationAction(id, "resend", from)}
+    />
   );
 }

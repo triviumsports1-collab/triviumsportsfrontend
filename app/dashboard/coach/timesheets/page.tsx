@@ -3,11 +3,14 @@ import { CoachEntryActions } from "@/components/saas/coach-entry-actions";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { FlagBadges } from "@/components/saas/flag-badges";
+import { ResolveQueryForm } from "@/components/saas/resolve-query-form";
+import { ReviewThread } from "@/components/saas/review-thread";
 import { TimedEntryForm, type TimedPlacementOption } from "@/components/saas/timed-entry-form";
 import { SubmitTimesheetButton, TimesheetForm, type TimesheetTarget } from "@/components/saas/timesheet-form";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClockSession, CoachVenue, LocationConsent, Organization, Placement, Timesheet } from "@/lib/api/types";
+import { coachAnswered, needsClubReply, needsCoachReply } from "@/lib/saas/review-thread";
 import { describeHours } from "@/lib/saas/time-format";
 
 function isActive(placement: Placement, today: string): boolean {
@@ -27,6 +30,16 @@ const STATUS_TEXT: Record<Timesheet["status"], string> = {
   WITHDRAWN: "Withdrawn",
 };
 
+/** Trivium's question is with the club: the coach has nothing to do, but may dispute. */
+function statusText(row: Timesheet): string {
+  if (needsClubReply(row)) {
+    return coachAnswered(row)
+      ? "You answered. Your club sends it back to Trivium"
+      : "Trivium asked your club about this entry. Nothing for you to do now";
+  }
+  return row.turn === "TRIVIUM" ? "Waiting for Trivium" : (STATUS_TEXT[row.status] ?? row.status);
+}
+
 export default async function CoachTimesheetsPage({
   searchParams,
 }: {
@@ -35,6 +48,7 @@ export default async function CoachTimesheetsPage({
   const me = await requireRoles(["COACH"]);
   const timed = me.features?.timeTimedEntries === true;
   const clock = timed && me.features?.timeClock === true;
+  const queries = me.features?.timeQueries === true;
   const workflow = me.features?.timeReviewWorkflow === true;
   const { venue: qrVenue, qr: qrToken } = await searchParams;
   const [timesheetsRes, placementsRes, orgsRes, venuesRes, clockRes, consentRes] = await Promise.all([
@@ -92,9 +106,45 @@ export default async function CoachTimesheetsPage({
   }));
   const qr = qrVenue && qrToken ? { venueId: qrVenue, token: qrToken } : null;
 
+  const queried = queries ? timesheets.filter(needsCoachReply) : [];
+  const others = queries ? timesheets.filter((row) => !needsCoachReply(row)) : timesheets;
+
   return (
     <DashboardPage title="Hours">
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
+      {queried.length > 0 ? (
+        <section aria-labelledby="needs-reply" className="grid gap-3">
+          <h2 id="needs-reply" className="text-lg font-semibold">
+            Needs your reply ({queried.length})
+          </h2>
+          <ul className="grid gap-3">
+            {queried.map((row) => (
+              // The version starts the form afresh when the entry changes.
+              <li key={`${row.id}-${row.version}`} className="grid gap-3 rounded-2xl border border-brand bg-white p-4">
+                <div>
+                  <p className="font-medium">{describeHours(row)}</p>
+                  <p className="text-sm text-ink-muted">
+                    {[clubName.get(row.organizationId), row.locationId ? venueName.get(row.locationId) : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <FlagBadges flags={row.flags} />
+                </div>
+                {row.reviewThread?.length ? (
+                  <ReviewThread thread={row.reviewThread} viewer="COACH" />
+                ) : (
+                  <p className="text-sm">The club asked: {row.rejectionReason ?? "No reason was given."}</p>
+                )}
+                {row.reviewMode === "ON_BEHALF" && row.reviewNote ? (
+                  <p className="text-sm">Trivium&apos;s note: {row.reviewNote}</p>
+                ) : null}
+                <ResolveQueryForm timesheet={row} />
+                {workflow ? <CoachEntryActions timesheet={row} /> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {clock ? (
         <ClockCard
           placements={clockPlacements}
@@ -117,29 +167,38 @@ export default async function CoachTimesheetsPage({
       ) : (
         <EmptyState title="No club to log hours against" body="Hours can be saved once you are placed with a club." />
       )}
-      {timesheets.length === 0 ? (
+      {others.length === 0 && queried.length > 0 ? null : others.length === 0 ? (
         <EmptyState title="No hour entries" body="Save a draft, then submit for club review." />
       ) : (
         <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-          {timesheets.map((row) => (
+          {others.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
                 <p className="font-medium">{describeHours(row)}</p>
                 <p className="text-sm text-ink-muted">
                   {clubName.get(row.organizationId) ? `${clubName.get(row.organizationId)} · ` : ""}
                   {row.locationId && venueName.get(row.locationId) ? `${venueName.get(row.locationId)} · ` : ""}
-                  {STATUS_TEXT[row.status] ?? row.status}
+                  {statusText(row)}
                   {row.entryKind === "CLOCK" ? " · clocked" : ""}
                 </p>
                 <FlagBadges flags={row.flags} />
-                {row.status === "REJECTED" && row.rejectionReason ? (
+                {row.status === "REJECTED" && row.rejectionReason && !needsClubReply(row) ? (
                   <p className="text-sm text-red-700">Sent back: {row.rejectionReason}</p>
+                ) : null}
+                {needsClubReply(row) && row.reviewNote ? (
+                  <p className="text-sm">Trivium&apos;s note: {row.reviewNote}</p>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-start gap-2">
-                {row.status === "DISPUTED" ? null : <SubmitTimesheetButton timesheet={row} />}
+                {row.status === "DISPUTED" || needsClubReply(row) ? null : <SubmitTimesheetButton timesheet={row} />}
                 {workflow ? <CoachEntryActions timesheet={row} /> : null}
               </div>
+              {row.reviewThread?.length ? (
+                <details className="w-full text-sm">
+                  <summary className="min-h-11 cursor-pointer py-2 font-medium">Questions and answers</summary>
+                  <ReviewThread thread={row.reviewThread} viewer="COACH" />
+                </details>
+              ) : null}
             </li>
           ))}
         </ul>
