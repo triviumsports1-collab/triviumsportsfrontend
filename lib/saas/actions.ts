@@ -940,10 +940,7 @@ export async function loadVerificationChecksAction(
 // ---------------------------------------------------------------- pay ledger (Phase 3)
 
 function revalidatePay() {
-  revalidatePath("/dashboard/finance");
-  revalidatePath("/dashboard/finance/periods");
-  revalidatePath("/dashboard/finance/adjustments");
-  revalidatePath("/dashboard/finance/rates");
+  revalidatePath("/dashboard/finance", "layout");
   revalidatePath("/dashboard/ops/pay");
   revalidatePath("/dashboard/coach/pay");
 }

@@ -997,6 +997,27 @@ export type CurrencyTotal = {
   entries: number;
 };
 
+/** One thing that happened to a finance record (`GET /api/v1/finance/history`), oldest first. Finance only. */
+export type FinanceHistoryEntry = {
+  recordId: string;
+  at: string;
+  action: string;
+  /** Email of the Trivium person; null for clubs, coaches and the system. */
+  actor: string | null;
+  actorKind: "STAFF" | "CLUB" | "COACH" | "SYSTEM";
+  byMe: boolean;
+  reason: string | null;
+};
+export type FinanceRecordKind =
+  | "PAY_PERIOD"
+  | "PAY_ADJUSTMENT"
+  | "PAYOUT_BATCH"
+  | "PAYOUT_LINE"
+  | "INVOICE"
+  | "PAYMENT"
+  | "CREDIT_NOTE"
+  | "PAYMENT_EXCEPTION";
+
 export type PayPeriodStatus = "OPEN" | "CLOSED" | "LOCKED";
 
 export type PayPeriod = {

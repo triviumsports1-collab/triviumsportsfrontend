@@ -31,9 +31,7 @@ function fail(error: unknown): { ok: false; detail: string } {
 }
 
 function refresh() {
-  revalidatePath("/dashboard/finance/rate-cards");
-  revalidatePath("/dashboard/finance/approvals");
-  revalidatePath("/dashboard/finance/rates");
+  revalidatePath("/dashboard/finance", "layout");
 }
 
 async function post<T>(action: Action, path: string, body: unknown): Promise<T> {

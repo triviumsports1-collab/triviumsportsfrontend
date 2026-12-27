@@ -1,17 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ImpactTable, cardTarget } from "@/components/saas/rate-card-manager";
+import { ConfirmAction, ReasonAction, type Outcome } from "@/components/saas/decide";
+import { cardTarget, ImpactTable } from "@/components/saas/rate-card-manager";
 import type { RateCard, RateCardVersion, RateRequest } from "@/lib/api/types";
-import { statusLabel } from "@/lib/saas/labels";
 import { formatRate } from "@/lib/saas/money";
-import { decideRateRequestAction, decideRateVersionAction, type RateResult } from "@/lib/saas/rate-card-actions";
+import { momentText } from "@/lib/saas/payment-text";
+import { decideRateRequestAction, decideRateVersionAction } from "@/lib/saas/rate-card-actions";
+import { formatDate } from "@/lib/saas/time-format";
 
-const field = "mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink";
-const button = "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60";
-
-/** Pending rate card changes and requests for other rates, each with Approve and Reject (a note is needed). */
+/** Pending rate card changes and requests for other rates, each with Approve and Reject. */
 export function RateApprovals({
   versions,
   requests,
@@ -24,7 +21,7 @@ export function RateApprovals({
   const byId = new Map(cards.map((card) => [card.id, card]));
   const open = requests.filter((request) => request.state === "AWAITING_RATE_APPROVAL");
   return (
-    <div className="grid gap-6">
+    <>
       <section className="grid gap-3" aria-labelledby="card-changes">
         <h2 id="card-changes" className="text-lg font-semibold text-ink">
           Rate card changes
@@ -35,28 +32,7 @@ export function RateApprovals({
           <ul className="grid gap-3">
             {versions.map((version) => {
               const card = byId.get(version.rateCardId);
-              return (
-                <li key={version.id} className="grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-semibold text-ink">
-                      {card ? `${card.name} · ${cardTarget(card)}` : "Rate card"} · version {version.versionNo}
-                    </span>
-                    <span className="tabular-nums">
-                      From {version.effectiveFrom} · Club {formatRate(version.billMinorPerHour, "USD")} · Coach{" "}
-                      {formatRate(version.payMinorPerHour, "USD")}
-                    </span>
-                  </div>
-                  <p className="text-ink-muted">
-                    {version.reason}
-                    {version.proposedBy ? ` · proposed by ${version.proposedBy}` : ""}
-                  </p>
-                  <ImpactTable impact={version.impact} />
-                  <Decide
-                    mayDecide={version.mayDecide}
-                    decide={(decision, note) => decideRateVersionAction(version.id, decision, note)}
-                  />
-                </li>
-              );
+              return <VersionItem key={version.id} version={version} name={card ? `${card.name} · ${cardTarget(card)}` : "Rate card"} />;
             })}
           </ul>
         )}
@@ -75,95 +51,145 @@ export function RateApprovals({
           </ul>
         )}
       </section>
-    </div>
+    </>
+  );
+}
+
+function VersionItem({ version, name }: { version: RateCardVersion; name: string }) {
+  const from = formatDate(version.effectiveFrom);
+  const rates = `Club ${formatRate(version.billMinorPerHour, "USD")} · Coach ${formatRate(version.payMinorPerHour, "USD")}`;
+  const moved = version.impact.length;
+  return (
+    <li className="grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold text-ink">
+          {name} · version {version.versionNo}
+        </span>
+        <span className="tabular-nums">
+          From {from} · {rates}
+        </span>
+      </div>
+      <p className="break-words text-ink-muted">
+        {version.reason} · proposed {momentText(version.proposedAt)}
+        {version.proposedBy ? ` by ${version.proposedBy}` : ""}
+      </p>
+      <ImpactTable impact={version.impact} />
+      <Decide
+        mayDecide={version.mayDecide}
+        about={`${name}, version ${version.versionNo}`}
+        effect={
+          <>
+            <p>
+              <strong className="text-ink">{rates}</strong>, from {from}.
+            </p>
+            <p>
+              {moved === 0
+                ? "No placement moves with it. New placements get these rates."
+                : `${moved === 1 ? "1 placement moves" : `${moved} placements move`} to the new rates, and new placements get them too.`}{" "}
+              Approved hours keep their rate.
+            </p>
+          </>
+        }
+        decide={(decision, note) => decideRateVersionAction(version.id, decision, note)}
+      />
+    </li>
   );
 }
 
 function RequestItem({ request }: { request: RateRequest }) {
+  const about = `${request.coachName ?? "Coach"} at ${request.clubName ?? "club"}`;
+  const from = request.startsOn ? formatDate(request.startsOn) : null;
+  const bill = formatRate(request.requestedBillMinorPerHour, "USD");
+  const pay = formatRate(request.requestedPayMinorPerHour, "USD");
   return (
     <li className="grid gap-2 rounded-2xl border border-line bg-white p-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-semibold text-ink">
-          {request.coachName ?? "Coach"} at {request.clubName ?? "club"}
-        </span>
+        <span className="font-semibold text-ink">{about}</span>
         <span className="text-ink-muted">
-          {request.placementId ? "Already placed, keeps the current rates until this is approved" : "Waiting to be placed"} · from{" "}
-          {request.startsOn ?? "—"} · {statusLabel(request.state)}
+          {request.placementId ? "Already placed, keeps the current rates until this is approved" : "Waiting to be placed"}
+          {from ? ` · from ${from}` : ""}
         </span>
       </div>
       <dl className="grid gap-1 sm:grid-cols-2">
         <div>
           <dt className="text-ink-muted">Club rate asked for</dt>
           <dd className="tabular-nums">
-            {formatRate(request.requestedBillMinorPerHour, "USD")} (card:{" "}
-            {formatRate(request.cardBillMinorPerHour, "USD")})
+            {bill} (card: {formatRate(request.cardBillMinorPerHour, "USD")})
           </dd>
         </div>
         <div>
           <dt className="text-ink-muted">Coach rate asked for</dt>
           <dd className="tabular-nums">
-            {formatRate(request.requestedPayMinorPerHour, "USD")} (card:{" "}
-            {formatRate(request.cardPayMinorPerHour, "USD")})
+            {pay} (card: {formatRate(request.cardPayMinorPerHour, "USD")})
           </dd>
         </div>
       </dl>
-      <p className="text-ink-muted">
-        {request.rateReason}
-        {request.requestedBy ? ` · asked by ${request.requestedBy}` : ""}
+      <p className="break-words text-ink-muted">
+        {request.rateReason ? `${request.rateReason} · ` : ""}asked {momentText(request.requestedAt)}
+        {request.requestedBy ? ` by ${request.requestedBy}` : ""}
       </p>
-      <Decide mayDecide={request.mayDecide} decide={(decision, note) => decideRateRequestAction(request.id, decision, note)} />
+      <Decide
+        mayDecide={request.mayDecide}
+        about={about}
+        effect={
+          <>
+            <p>
+              <strong className="text-ink">
+                Club {bill} · Coach {pay}
+              </strong>
+              {from ? `, from ${from}` : ""}.
+            </p>
+            <p>
+              {request.placementId
+                ? "These rates apply to this placement from that date. Approved hours keep their rate."
+                : "The coach is placed at the club with these rates."}
+            </p>
+          </>
+        }
+        decide={(decision, note) => decideRateRequestAction(request.id, decision, note)}
+      />
     </li>
   );
 }
 
 function Decide({
   mayDecide,
+  about,
+  effect,
   decide,
 }: {
   mayDecide: boolean;
-  decide: (decision: "approve" | "reject", note?: string) => Promise<RateResult<unknown>>;
+  about: string;
+  effect: React.ReactNode;
+  decide: (decision: "approve" | "reject", note?: string) => Promise<Outcome>;
 }) {
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState("");
   if (!mayDecide) {
-    return <p className="text-ink-muted">You proposed or asked for this, so another Finance person decides it.</p>;
-  }
-  async function run(decision: "approve" | "reject") {
-    if (decision === "reject" && note.trim().length < 3) {
-      setError("Add a note saying why it is rejected.");
-      return;
-    }
-    setPending(true);
-    setError(null);
-    const result = await decide(decision, note.trim() || undefined);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.detail);
-      return;
-    }
-    router.refresh();
+    return <p className="text-ink-muted">You proposed or asked for this, so another finance person decides it.</p>;
   }
   return (
-    <div className="grid gap-2">
-      {error ? (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {error}
-        </p>
-      ) : null}
-      <label className="block text-sm font-medium text-ink">
-        Note (needed to reject)
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={512} className={field} />
-      </label>
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" disabled={pending} onClick={() => void run("reject")} className={`${button} border border-line`}>
-          Reject
-        </button>
-        <button type="button" disabled={pending} onClick={() => void run("approve")} className={`${button} bg-brand text-ink`}>
-          {pending ? "Working…" : "Approve"}
-        </button>
-      </div>
+    <div className="flex flex-wrap gap-2">
+      <ConfirmAction
+        label="Approve"
+        about={about}
+        title="Approve these rates?"
+        confirm="Approve rates"
+        done="Rates approved."
+        run={() => decide("approve")}
+      >
+        {effect}
+      </ConfirmAction>
+      <ReasonAction
+        label="Reject"
+        about={about}
+        title="Reject these rates?"
+        question="Why is it rejected?"
+        least={3}
+        most={512}
+        done="Rates rejected."
+        run={(note) => decide("reject", note)}
+      >
+        The rates in force stay as they are.
+      </ReasonAction>
     </div>
   );
 }

@@ -22,6 +22,7 @@ const HOURS = ["/ops/time", "/ops/pay"];
 const PLACING = ["/ops/placements/[id]", "/ops/coaches/[id]/records", "/ops/talent-pool"];
 const FINANCE = [
   "/finance",
+  "/finance/remittance",
   "/finance/approvals",
   "/finance/invoices",
   "/finance/payment-problems",
@@ -73,7 +74,7 @@ const OPS_MENU = [
   ...OPS_HOME, "Hours review", ...PLACEMENT_REVIEW, "Pay corrections", "Placements", "Talent pool", ...HIRING_AND_DIRECTORY,
 ];
 const FINANCE_MENU = [
-  "Rate approvals", "Invoices", "Payment problems", "Pay periods", "Adjustments", "Payouts", "Remittance history",
+  "Home", "Rate approvals", "Invoices", "Payment problems", "Pay periods", "Adjustments", "Payouts", "Remittance history",
   "Placement rates", "Rate cards",
 ];
 const BLOG_MENU = ["Posts", "Comments", "Categories", "Tags", "Authors", "Pictures", "Gallery", "Access"];
@@ -90,7 +91,8 @@ export const MENUS: Record<MatrixPersona, string[]> = {
     ...OPS_HOME, ...PLACEMENT_REVIEW, "Placements", "Talent pool", ...HIRING_AND_DIRECTORY, ...BLOG_MENU,
   ],
   finance: FINANCE_MENU,
-  superAdmin: [...OPS_MENU, ...FINANCE_MENU, "Staff", "Forms", ...BLOG_MENU],
+  /** Operations is their home, so finance's own home says which one it is. */
+  superAdmin: [...OPS_MENU, "Finance home", ...FINANCE_MENU.slice(1), "Staff", "Forms", ...BLOG_MENU],
   blogAuthor: [...OPS_MENU, "Posts", "Pictures"],
   player: ["Home"],
 };

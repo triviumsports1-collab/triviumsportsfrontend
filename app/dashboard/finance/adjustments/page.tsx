@@ -1,22 +1,29 @@
 import { AdjustmentList } from "@/components/saas/adjustment-list";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { Disclosure } from "@/components/saas/disclosure";
 import { EmptyState } from "@/components/saas/empty-state";
+import { FilterLinks } from "@/components/saas/filter-links";
 import { LedgerOff } from "@/components/saas/ledger-off";
-import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
+import { Pager } from "@/components/saas/pager";
+import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form";
+import { HistoryMissing } from "@/components/saas/record-history";
+import { SearchForm } from "@/components/saas/search-form";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { PayAdjustment } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { loadFinanceHistory } from "@/lib/saas/finance-history-load";
+import { matches } from "@/lib/saas/finance-lists";
+import { slicePage, withQuery } from "@/lib/saas/paging";
 
 export const metadata = pageMetadata("/dashboard/finance/adjustments");
 
 export const dynamic = "force-dynamic";
 
-export default async function AdjustmentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ timesheet?: string | string[] }>;
-}) {
+const PATH = "/dashboard/finance/adjustments";
+type Params = { timesheet?: string | string[]; show?: string; q?: string; page?: string };
+
+export default async function AdjustmentsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const me = await requirePage("/dashboard/finance/adjustments");
   if (me.features?.payLedger !== true) {
     return (
@@ -25,34 +32,55 @@ export default async function AdjustmentsPage({
       </DashboardPage>
     );
   }
-  const { timesheet } = await searchParams;
-  const response = await springFetch("/api/v1/finance/adjustments");
-  let loadFailed: number | null = null;
-  const rows = response.ok ? await readJson<PayAdjustment[]>(response) : [];
-  loadFailed ??= failedStatus(response);
-  const waiting = rows.filter((row) => row.status === "PROPOSED");
-  const decided = rows.filter((row) => row.status !== "PROPOSED");
+  const params = await searchParams;
+  const timesheet = typeof params.timesheet === "string" ? params.timesheet : undefined;
+  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const show = params.show === "waiting" || params.show === "decided" ? params.show : undefined;
+  const loaded = await loadJson<PayAdjustment[]>("/api/v1/finance/adjustments");
+  const all = loaded.ok ? loaded.data : [];
+  const found = all.filter((row) => matches(q, row.coachName, row.reason));
+  const waiting = found.filter((row) => row.status === "PROPOSED");
+  const decided = found.filter((row) => row.status !== "PROPOSED");
+  // Without a filter, what has to be decided comes first.
+  const rows = show === "waiting" ? waiting : show === "decided" ? decided : [...waiting, ...decided];
+  const slice = slicePage(rows, params.page, 25);
+  const history = await loadFinanceHistory("PAY_ADJUSTMENT", slice.items.map((row) => row.id));
   return (
-    <DashboardPage title="Adjustments" wide>
-      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Corrections never change a recorded entry. Each one is a new line in the current open period, worked out by the
-        system from the ledger, and counts only after a second finance person approves it. A negative balance is held
-        for finance to decide; nothing is deducted automatically.
-      </p>
-      <ProposeAdjustmentForm defaultTimesheetId={typeof timesheet === "string" ? timesheet : undefined} />
-      <h2 className="text-lg font-semibold">Waiting for approval</h2>
-      {waiting.length === 0 ? (
-        <EmptyState title="Nothing waiting" body="Proposed corrections appear here." />
-      ) : (
-        <AdjustmentList rows={waiting} canDecide />
-      )}
-      <h2 className="text-lg font-semibold">Decided</h2>
-      {decided.length === 0 ? (
-        <EmptyState title="None yet" body="Approved and rejected corrections are kept here." />
-      ) : (
-        <AdjustmentList rows={decided} canDecide={false} />
-      )}
+    <DashboardPage
+      title="Adjustments"
+      description="A correction never changes a recorded entry. It is a new line in the current open period, worked out from the pay ledger, and counts once a second finance person approves it. A negative balance is held for finance to decide; nothing is deducted automatically."
+      wide
+    >
+      <Disclosure label="Propose a correction" open={timesheet !== undefined || (loaded.ok && all.length === 0)}>
+        <ProposeAdjustmentForm defaultTimesheetId={timesheet} />
+      </Disclosure>
+      {!loaded.ok ? <LoadError what="the corrections" status={loaded.status} /> : null}
+      {all.length > 0 ? (
+        <>
+          <SearchForm q={q} placeholder="Coach or reason" keep={{ show }} />
+          <FilterLinks
+            label="Which corrections"
+            links={[
+              { href: withQuery(PATH, { q }), label: "All", count: found.length, active: !show },
+              { href: withQuery(PATH, { q, show: "waiting" }), label: "Waiting for approval", count: waiting.length, active: show === "waiting" },
+              { href: withQuery(PATH, { q, show: "decided" }), label: "Decided", count: decided.length, active: show === "decided" },
+            ]}
+          />
+        </>
+      ) : null}
+      {history.failed ? <HistoryMissing /> : null}
+      {loaded.ok && slice.total === 0 ? (
+        <EmptyState
+          title={all.length === 0 ? "No corrections yet" : show === "waiting" && !q ? "Nothing is waiting" : "No corrections match"}
+          body={all.length === 0 ? "Proposed and decided corrections appear here." : "Try another search or filter."}
+        />
+      ) : null}
+      {slice.items.length > 0 ? <AdjustmentList rows={slice.items} canDecide history={history.of} /> : null}
+      <Pager
+        slice={slice}
+        label="Pages of corrections"
+        href={(page) => withQuery(PATH, { q, show, page: page > 1 ? page : undefined })}
+      />
     </DashboardPage>
   );
 }

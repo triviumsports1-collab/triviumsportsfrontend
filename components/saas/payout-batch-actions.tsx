@@ -1,30 +1,20 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ConfirmAction, outcomeOf, ReasonAction } from "@/components/saas/decide";
+import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { PayoutBatch } from "@/lib/api/types";
 import { decidePayoutBatchAction } from "@/lib/saas/actions";
 import { formatMinor } from "@/lib/saas/money";
+import { formatDateRange } from "@/lib/saas/time-format";
+import { outlineButton } from "@/lib/ui-classes";
 
 /** Approve (second person) or cancel while calculated; download the CSV once approved. */
 export function PayoutBatchActions({ batch }: { batch: PayoutBatch }) {
   const router = useRouter();
-  const [cancelling, setCancelling] = useState(false);
-  const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function decide(decision: "approve" | "cancel") {
-    setPending(true);
-    setError(null);
-    const result = await decidePayoutBatchAction({ batchId: batch.id, decision, reason: reason.trim() });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.problem?.detail ?? "Could not save the decision");
-      return;
-    }
-    setCancelling(false);
-  }
 
   async function download() {
     setPending(true);
@@ -53,76 +43,59 @@ export function PayoutBatchActions({ batch }: { batch: PayoutBatch }) {
   }
 
   if (batch.status === "CANCELLED") return null;
-  const waiting = batch.status === "CALCULATED";
+  if (batch.status !== "CALCULATED") {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <ProblemAlert detail={error} />
+        <button type="button" disabled={pending} onClick={() => void download()} className={outlineButton}>
+          {pending ? "Exporting…" : "Download CSV"}
+        </button>
+      </div>
+    );
+  }
+  const total = formatMinor(batch.totalMinor, batch.currency);
+  const coaches = `${batch.lineCount} ${batch.lineCount === 1 ? "coach" : "coaches"}`;
+  const about = `Payout ${formatDateRange(batch.periodStartsOn, batch.periodEndsOn)}, run ${batch.runNo}`;
+  const uncovered = batch.unpaidClubWork?.clubs.length ? formatMinor(batch.unpaidClubWork.totalMinor, batch.currency) : null;
   return (
     <div className="grid gap-3 text-sm">
-      {error ? (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {waiting ? (
-        <p className="text-ink-muted">
-          {batch.calculatedByMe
-            ? "You calculated this batch, so another finance person has to approve it."
-            : "Check the amounts below, then approve or cancel the batch."}{" "}
-          Payment buttons appear next to each coach once it is approved.
-        </p>
-      ) : null}
-      {cancelling ? (
-        <div className="grid max-w-md gap-1">
-          <label htmlFor="cancel-reason" className="font-medium">
-            Why is it cancelled?
-          </label>
-          <input
-            id="cancel-reason"
-            value={reason}
-            onChange={(event) => setReason(event.currentTarget.value)}
-            maxLength={1024}
-            className="min-h-11 rounded-xl border border-line bg-white px-3"
-          />
-        </div>
-      ) : null}
+      <p className="text-ink-muted">
+        {batch.calculatedByMe
+          ? "You calculated this batch, so another finance person has to approve it."
+          : "Check the amounts below, then approve or cancel the batch."}{" "}
+        Payment buttons appear next to each coach once it is approved.
+      </p>
       <div className="flex flex-wrap gap-2">
-        {waiting && !batch.calculatedByMe && !cancelling ? (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => decide("approve")}
-            className="min-h-11 rounded-full bg-brand px-4 font-semibold text-ink disabled:opacity-60"
+        {batch.calculatedByMe ? null : (
+          <ConfirmAction
+            label={`Approve ${total}`}
+            about={about}
+            title={`Approve ${total} for ${coaches}?`}
+            confirm="Approve batch"
+            typeWord="APPROVE"
+            done="Batch approved. The coaches can be paid now."
+            run={async () => outcomeOf(await decidePayoutBatchAction({ batchId: batch.id, decision: "approve" }))}
           >
-            Approve {formatMinor(batch.totalMinor, batch.currency)}
-          </button>
-        ) : null}
-        {waiting ? (
-          <button
-            type="button"
-            disabled={pending || (cancelling && reason.trim().length < 5)}
-            onClick={() => (cancelling ? decide("cancel") : setCancelling(true))}
-            className="min-h-11 rounded-full border border-line px-4 font-medium disabled:opacity-60"
-          >
-            {cancelling ? "Confirm cancel" : "Cancel batch"}
-          </button>
-        ) : null}
-        {cancelling ? (
-          <button
-            type="button"
-            onClick={() => setCancelling(false)}
-            className="min-h-11 rounded-full border border-line px-4 font-medium"
-          >
-            Keep it
-          </button>
-        ) : null}
-        {!waiting ? (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void download()}
-            className="min-h-11 rounded-full border border-line bg-white px-4 font-semibold disabled:opacity-60"
-          >
-            {pending ? "Exporting…" : "Download CSV"}
-          </button>
-        ) : null}
+            <p>
+              The amounts are final and the coaches can be paid. An approved batch cannot be cancelled. Approving moves no money by
+              itself.
+            </p>
+            {uncovered ? (
+              <p className="font-medium text-ink">Clubs have not paid for {uncovered} of it yet, so Trivium pays that from its own money.</p>
+            ) : null}
+          </ConfirmAction>
+        )}
+        <ReasonAction
+          label="Cancel batch"
+          about={about}
+          title={`Cancel this batch of ${total}?`}
+          question="Why is it cancelled?"
+          most={1024}
+          done="Batch cancelled."
+          run={async (reason) => outcomeOf(await decidePayoutBatchAction({ batchId: batch.id, decision: "cancel", reason }))}
+        >
+          Nobody is paid from it. The same pay can be calculated again from its pay period.
+        </ReasonAction>
       </div>
     </div>
   );

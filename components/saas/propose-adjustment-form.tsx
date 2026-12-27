@@ -7,7 +7,8 @@ import { proposeAdjustmentAction } from "@/lib/saas/actions";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { coachEntriesAction, coachPlacementsAction, searchCoachesAction } from "@/lib/saas/lookup-actions";
 import { parseMajorToMinor } from "@/lib/saas/money";
-import { formatDuration } from "@/lib/saas/time-format";
+import { formatDate, formatDuration, placementDates } from "@/lib/saas/time-format";
+import { primaryButton } from "@/lib/ui-classes";
 
 type Kind = "MINUTES" | "RATE" | "AMOUNT";
 
@@ -197,7 +198,7 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
             <option value="">{coachId && entries.length === 0 ? "No entries for this coach" : "Choose an entry"}</option>
             {entries.map((entry) => (
               <option key={entry.id} value={entry.id}>
-                {entry.workDate ?? "No date"} · {entry.organizationName ?? "Club"} · {formatDuration(entry.minutes)} ·{" "}
+                {entry.workDate ? formatDate(entry.workDate) : "No date"} · {entry.organizationName ?? "Club"} · {formatDuration(entry.minutes)} ·{" "}
                 {statusLabel(entry.status)}
               </option>
             ))}
@@ -220,8 +221,7 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
                 <option value="">Choose a placement</option>
                 {placements.map((placement) => (
                   <option key={placement.id} value={placement.id}>
-                    {placement.organizationName ?? "Club"} · from {placement.startsOn ?? "—"}
-                    {placement.endsOn ? ` to ${placement.endsOn}` : ""} · {statusLabel(placement.status)}
+                    {placement.organizationName ?? "Club"} · {placementDates(placement)} · {statusLabel(placement.status)}
                   </option>
                 ))}
               </select>
@@ -273,7 +273,7 @@ export function ProposeAdjustmentForm({ defaultTimesheetId }: { defaultTimesheet
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 justify-self-start rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60"
+        className={`${primaryButton} justify-self-start`}
       >
         {pending ? "Proposing…" : "Propose correction"}
       </button>

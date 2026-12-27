@@ -2,8 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { ConfirmAction } from "@/components/saas/decide";
+import { inputClass as field } from "@/components/saas/field";
+import { ProblemAlert } from "@/components/saas/problem-alert";
+import { DataTable } from "@/components/saas/data-table";
+import { StatusBadge } from "@/components/saas/status-badge";
+import { useToast } from "@/components/saas/toast";
 import type { CoachOption, RateCard, RateCardVersion, RateImpactLine, RatePreview, RateScope } from "@/lib/api/types";
-import { personLabel, statusLabel } from "@/lib/saas/labels";
+import { personLabel } from "@/lib/saas/labels";
 import { searchCoachesAction } from "@/lib/saas/lookup-actions";
 import { formatRate, parseMajorToMinor } from "@/lib/saas/money";
 import {
@@ -13,10 +19,12 @@ import {
   proposeRateVersionAction,
   type ProposedRates,
 } from "@/lib/saas/rate-card-actions";
+import { momentText } from "@/lib/saas/payment-text";
+import { rateVersionBadge, statusBadge } from "@/lib/saas/status";
+import { formatDate, formatDateRange } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
-const field = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink";
 const labelClass = "block text-sm font-medium text-ink";
-const button = "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60";
 
 export const SCOPE_LABEL: Record<RateScope, string> = {
   PLATFORM: "Standard card (every club and coach)",
@@ -24,14 +32,6 @@ export const SCOPE_LABEL: Record<RateScope, string> = {
   COACH: "One coach",
   COACH_AT_ORGANIZATION: "One coach at one club",
 };
-
-function Problem({ text }: { text: string | null }) {
-  return text ? (
-    <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-      {text}
-    </p>
-  ) : null;
-}
 
 /** The card's place in the precedence: who it applies to. */
 export function cardTarget(card: Pick<RateCard, "scope" | "organizationName" | "coachName">): string {
@@ -53,35 +53,24 @@ export function ImpactTable({ impact }: { impact: RateImpactLine[] }) {
     return <p className="text-sm text-ink-muted">No placement on the card rates moves with this change.</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="min-w-full text-left text-sm">
-        <caption className="sr-only">Placements this change moves</caption>
-        <thead className="border-b border-line bg-canvas text-ink-muted">
-          <tr>
-            <th className="px-3 py-2 font-medium">Coach</th>
-            <th className="px-3 py-2 font-medium">Club</th>
-            <th className="px-3 py-2 font-medium">From</th>
-            <th className="px-3 py-2 font-medium">Club rate</th>
-            <th className="px-3 py-2 font-medium">Coach rate</th>
-          </tr>
-        </thead>
-        <tbody>
-          {impact.map((line) => (
-            <tr key={line.placementId} className="border-b border-line last:border-0">
-              <td className="px-3 py-2">{line.coachName ?? "Coach"}</td>
-              <td className="px-3 py-2">{line.clubName ?? "Club"}</td>
-              <td className="px-3 py-2 tabular-nums">{line.effectiveOn}</td>
-              <td className="px-3 py-2 tabular-nums">
-                {formatRate(line.fromBill, "USD")} → {formatRate(line.toBill, "USD")}
-              </td>
-              <td className="px-3 py-2 tabular-nums">
-                {formatRate(line.fromPay, "USD")} → {formatRate(line.toPay, "USD")}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Placements this change moves"
+      columns={[{ label: "Coach" }, { label: "Club" }, { label: "From" }, { label: "Club rate", right: true }, { label: "Coach rate", right: true }]}
+    >
+      {impact.map((line) => (
+        <tr key={line.placementId} className="border-b border-line last:border-0">
+          <td className="px-4 py-2">{line.coachName ?? "Coach"}</td>
+          <td className="px-4 py-2">{line.clubName ?? "Club"}</td>
+          <td className="whitespace-nowrap px-4 py-2">{formatDate(line.effectiveOn)}</td>
+          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+            {formatRate(line.fromBill, "USD")} to {formatRate(line.toBill, "USD")}
+          </td>
+          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+            {formatRate(line.fromPay, "USD")} to {formatRate(line.toPay, "USD")}
+          </td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }
 
@@ -138,7 +127,7 @@ function CreateCardForm({ clubs }: { clubs: { id: string; name: string }[] }) {
   if (!open) {
     return (
       <div>
-        <button type="button" onClick={() => setOpen(true)} className={`${button} bg-brand text-ink`}>
+        <button type="button" onClick={() => setOpen(true)} className={primaryButton}>
           New rate card
         </button>
       </div>
@@ -174,7 +163,7 @@ function CreateCardForm({ clubs }: { clubs: { id: string; name: string }[] }) {
       }}
     >
       <h2 className="text-lg font-semibold text-ink">New rate card</h2>
-      <Problem text={error} />
+      <ProblemAlert detail={error} />
       <label className={labelClass}>
         Applies to
         <select value={scope} onChange={(e) => setScope(e.target.value as RateScope)} className={field}>
@@ -222,10 +211,10 @@ function CreateCardForm({ clubs }: { clubs: { id: string; name: string }[] }) {
         <input name="name" required maxLength={120} className={field} placeholder="For example: Standard 2027" />
       </label>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className={`${button} border border-line`}>
+        <button type="button" onClick={() => setOpen(false)} className={outlineButton}>
           Cancel
         </button>
-        <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+        <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Saving…" : "Create card"}
         </button>
       </div>
@@ -238,67 +227,63 @@ function CardItem({ card }: { card: RateCard }) {
   return (
     <li className="grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-semibold text-ink">{card.name}</span>
-        <span className="text-ink-muted">
-          {cardTarget(card)} · {statusLabel(card.status)}
-        </span>
+        <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
+          {card.name}
+          <StatusBadge {...statusBadge(card.status)} />
+        </h2>
+        <span className="text-ink-muted">{cardTarget(card)}</span>
       </div>
       {card.versions.length === 0 ? (
         <p className="text-ink-muted">No rates yet. Propose the first ones below.</p>
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {card.versions.map((version) => (
-            <VersionRow key={version.id} version={version} />
+            <VersionRow key={version.id} version={version} cardName={card.name} />
           ))}
         </ul>
       )}
       {pendingVersion ? (
         <p className="text-ink-muted">A change waits for approval. Propose another once it is decided.</p>
       ) : (
-        <ProposeForm cardId={card.id} />
+        <ProposeForm cardId={card.id} cardName={card.name} />
       )}
     </li>
   );
 }
 
-function VersionRow({ version }: { version: RateCardVersion }) {
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function VersionRow({ version, cardName }: { version: RateCardVersion; cardName: string }) {
   return (
     <li className="grid gap-1 px-3 py-2">
       <div className="flex flex-wrap justify-between gap-2">
         <span>
-          <span className="font-medium">Version {version.versionNo}</span> · from {version.effectiveFrom}
-          {version.effectiveTo ? ` to ${version.effectiveTo}` : ""} · {statusLabel(version.status)}
+          <span className="font-medium">Version {version.versionNo}</span> ·{" "}
+          {version.effectiveTo ? formatDateRange(version.effectiveFrom, version.effectiveTo) : `from ${formatDate(version.effectiveFrom)}`}{" "}
+          <StatusBadge {...rateVersionBadge(version.status)} />
         </span>
-        <span className="tabular-nums">
+        <span className="tabular-nums text-ink-muted">
           Club {formatRate(version.billMinorPerHour, "USD")} · Coach {formatRate(version.payMinorPerHour, "USD")}
         </span>
       </div>
-      <p className="text-xs text-ink-muted">
-        {version.reason}
-        {version.proposedBy ? ` · proposed by ${version.proposedBy}` : ""}
-        {version.decidedBy ? ` · decided by ${version.decidedBy}` : ""}
+      <p className="break-words text-ink-muted">
+        {version.reason} · proposed {momentText(version.proposedAt)}
+        {version.proposedBy ? ` by ${version.proposedBy}` : ""}
+        {version.decidedAt ? ` · decided ${momentText(version.decidedAt)}` : ""}
+        {version.decidedBy ? ` by ${version.decidedBy}` : ""}
         {version.decisionNote ? ` · “${version.decisionNote}”` : ""}
       </p>
       {version.status === "PENDING_APPROVAL" && !version.mayDecide ? (
         <div>
-          <Problem text={error} />
-          <button
-            type="button"
-            disabled={pending}
-            onClick={async () => {
-              setPending(true);
-              const result = await decideRateVersionAction(version.id, "withdraw");
-              setPending(false);
-              if (!result.ok) setError(result.detail);
-              else router.refresh();
-            }}
-            className={`${button} mt-1 border border-line`}
+          <ConfirmAction
+            label="Withdraw"
+            about={`${cardName}, version ${version.versionNo}`}
+            title="Withdraw these rates?"
+            confirm="Withdraw rates"
+            quiet
+            done="Rates withdrawn."
+            run={() => decideRateVersionAction(version.id, "withdraw")}
           >
-            Withdraw
-          </button>
+            <p>Nobody can approve them any more. The rates in force stay as they are.</p>
+          </ConfirmAction>
         </div>
       ) : null}
     </li>
@@ -322,21 +307,20 @@ function readRates(form: HTMLFormElement): ProposedRates | string {
   return { effectiveFrom: text("effectiveFrom"), billMinorPerHour: bill, payMinorPerHour: pay, reason: text("reason") };
 }
 
-function ProposeForm({ cardId }: { cardId: string }) {
+function ProposeForm({ cardId, cardName }: { cardId: string; cardName: string }) {
   const router = useRouter();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<RatePreview | null>(null);
-  const [done, setDone] = useState(false);
 
   if (!open) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setOpen(true)} className={`${button} border border-line`}>
+      <div>
+        <button type="button" aria-label={`Propose new rates: ${cardName}`} onClick={() => setOpen(true)} className={outlineButton}>
           Propose new rates
         </button>
-        {done ? <span className="text-ink-muted">Sent for approval by another Finance person.</span> : null}
       </div>
     );
   }
@@ -365,14 +349,14 @@ function ProposeForm({ cardId }: { cardId: string }) {
         if (preview) {
           setOpen(false);
           setPreview(null);
-          setDone(true);
+          toast("Sent for approval by another finance person.");
           router.refresh();
         } else {
           setPreview(result.value as RatePreview);
         }
       }}
     >
-      <Problem text={error} />
+      <ProblemAlert detail={error} />
       <label className={labelClass}>
         Starts on (date the work starts)
         <input name="effectiveFrom" type="date" required className={field} />
@@ -408,11 +392,11 @@ function ProposeForm({ cardId }: { cardId: string }) {
             setPreview(null);
             setError(null);
           }}
-          className={`${button} border border-line`}
+          className={outlineButton}
         >
           Cancel
         </button>
-        <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+        <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Working…" : preview ? "Send for approval" : "Preview the change"}
         </button>
       </div>

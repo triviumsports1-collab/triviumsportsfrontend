@@ -1,14 +1,20 @@
 import type {
   CoachEarnings,
+  CreditNote,
   InvitationStatus,
+  PayAdjustment,
+  PaymentStatus,
+  PayoutLine,
+  PayrollRun,
   PayoutBatchStatus,
   PayPeriodStatus,
   PlacementState,
+  RateCardVersionStatus,
   ReadinessStatus,
 } from "@/lib/api/types";
 import { statusLabel } from "@/lib/saas/labels";
-import type { InvoiceTone } from "@/lib/saas/payment-text";
-import { BATCH_STATUS_TEXT } from "@/lib/saas/payout-text";
+import { PAYMENT_STATUS_TEXT, type InvoiceTone } from "@/lib/saas/payment-text";
+import { BATCH_STATUS_TEXT, lineStatusText } from "@/lib/saas/payout-text";
 
 /**
  * How serious a status is. good: done, nothing to do. waiting: someone has to act. problem: something is wrong.
@@ -78,6 +84,69 @@ const BATCH_TONE: Record<PayoutBatchStatus, Tone> = {
 
 export function batchBadge(status: PayoutBatchStatus): Badge {
   return { label: BATCH_STATUS_TEXT[status], tone: BATCH_TONE[status] };
+}
+
+/** One coach's payment in a batch, as finance reads it. */
+export function payoutLineBadge(line: Pick<PayoutLine, "status" | "voided" | "onlineUnderWay" | "amountMinor">): Badge {
+  if (line.amountMinor === 0) return { label: "Nothing to pay", tone: "quiet" };
+  const label = lineStatusText(line);
+  if (line.status === "PAID") return { label, tone: "good" };
+  if (line.status === "CANCELLED") return { label, tone: "quiet" };
+  if (line.status === "PENDING") return { label, tone: line.onlineUnderWay ? "active" : "waiting" };
+  return { label, tone: "problem" };
+}
+
+const DECISION: Record<PayAdjustment["status"] | CreditNote["status"], Badge> = {
+  PROPOSED: { label: "Waiting for approval", tone: "waiting" },
+  REQUESTED: { label: "Waiting for approval", tone: "waiting" },
+  APPROVED: { label: "Approved", tone: "good" },
+  REJECTED: { label: "Rejected", tone: "quiet" },
+};
+
+/** Pay corrections and credits, which a second finance person decides. */
+export function decisionBadge(status: PayAdjustment["status"] | CreditNote["status"]): Badge {
+  return DECISION[status];
+}
+
+const RATE_VERSION_TONE: Record<RateCardVersionStatus, Tone> = {
+  DRAFT: "quiet",
+  PENDING_APPROVAL: "waiting",
+  APPROVED: "good",
+  REJECTED: "quiet",
+  WITHDRAWN: "quiet",
+};
+
+export function rateVersionBadge(status: RateCardVersionStatus): Badge {
+  return { label: statusLabel(status), tone: RATE_VERSION_TONE[status] };
+}
+
+const PAYMENT_TONE: Record<PaymentStatus, Tone> = {
+  CREATED: "active",
+  OPEN: "active",
+  CLOSING: "active",
+  PROCESSING: "active",
+  AWAITING_APPROVAL: "waiting",
+  SUCCEEDED: "good",
+  EXPIRED: "quiet",
+  FAILED: "problem",
+  REJECTED: "quiet",
+  RETURNED: "problem",
+  VOIDED: "quiet",
+};
+
+export function paymentBadge(status: PaymentStatus): Badge {
+  return { label: PAYMENT_STATUS_TEXT[status], tone: PAYMENT_TONE[status] };
+}
+
+/** Remittance rows are records. No status here means that this system moved money. */
+const REMITTANCE: Record<PayrollRun["status"], Badge> = {
+  PENDING: { label: "Recorded, pay outside the system", tone: "waiting" },
+  PROCESSED: { label: "Recorded as processed (no money moved here)", tone: "good" },
+  FAILED: { label: "Needs attention", tone: "problem" },
+};
+
+export function remittanceBadge(status: PayrollRun["status"]): Badge {
+  return REMITTANCE[status];
 }
 
 const PAYOUT: Record<CoachEarnings["payouts"][number]["state"], Badge> = {

@@ -1,5 +1,6 @@
 import type { ClubPayment, Invoice, PaymentMethod, PaymentProblem, PaymentStatus } from "@/lib/api/types";
 import { formatMinor } from "@/lib/saas/money";
+import { formatInZone } from "@/lib/saas/time-format";
 
 export const METHOD_TEXT: Record<PaymentMethod, string> = {
   CARD: "Card",
@@ -51,12 +52,15 @@ export const PROBLEM_TEXT: Record<PaymentProblem["kind"], { title: string; help:
   },
 };
 
+/** The time zone the books are kept in. The API uses the same one to refuse future payment dates. */
+export const BOOKS_ZONE = "America/New_York";
+
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const MOMENT = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
-  timeZone: "America/New_York",
+  timeZone: BOOKS_ZONE,
 });
 
 /** "Dec 24, 2026" from "2026-12-24", without shifting the day. */
@@ -67,6 +71,16 @@ export function dayText(isoDay: string): string {
 /** The day something happened, in the time zone the books are kept in. */
 export function momentText(iso: string): string {
   return MOMENT.format(new Date(iso));
+}
+
+/** "Dec 24, 4:12 PM EST": when something happened, in the time zone the books are kept in. */
+export function momentTimeText(iso: string): string {
+  return formatInZone(iso, BOOKS_ZONE);
+}
+
+/** Today for the books, as "2026-12-24". */
+export function booksToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: BOOKS_ZONE }).format(now);
 }
 
 export function invoiceName(invoice: { invoiceNumber: string | null; periodStart: string; periodEnd: string }): string {

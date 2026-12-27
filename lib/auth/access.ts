@@ -87,6 +87,8 @@ type Page = Rule & {
   detail?: { name: string; of: string };
   /** Heading it sits under in the menu. */
   group?: string;
+  /** Its name and heading for people whose menu already has another "Home". */
+  second?: { menu: string; group: string };
   /** Shown in the menu only while one of these features is on. The page itself explains when it is off. */
   feature?: readonly (keyof MeFeatures)[];
   /** Opened with a full page load: the browser grants location per page load (next.config.ts). */
@@ -176,6 +178,12 @@ const PAGES = {
   },
   "/dashboard/ops/compliance": { area: "ops", roles: OPS, menu: "Work authorization", group: "Directory" },
 
+  "/dashboard/finance": {
+    area: "finance",
+    roles: FINANCE,
+    menu: "Home",
+    second: { menu: "Finance home", group: "Finance" },
+  },
   "/dashboard/finance/approvals": {
     area: "finance",
     roles: FINANCE,
@@ -216,7 +224,7 @@ const PAGES = {
     group: "Coach pay",
     feature: ["payPayouts"],
   },
-  "/dashboard/finance": { area: "finance", roles: FINANCE, menu: "Remittance history", group: "Coach pay" },
+  "/dashboard/finance/remittance": { area: "finance", roles: FINANCE, menu: "Remittance history", group: "Coach pay" },
   "/dashboard/finance/payouts/[batchId]": {
     area: "finance", roles: FINANCE,
     detail: { name: "Payout batch", of: "/dashboard/finance/payouts" },
@@ -339,13 +347,15 @@ export function mainMenu(viewer: Viewer): MenuGroup[] {
     const page: Page = PAGES[href];
     if (!page.menu || !canOpen(viewer, href)) continue;
     if (page.feature && !page.feature.some((name) => viewer.features?.[name] === true)) continue;
-    const label = page.group ?? null;
+    const second = groups.some((earlier) => earlier.items.some((item) => item.label === page.menu)) ? page.second : undefined;
+    const name = second?.menu ?? page.menu;
+    const label = second?.group ?? page.group ?? null;
     let group = groups.at(-1);
     if (!group || group.label !== label) {
       group = { label, items: [] };
       groups.push(group);
     }
-    group.items.push(page.fullLoad ? { href, label: page.menu, fullLoad: true } : { href, label: page.menu });
+    group.items.push(page.fullLoad ? { href, label: name, fullLoad: true } : { href, label: name });
   }
   return groups;
 }

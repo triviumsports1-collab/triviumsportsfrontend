@@ -141,7 +141,7 @@ describe("menus", () => {
     expect(labels({ ...PEOPLE.clubAdmin, features: {} })).toEqual([
       "Home", "Shifts", "Venues", "Hours", "Work authorization", "Hiring", "Invoices",
     ]);
-    expect(labels({ role: "TRIVIUM_FINANCE" })).toEqual(["Invoices", "Remittance history"]);
+    expect(labels({ role: "TRIVIUM_FINANCE" })).toEqual(["Home", "Invoices", "Remittance history"]);
   });
 
   it("names each group once", () => {

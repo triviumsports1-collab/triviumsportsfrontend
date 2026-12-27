@@ -93,7 +93,7 @@ test.describe("operations", () => {
     const lead = page.getByRole("region", { name: /Lee Lead/ });
     await expect(lead.getByText("Professional experience")).toBeVisible();
     await lead.getByLabel("Status").selectOption("CLOSED");
-    await expect(page.getByRole("region", { name: "Leads" }).getByRole("row", { name: /Lee Lead/ }).getByText("Closed")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Leads" }).getByRole("row", { name: new RegExp(`Lee Lead ${seed.northClub.split(" ").pop()}`) }).getByText("Closed")).toBeVisible();
     await lead.getByRole("link", { name: "Close" }).click();
     await expect(lead).toBeHidden();
   });

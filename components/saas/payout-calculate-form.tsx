@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { ReconciliationCurrency } from "@/lib/api/types";
-import { calculatePayoutAction } from "@/lib/saas/actions";
+import { calculatePayoutAction, type ActionResult } from "@/lib/saas/actions";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
 import { coachLabel } from "@/lib/saas/payout-text";
+import { primaryButton } from "@/lib/ui-classes";
 
 /** Calculates one batch for a locked period and currency. A second person approves it afterwards. */
 export function PayoutCalculateForm({ periodId, row }: { periodId: string; row: ReconciliationCurrency }) {
@@ -23,11 +25,7 @@ export function PayoutCalculateForm({ periodId, row }: { periodId: string; row: 
 
   return (
     <div className="grid gap-3 rounded-2xl border border-line bg-canvas p-4 text-sm">
-      {error ? (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      ) : null}
+      <ProblemAlert detail={error} />
       {row.heldEarlier.length > 0 ? (
         <fieldset className="grid gap-1">
           <legend className="font-medium">Balances held from earlier periods</legend>
@@ -48,6 +46,9 @@ export function PayoutCalculateForm({ periodId, row }: { periodId: string; row: 
           ))}
         </fieldset>
       ) : null}
+      <p className="text-ink-muted">
+        This only works out who gets what. Nobody is paid until another finance person has approved the batch.
+      </p>
       <button
         type="button"
         disabled={pending}
@@ -61,7 +62,7 @@ export function PayoutCalculateForm({ periodId, row }: { periodId: string; row: 
             currency: row.currency,
             includeHeldForCoachIds: include,
             idempotencyKey,
-          });
+          }).catch((): ActionResult => ({ ok: false }));
           setPending(false);
           if (!result.ok || !result.id) {
             setError(result.problem?.detail ?? "Could not calculate this batch");
@@ -69,7 +70,7 @@ export function PayoutCalculateForm({ periodId, row }: { periodId: string; row: 
           }
           router.push(`/dashboard/finance/payouts/${result.id}`);
         }}
-        className="min-h-11 justify-self-start rounded-full bg-brand px-4 font-semibold text-ink disabled:opacity-60"
+        className={`${primaryButton} justify-self-start`}
       >
         {pending ? "Calculating…" : `Calculate ${row.currency} batch (${formatMinor(row.toCalculateMinor, row.currency)})`}
       </button>

@@ -30,13 +30,11 @@ export default async function RateCardsPage() {
   const cards = await readJson<RateCard[]>(cardsRes);
   const orgs = await readJson<Organization[]>(orgsRes);
   return (
-    <DashboardPage title="Rate cards" wide>
-      <p className="max-w-3xl text-sm leading-6 text-ink-muted">
-        Rate cards set the club and coach rates for new placements. The most specific card wins: a coach at a club,
-        then the club, then the coach, then the standard card. Each change starts on a date and needs a second
-        Finance person to approve it. Placements on the card rates move to the new rates from that date; placements
-        with approved other rates do not.
-      </p>
+    <DashboardPage
+      title="Rate cards"
+      description="Rate cards set the club and coach rates for new placements. The most specific card wins: a coach at a club, then the club, then the coach, then the standard card. Each change starts on a date and needs a second finance person. Placements on the card rates move to the new rates from that date; placements with approved other rates do not."
+      wide
+    >
       <RateCardManager cards={cards} clubs={orgs.map(({ id, name }) => ({ id, name }))} />
     </DashboardPage>
   );

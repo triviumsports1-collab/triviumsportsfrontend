@@ -4,7 +4,8 @@ import { StatusBadge } from "@/components/saas/status-badge";
 import type { BillingGap, Reconciliation, ReconciliationCurrency } from "@/lib/api/types";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
 import { coachLabel } from "@/lib/saas/payout-text";
-import { formatDuration } from "@/lib/saas/time-format";
+import { formatDate, formatDuration } from "@/lib/saas/time-format";
+import { textLink } from "@/lib/ui-classes";
 
 /** Where a period's money stands, per currency. Every figure comes from the API; nothing is added up here. */
 export function ReconciliationPanel({ data }: { data: Reconciliation }) {
@@ -29,7 +30,7 @@ function CurrencyCard({ data, row }: { data: Reconciliation; row: Reconciliation
     ["Remittance and ledger disagree", row.needsReviewMinor],
   ];
   return (
-    <div className="grid gap-4 rounded-3xl border border-line bg-white p-4 text-sm">
+    <div className="grid gap-4 rounded-2xl border border-line bg-white p-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Reconciliation · {row.currency}</h2>
         <StatusBadge label={row.balanced ? "Everything adds up" : "Needs a look"} tone={row.balanced ? "good" : "problem"} />
@@ -74,7 +75,7 @@ function CurrencyCard({ data, row }: { data: Reconciliation; row: Reconciliation
       {row.openBatchId ? (
         <Link
           href={`/dashboard/finance/payouts/${row.openBatchId}`}
-          className="inline-flex min-h-11 items-center justify-self-start font-medium underline decoration-brand underline-offset-4"
+          className={`inline-flex min-h-11 items-center justify-self-start ${textLink}`}
         >
           Open the batch waiting for approval
         </Link>
@@ -100,7 +101,7 @@ function BillingGaps({ gaps, currency }: { gaps: BillingGap[]; currency: string 
         {gaps.map((gap) => (
           <li key={gap.timesheetId}>
             <span className="font-medium">
-              {gap.coachName ?? "Coach"} · {gap.clubName ?? "Club"} · {gap.workDate}
+              {gap.coachName ?? "Coach"} · {gap.clubName ?? "Club"} · {formatDate(gap.workDate)}
             </span>
             <span className="block">
               Paid for {formatDuration(gap.paidMinutes)}, {gap.invoiced ? "club invoiced for" : "club will be invoiced for"}{" "}

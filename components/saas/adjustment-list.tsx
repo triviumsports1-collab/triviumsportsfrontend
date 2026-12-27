@@ -1,19 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { ConfirmAction, outcomeOf, ReasonAction } from "@/components/saas/decide";
 import { StatusBadge } from "@/components/saas/status-badge";
 import type { PayAdjustment } from "@/lib/api/types";
 import { decideAdjustmentAction } from "@/lib/saas/actions";
+import { byText, lastOf, type HistoryByRecord } from "@/lib/saas/finance-history";
 import { clubWarning } from "@/lib/saas/margin-text";
 import { formatRate, formatSignedMinor } from "@/lib/saas/money";
-import type { Badge } from "@/lib/saas/status";
-import { formatDate } from "@/lib/saas/time-format";
-
-const ADJUSTMENT_BADGE: Record<PayAdjustment["status"], Badge> = {
-  PROPOSED: { label: "Waiting for approval", tone: "waiting" },
-  APPROVED: { label: "Approved", tone: "good" },
-  REJECTED: { label: "Rejected", tone: "quiet" },
-};
+import { momentText } from "@/lib/saas/payment-text";
+import { decisionBadge } from "@/lib/saas/status";
 
 function describe(row: PayAdjustment): string {
   if (row.kind === "MINUTES") return `Minutes corrected to ${row.newMinutes ?? "?"} (${row.minutes > 0 ? "+" : ""}${row.minutes} min)`;
@@ -22,122 +17,93 @@ function describe(row: PayAdjustment): string {
   return "Fixed amount";
 }
 
-/** Adjustment proposals. Finance can approve or reject proposals made by someone else. */
-export function AdjustmentList({ rows, canDecide }: { rows: PayAdjustment[]; canDecide: boolean }) {
+/** Pay corrections. Finance decides the ones somebody else proposed. Only finance passes a history with names. */
+export function AdjustmentList({ rows, canDecide, history = {} }: { rows: PayAdjustment[]; canDecide: boolean; history?: HistoryByRecord }) {
   return (
     <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-      {rows.map((row) => (
-        <li key={row.id} className="grid gap-2 px-4 py-3 text-sm">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-medium">
-              {row.coachName ?? "Coach without a profile name"} · {describe(row)}
-            </span>
-            {row.amountMinor !== null ? (
-              <span className="tabular-nums font-semibold">{formatSignedMinor(row.amountMinor, row.currency)}</span>
-            ) : (
-              <span className="text-ink-muted">Amount visible to finance</span>
-            )}
-          </div>
-          <div>
-            <StatusBadge {...ADJUSTMENT_BADGE[row.status]} />
-          </div>
-          <p>{row.reason}</p>
-          <p className="text-ink-muted">
-            Proposed {formatDate(row.proposedAt.slice(0, 10))}
-            {row.proposedByMe ? " by you" : ""}
-            {row.timesheetId ? " · for one hours entry" : ""}
-            {row.decisionNote ? ` · note: ${row.decisionNote}` : ""}
-          </p>
-          {canDecide && row.status === "PROPOSED" && row.kind === "MINUTES" ? (
-            <p className="text-xs">This changes the coach&apos;s pay only. The club&apos;s bill stays the same.</p>
-          ) : null}
-          {clubWarning(row) ? (
-            <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-ink">
-              <span className="font-semibold">Warning:</span> {clubWarning(row)}
+      {rows.map((row) => {
+        const waiting = canDecide && row.status === "PROPOSED";
+        const proposed = byText(lastOf(history[row.id], "PAY_ADJUSTMENT_PROPOSE"), row.proposedByMe);
+        const decided = byText(lastOf(history[row.id], "PAY_ADJUSTMENT_APPROVE", "PAY_ADJUSTMENT_REJECT"));
+        return (
+          <li key={row.id} className="grid gap-2 px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-medium">
+                {row.coachName ?? "Coach without a profile name"} · {describe(row)}
+              </span>
+              {row.amountMinor !== null ? (
+                <span className="font-semibold tabular-nums">{formatSignedMinor(row.amountMinor, row.currency)}</span>
+              ) : (
+                <span className="text-ink-muted">Amount visible to finance</span>
+              )}
+            </div>
+            <div>
+              <StatusBadge {...decisionBadge(row.status)} />
+            </div>
+            <p className="break-words">{row.reason}</p>
+            <p className="break-words text-ink-muted">
+              Proposed {momentText(row.proposedAt)}
+              {proposed}
+              {row.decidedAt ? ` · decided ${momentText(row.decidedAt)}${decided}` : ""}
+              {row.timesheetId ? " · for one hours entry" : ""}
+              {row.decisionNote ? ` · note: ${row.decisionNote}` : ""}
             </p>
-          ) : null}
-          {canDecide && row.status === "PROPOSED" && !row.proposedByMe ? <DecideButtons row={row} /> : null}
-          {canDecide && row.status === "PROPOSED" && row.proposedByMe ? (
-            <p className="text-xs text-ink-muted">Another finance person must decide your own proposal.</p>
-          ) : null}
-        </li>
-      ))}
+            {waiting && row.kind === "MINUTES" ? (
+              <p className="text-ink-muted">This changes the coach&apos;s pay only. The club&apos;s bill stays the same.</p>
+            ) : null}
+            <Warning row={row} />
+            {waiting && !row.proposedByMe ? <DecideButtons row={row} /> : null}
+            {waiting && row.proposedByMe ? (
+              <p className="text-ink-muted">You proposed this, so another finance person has to decide it.</p>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
+function Warning({ row }: { row: PayAdjustment }) {
+  const text = clubWarning(row);
+  return text ? (
+    <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-ink">
+      <span className="font-semibold">Warning:</span> {text}
+    </p>
+  ) : null;
+}
+
 function DecideButtons({ row }: { row: PayAdjustment }) {
-  const [rejecting, setRejecting] = useState(false);
-  const [note, setNote] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const noteId = `reject-note-${row.id}`;
-
-  async function decide(decision: "approve" | "reject") {
-    setPending(true);
-    const result = await decideAdjustmentAction({
-      adjustmentId: row.id,
-      decision,
-      version: row.version,
-      note: note.trim() || undefined,
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.problem?.detail ?? "Could not save the decision");
-    }
-  }
-
+  const coach = row.coachName ?? "Coach without a profile name";
+  const amount = row.amountMinor === null ? "" : ` ${formatSignedMinor(row.amountMinor, row.currency)}`;
+  const decide = async (decision: "approve" | "reject", note?: string) =>
+    outcomeOf(await decideAdjustmentAction({ adjustmentId: row.id, decision, version: row.version, note }));
   return (
-    <div className="grid gap-2">
-      {error ? (
-        <p role="alert" className="text-red-700">
-          {error}
+    <div className="flex flex-wrap gap-2">
+      <ConfirmAction
+        label={`Approve${amount}`}
+        about={coach}
+        title={`Approve this correction${amount ? ` of${amount}` : ""}?`}
+        confirm="Approve correction"
+        done="Correction approved."
+        run={() => decide("approve")}
+      >
+        <p>
+          {describe(row)}. It is added to {coach}&apos;s pay in the current open period, and the coach sees the reason: “{row.reason}”
         </p>
-      ) : null}
-      {rejecting ? (
-        <>
-          <label htmlFor={noteId} className="font-medium">
-            Why is it rejected?
-          </label>
-          <input
-            id={noteId}
-            value={note}
-            onChange={(event) => setNote(event.currentTarget.value)}
-            minLength={5}
-            maxLength={1024}
-            className="min-h-11 rounded-xl border border-line px-3"
-          />
-        </>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {!rejecting ? (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => decide("approve")}
-            className="min-h-11 rounded-full bg-brand px-4 font-semibold text-ink disabled:opacity-60"
-          >
-            Approve{row.amountMinor !== null ? ` ${formatSignedMinor(row.amountMinor, row.currency)}` : ""}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          disabled={pending || (rejecting && note.trim().length < 5)}
-          onClick={() => (rejecting ? decide("reject") : setRejecting(true))}
-          className="min-h-11 rounded-full border border-line px-4 font-medium disabled:opacity-60"
-        >
-          {rejecting ? "Confirm reject" : "Reject"}
-        </button>
-        {rejecting ? (
-          <button
-            type="button"
-            onClick={() => setRejecting(false)}
-            className="min-h-11 rounded-full border border-line px-4 font-medium"
-          >
-            Cancel
-          </button>
-        ) : null}
-      </div>
+        <Warning row={row} />
+        <p>It cannot be undone, only corrected again.</p>
+      </ConfirmAction>
+      <ReasonAction
+        label="Reject"
+        about={`${coach}${amount}`}
+        title="Reject this correction?"
+        question="Why is it rejected?"
+        most={1024}
+        done="Correction rejected."
+        run={(note) => decide("reject", note)}
+      >
+        The coach&apos;s pay does not change.
+      </ReasonAction>
     </div>
   );
 }

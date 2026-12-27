@@ -85,6 +85,7 @@ export function allRoutes(seed: DashboardFixture): string[] {
     "/ops/talent-pool",
     "/ops/time",
     "/finance",
+    "/finance/remittance",
     "/finance/invoices",
     "/finance/payment-problems",
     "/finance/periods",

@@ -36,12 +36,11 @@ export default async function RateApprovalsPage() {
   const requests = await readJson<RateRequest[]>(requestsRes);
   const cards = await readJson<RateCard[]>(cardsRes);
   return (
-    <DashboardPage title="Rate approvals" wide>
-      <p className="max-w-3xl text-sm leading-6 text-ink-muted">
-        Rate changes wait here for a second Finance person. You cannot decide a change you proposed or asked for.
-        Approving a card change moves the placements shown; approving other rates for a placement applies them from
-        its date, or makes the placement if it was waiting.
-      </p>
+    <DashboardPage
+      title="Rate approvals"
+      description="Rate changes wait here for a second finance person. You cannot decide a change you proposed or asked for."
+      wide
+    >
       <RateApprovals versions={versions} requests={requests} cards={cards} />
     </DashboardPage>
   );
