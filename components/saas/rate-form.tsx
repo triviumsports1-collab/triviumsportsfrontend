@@ -5,8 +5,20 @@ import { ProblemAlert } from "@/components/saas/problem-alert";
 import { addPlacementRateAction } from "@/lib/saas/actions";
 import { parseMajorToMinor } from "@/lib/saas/money";
 
-/** Adds an effective-dated rate. Hours already approved keep the rate frozen at their approval. */
-export function RateForm({ placementId, startsOn }: { placementId: string; startsOn: string | null }) {
+/**
+ * Adds an effective-dated rate, or asks for it when a second finance person has to approve. Hours already approved keep
+ * the rate frozen at their approval.
+ */
+export function RateForm({
+  placementId,
+  startsOn,
+  needsApproval,
+}: {
+  placementId: string;
+  startsOn: string | null;
+  needsApproval: boolean;
+}) {
+  const [sent, setSent] = useState(false);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ detail?: string; fieldErrors?: Record<string, string> } | null>(null);
@@ -14,13 +26,21 @@ export function RateForm({ placementId, startsOn }: { placementId: string; start
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
-      >
-        Add rate
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSent(false);
+            setOpen(true);
+          }}
+          className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+        >
+          {needsApproval ? "Change rate" : "Add rate"}
+        </button>
+        <p role="status" className="text-sm text-ink-muted">
+          {sent ? "Sent for approval. The current rate stays until another finance person approves it." : ""}
+        </p>
+      </div>
     );
   }
 
@@ -54,6 +74,7 @@ export function RateForm({ placementId, startsOn }: { placementId: string; start
           return;
         }
         setProblem(null);
+        setSent(result.waiting === true);
         setOpen(false);
       }}
     >
@@ -89,6 +110,7 @@ export function RateForm({ placementId, startsOn }: { placementId: string; start
         className="min-h-11 rounded-xl border border-line bg-white px-3"
       />
       <p className="text-xs text-ink-muted">
+        {needsApproval ? "Another finance person approves the rate before it applies. " : ""}
         Approved hours keep their rate. A back-dated rate needs adjustments for hours already approved.
       </p>
       <div className="flex flex-wrap gap-2">
@@ -97,7 +119,7 @@ export function RateForm({ placementId, startsOn }: { placementId: string; start
           disabled={pending}
           className="min-h-11 rounded-full bg-brand px-4 font-semibold text-ink disabled:opacity-60"
         >
-          {pending ? "Saving…" : "Save rate"}
+          {pending ? "Saving…" : needsApproval ? "Ask for approval" : "Save rate"}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-full border border-line px-4 font-medium">
           Cancel

@@ -948,14 +948,17 @@ function revalidatePay() {
   revalidatePath("/dashboard/coach/pay");
 }
 
-/** Finance adds an effective-dated rate. Amounts are minor units per hour (2850 = $28.50/h). */
+/**
+ * Finance adds an effective-dated rate. Amounts are minor units per hour (2850 = $28.50/h). With rate approvals on
+ * it only asks: another finance person approves before the rate applies.
+ */
 export async function addPlacementRateAction(input: {
   placementId: string;
   effectiveFrom: string;
   payMinorPerHour: number;
   billMinorPerHour: number;
   reason: string;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { waiting?: boolean }> {
   try {
     const { placementId, ...body } = input;
     const response = await springFetch(`/api/v1/placements/${placementId}/rates`, {
@@ -964,7 +967,8 @@ export async function addPlacementRateAction(input: {
     });
     await readJson(response);
     revalidatePay();
-    return { ok: true };
+    revalidatePath("/dashboard/finance/approvals");
+    return { ok: true, waiting: response.status === 202 };
   } catch (error) {
     return fail(error);
   }

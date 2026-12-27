@@ -4,6 +4,7 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { PayoutBatchActions } from "@/components/saas/payout-batch-actions";
 import { PayoutLineActions } from "@/components/saas/payout-line-actions";
 import { PayoutsOff } from "@/components/saas/payouts-off";
+import { UnpaidClubWarning } from "@/components/saas/unpaid-club-warning";
 import { readJson, requireRoles, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
 import { FINANCE_ROLES } from "@/lib/auth/roles";
@@ -53,6 +54,9 @@ export default async function PayoutBatchPage({ params }: { params: Promise<{ ba
           Pay period and reconciliation
         </Link>
       </div>
+      {batch.status !== "CANCELLED" && batch.unpaidClubWork ? (
+        <UnpaidClubWarning work={batch.unpaidClubWork} currency={batch.currency} />
+      ) : null}
       <PayoutBatchActions batch={batch} />
       {batch.held.length > 0 ? (
         <div role="note" className="rounded-2xl border border-line bg-white p-4 text-sm">

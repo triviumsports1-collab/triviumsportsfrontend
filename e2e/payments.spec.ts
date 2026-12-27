@@ -8,7 +8,7 @@ import { signIn, signOut } from "./helpers";
  */
 const file = process.env.E2E_PAYMENTS_FIXTURE;
 type Fixture = Record<
-  "password" | "finance" | "second" | "club" | "coach" | "onlineClub" | "onlineClubId" | "offlineClub" | "offlineClubId" | "batchId",
+  "password" | "finance" | "second" | "club" | "coach" | "onlineClub" | "onlineClubId" | "offlineClub" | "offlineClubId" | "batchId" | "periodId",
   string
 >;
 
@@ -130,5 +130,88 @@ test.describe("payments", () => {
     await signIn(page, seed.coach, seed.password);
     await page.goto("/dashboard/coach/pay");
     await expect(page.getByText("Not sent yet, still owed to you")).toBeVisible();
+  });
+
+  test("a period is locked, calculated, approved by a second person and paid online", async ({ page }) => {
+    const payOnline = page.getByRole("button", { name: "Pay online (test)" });
+    await signIn(page, seed.finance, seed.password);
+    await page.goto("/dashboard/finance/periods");
+    const period = page.getByRole("listitem").filter({ has: page.locator(`a[href$="/finance/periods/${seed.periodId}"]`) });
+    await period.getByRole("button", { name: "Lock period" }).click();
+    await period.getByLabel("I have checked the totals. Lock it.").check();
+    await period.getByRole("button", { name: "Lock period" }).click();
+    await expect(period.getByRole("button", { name: "Lock period" })).toHaveCount(0);
+    await period.locator(`a[href$="/finance/periods/${seed.periodId}"]`).click();
+    await page.getByRole("button", { name: "Calculate USD batch ($60.00)" }).click();
+    await expect(page).toHaveURL(/\/finance\/payouts\/[0-9a-f-]{36}$/);
+    const batch = page.url();
+
+    // Trivium would pay before the club does: a warning, not a block.
+    await expect(page.getByRole("heading", { name: "Warning: clubs have not paid for $60.00 of this batch" })).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await noSidewaysScroll(page);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/batch.png`, fullPage: true });
+
+    // Whoever calculated it can neither approve nor pay it yet, and is told why.
+    await expect(page.getByText("another finance person has to approve it")).toBeVisible();
+    await expect(page.getByText("Payment buttons appear next to each coach once it is approved.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
+    await expect(payOnline).toHaveCount(0);
+    await signOut(page);
+
+    await signIn(page, seed.second, seed.password);
+    await page.goto(batch);
+    await expect(payOnline).toHaveCount(0);
+    await page.getByRole("button", { name: "Approve $60.00" }).click();
+    await expect(page.getByText("Approved, ready to pay")).toBeVisible();
+    await expect(page.getByText("Payment buttons appear next to each coach once it is approved.")).toHaveCount(0);
+    await payOnline.click();
+    await expect(payOnline).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: "$60.00" }).getByText("Paid", { exact: true })).toBeVisible();
+    await signOut(page);
+
+    await signIn(page, seed.coach, seed.password);
+    await page.goto("/dashboard/coach/pay");
+    await expect(page.getByRole("listitem").filter({ hasText: "$60.00" }).filter({ hasText: "Paid" }).first()).toBeVisible();
+  });
+
+  test("a new rate needs a second finance person, and pay no club covers is flagged", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signIn(page, seed.finance, seed.password);
+    await page.goto("/dashboard/finance/rates");
+    const placement = row(page, seed.onlineClub);
+    await placement.getByRole("button", { name: "Change rate" }).click();
+    await placement.getByLabel(/^Effective from/).fill("2030-01-07");
+    await placement.getByLabel("Coach pay per hour").fill("100");
+    await placement.getByLabel("Club rate per hour").fill("120");
+    await placement.getByLabel("Reason").fill("Season review");
+    await placement.getByRole("button", { name: "Ask for approval" }).click();
+    await expect(placement.getByRole("alert")).toContainText("at least $125.00 an hour");
+    await placement.getByLabel("Club rate per hour").fill("130");
+    await placement.getByRole("button", { name: "Ask for approval" }).click();
+    await expect(placement.getByRole("status")).toContainText("Sent for approval");
+    await expect(placement.getByText("From 2030-01-07")).toHaveCount(0);
+    await noSidewaysScroll(page);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/rates.png`, fullPage: true });
+    await page.getByRole("link", { name: "Rates waiting for approval" }).click();
+    const request = row(page, `at ${seed.onlineClub}`);
+    await expect(request.getByText("another Finance person decides it")).toBeVisible();
+    await expect(request.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    await signOut(page);
+
+    await signIn(page, seed.second, seed.password);
+    await page.goto("/dashboard/finance/approvals");
+    await request.getByRole("button", { name: "Approve" }).click();
+    await expect(request).toHaveCount(0);
+    await page.goto("/dashboard/finance/rates");
+    await expect(placement.getByText("From 2030-01-07")).toBeVisible();
+
+    await page.goto("/dashboard/finance/adjustments");
+    const correction = row(page, `Travel for ${seed.onlineClub}`);
+    await expect(correction.getByText("No club is billed for this $25.00, so Trivium pays it.")).toBeVisible();
+    await noSidewaysScroll(page);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/adjustments.png`, fullPage: true });
+    await correction.getByRole("button", { name: /^Approve/ }).click();
+    await expect(correction.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
   });
 });

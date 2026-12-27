@@ -1053,6 +1053,8 @@ export type PayAdjustment = {
   ledgerEntryId: string | null;
   version: number;
   proposedByMe: boolean;
+  /** Finance only: set when Trivium pays for the correction itself. Missing from an older backend. */
+  clubCheck?: { kind: "ABOVE_CLUB_RATE" | "NOT_BILLED"; payAfterMinor: number; clubPaysMinor: number } | null;
 };
 
 /** A coach's gross earnings from the ledger (`GET /api/v1/me/earnings`). No bill rate, no margin. */
@@ -1123,6 +1125,24 @@ export type PayoutLine = {
 };
 
 /** One payout calculation (`/api/v1/payout-batches`). `lines` and `held` are empty in lists. */
+/** Coach pay in a batch for work the club has not paid for. A warning: it never blocks the batch. */
+export type UnpaidClubWork = {
+  totalMinor: number;
+  clubs: {
+    clubName: string;
+    payMinor: number;
+    /** Everything this club owes on open invoices. */
+    owedMinor: number;
+    overLimit: boolean;
+    items: {
+      state: "UNPAID" | "OVERDUE" | "NOT_INVOICED" | "NOT_BILLED";
+      invoiceNumber: string | null;
+      dueOn: string | null;
+      payMinor: number;
+    }[];
+  }[];
+};
+
 export type PayoutBatch = {
   id: string;
   payPeriodId: string;
@@ -1143,6 +1163,8 @@ export type PayoutBatch = {
   cancelReason: string | null;
   lines: PayoutLine[];
   held: HeldBalance[];
+  /** Null in lists; missing from an older backend. */
+  unpaidClubWork?: UnpaidClubWork | null;
 };
 
 /** A period's hours, ledger, payouts and billing side by side (`GET /api/v1/finance/reconciliation`). */

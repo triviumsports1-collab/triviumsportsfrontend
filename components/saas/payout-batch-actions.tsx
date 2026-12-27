@@ -61,8 +61,13 @@ export function PayoutBatchActions({ batch }: { batch: PayoutBatch }) {
           {error}
         </p>
       ) : null}
-      {waiting && batch.calculatedByMe ? (
-        <p className="text-ink-muted">You calculated this batch, so another finance person has to approve it.</p>
+      {waiting ? (
+        <p className="text-ink-muted">
+          {batch.calculatedByMe
+            ? "You calculated this batch, so another finance person has to approve it."
+            : "Check the amounts below, then approve or cancel the batch."}{" "}
+          Payment buttons appear next to each coach once it is approved.
+        </p>
       ) : null}
       {cancelling ? (
         <div className="grid max-w-md gap-1">

@@ -87,7 +87,7 @@ function RequestItem({ request }: { request: RateRequest }) {
           {request.coachName ?? "Coach"} at {request.clubName ?? "club"}
         </span>
         <span className="text-ink-muted">
-          {request.placementId ? "Placed at the card rates" : "Waiting to be placed"} · from{" "}
+          {request.placementId ? "Already placed, keeps the current rates until this is approved" : "Waiting to be placed"} · from{" "}
           {request.startsOn ?? "—"} · {statusLabel(request.state)}
         </span>
       </div>

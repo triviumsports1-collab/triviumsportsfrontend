@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
@@ -33,6 +34,7 @@ export default async function RatesPage() {
   }
   const orgs = await readJson<Organization[]>(orgsRes);
   const placements = await readJson<OpsPlacement[]>(placementsRes);
+  const needsApproval = me.features?.rateCards === true;
   const names = new Map(orgs.map((org) => [org.id, org.name]));
   const rates = await Promise.all(
     placements.map(async (placement) => {
@@ -45,7 +47,16 @@ export default async function RatesPage() {
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">
         Each rate applies from its date. Hours use the rate in force on the day their work started, frozen when they
         are approved. Rates are never edited: a change is a new rate.
+        {needsApproval ? " Another finance person approves each change before it applies." : ""}
       </p>
+      {needsApproval ? (
+        <Link
+          href="/dashboard/finance/approvals"
+          className="inline-flex min-h-11 items-center justify-self-start text-sm font-medium underline decoration-brand underline-offset-4"
+        >
+          Rates waiting for approval
+        </Link>
+      ) : null}
       {placements.length === 0 ? (
         <EmptyState title="No placements" body="Rates appear once coaches are placed at clubs." />
       ) : (
@@ -77,7 +88,9 @@ export default async function RatesPage() {
                   </li>
                 ))}
               </ul>
-              {placement.status === "ACTIVE" ? <RateForm placementId={placement.id} startsOn={placement.startsOn} /> : null}
+              {placement.status === "ACTIVE" ? (
+                <RateForm placementId={placement.id} startsOn={placement.startsOn} needsApproval={needsApproval} />
+              ) : null}
             </li>
           ))}
         </ul>

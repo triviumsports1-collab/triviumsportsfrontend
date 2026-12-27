@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { PayAdjustment } from "@/lib/api/types";
 import { decideAdjustmentAction } from "@/lib/saas/actions";
+import { clubWarning } from "@/lib/saas/margin-text";
 import { formatRate, formatSignedMinor } from "@/lib/saas/money";
 
 const STATUS_TEXT: Record<PayAdjustment["status"], string> = {
@@ -45,6 +46,11 @@ export function AdjustmentList({ rows, canDecide }: { rows: PayAdjustment[]; can
           </p>
           {canDecide && row.status === "PROPOSED" && row.kind === "MINUTES" ? (
             <p className="text-xs">This changes the coach&apos;s pay only. The club&apos;s bill stays the same.</p>
+          ) : null}
+          {clubWarning(row) ? (
+            <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-ink">
+              <span className="font-semibold">Warning:</span> {clubWarning(row)}
+            </p>
           ) : null}
           {canDecide && row.status === "PROPOSED" && !row.proposedByMe ? <DecideButtons row={row} /> : null}
           {canDecide && row.status === "PROPOSED" && row.proposedByMe ? (
