@@ -2,9 +2,9 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { NeedsReviewList, ReadinessFlagList } from "@/components/saas/needs-review-list";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PlacementRequest, ReadinessFlag } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { can } from "@/lib/auth/access";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * while placed (new shifts and clock-ins are held after the grace period).
  */
 export default async function NeedsReviewPage() {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/placements/review");
   if (me.features?.placementWorkflow !== true) {
     return (
       <DashboardPage title="Needs review">
@@ -21,7 +21,7 @@ export default async function NeedsReviewPage() {
       </DashboardPage>
     );
   }
-  const canDecide = PLACEMENT_ROLES.includes(me.role);
+  const canDecide = can(me, "placements.change");
   const [requestsRes, flagsRes] = await Promise.all([
     springFetch("/api/v1/placements/requests"),
     springFetch("/api/v1/placements/readiness-flags"),

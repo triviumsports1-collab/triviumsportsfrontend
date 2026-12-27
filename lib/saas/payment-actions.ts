@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiProblemError, fieldErrorMap } from "@/lib/api/problem";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, actionFetch } from "@/lib/api/server";
+import type { Action } from "@/lib/auth/access";
 import type { InvoicePayment, PaymentMethod } from "@/lib/api/types";
 
 /** `detail` is the API's own message, written for the person. */
@@ -36,9 +37,9 @@ function refresh() {
   revalidatePath("/dashboard/club/invoices");
 }
 
-async function send(path: string, body?: object): Promise<PaymentResult> {
+async function send(action: Action, path: string, body?: object): Promise<PaymentResult> {
   try {
-    const response = await springFetch(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+    const response = await actionFetch(action, path, { method: "POST", body: JSON.stringify(body ?? {}) });
     if (!response.ok) await readJson(response);
     refresh();
     return { ok: true };
@@ -51,7 +52,7 @@ async function send(path: string, body?: object): Promise<PaymentResult> {
 export async function payInvoiceAction(invoiceId: string): Promise<PaymentResult & { url?: string }> {
   if (!UUID.test(invoiceId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/invoices/${invoiceId}/checkout`, { method: "POST" });
+    const response = await actionFetch("invoices.pay", `/api/v1/invoices/${invoiceId}/checkout`, { method: "POST" });
     const page = await readJson<{ url: string }>(response);
     return { ok: true, url: page.url };
   } catch (error) {
@@ -69,7 +70,7 @@ export async function stubCheckoutAction(
 ): Promise<PaymentResult> {
   const { session, organizationId, invoiceId } = page;
   if (!STUB_SESSION.test(session) || !UUID.test(organizationId) || !UUID.test(invoiceId)) return { ok: false, detail: FAILED };
-  const result = await send(`/api/v1/stub-checkout/${session}/${outcome}`);
+  const result = await send("invoices.pay", `/api/v1/stub-checkout/${session}/${outcome}`);
   if (!result.ok) return result;
   redirect(`/dashboard/club/invoices?org=${organizationId}${outcome === "expire" ? "" : `&paid=${invoiceId}`}`);
 }
@@ -77,7 +78,7 @@ export async function stubCheckoutAction(
 export async function issueInvoiceAction(organizationId: string): Promise<PaymentResult & { skipped?: number }> {
   if (!UUID.test(organizationId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/organizations/${organizationId}/invoices/from-approved-hours`, {
+    const response = await actionFetch("invoices.create", `/api/v1/organizations/${organizationId}/invoices/from-approved-hours`, {
       method: "POST",
     });
     const invoice = await readJson<{ skippedTimesheetIds?: string[] }>(response);
@@ -93,7 +94,7 @@ export async function recordInvoicePaymentAction(
   input: { amountCents: number; method: PaymentMethod; reference: string; paidOn: string; note: string },
 ): Promise<PaymentResult> {
   if (!UUID.test(invoiceId)) return { ok: false, detail: FAILED };
-  return send(`/api/v1/finance/invoices/${invoiceId}/payments/offline`, {
+  return send("billing.manage", `/api/v1/finance/invoices/${invoiceId}/payments/offline`, {
     amountCents: input.amountCents,
     method: input.method,
     reference: input.reference.trim() || null,
@@ -108,13 +109,13 @@ export async function decideInvoicePaymentAction(
   reason?: string,
 ): Promise<PaymentResult> {
   if (!UUID.test(paymentId)) return { ok: false, detail: FAILED };
-  return send(`/api/v1/finance/payments/${paymentId}/${decision}`, decision === "approve" ? {} : { reason: reason?.trim() });
+  return send("billing.manage", `/api/v1/finance/payments/${paymentId}/${decision}`, decision === "approve" ? {} : { reason: reason?.trim() });
 }
 
 export async function paymentHistoryAction(invoiceId: string): Promise<PaymentResult & { payments?: InvoicePayment[] }> {
   if (!UUID.test(invoiceId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/finance/invoices/${invoiceId}/payments`);
+    const response = await actionFetch("billing.manage", `/api/v1/finance/invoices/${invoiceId}/payments`);
     return { ok: true, payments: await readJson<InvoicePayment[]>(response) };
   } catch (error) {
     return fail(error);
@@ -123,10 +124,10 @@ export async function paymentHistoryAction(invoiceId: string): Promise<PaymentRe
 
 export async function resolveProblemAction(problemId: string, reason: string): Promise<PaymentResult> {
   if (!UUID.test(problemId)) return { ok: false, detail: FAILED };
-  return send(`/api/v1/finance/payment-exceptions/${problemId}/resolve`, { reason: reason.trim() });
+  return send("billing.manage", `/api/v1/finance/payment-exceptions/${problemId}/resolve`, { reason: reason.trim() });
 }
 
 export async function replayEventAction(eventId: string): Promise<PaymentResult> {
   if (!UUID.test(eventId)) return { ok: false, detail: FAILED };
-  return send(`/api/v1/stripe-events/${eventId}/replay`);
+  return send("billing.manage", `/api/v1/stripe-events/${eventId}/replay`);
 }

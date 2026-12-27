@@ -4,9 +4,9 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { EndPlacementButton } from "@/components/saas/end-placement-button";
 import { Pages } from "@/components/saas/invitation-list";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { can, canOpen } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
 import { placementStateLabel } from "@/components/saas/placement-timeline";
 
@@ -23,8 +23,9 @@ export default async function OpsPlacementsPage({
 }: {
   searchParams: Promise<{ page?: string; org?: string; show?: string }>;
 }) {
-  const me = await requireRoles(OPS_ROLES);
-  const canEnd = PLACEMENT_ROLES.includes(me.role);
+  const me = await requirePage("/dashboard/ops/placements");
+  const canEnd = can(me, "placements.change");
+  const canOpenOne = canOpen(me, "/dashboard/ops/placements/[id]");
   const params = await searchParams;
   const page = Math.max(0, Number.parseInt(params.page ?? "0", 10) || 0);
   const show = showFilter(params.show);
@@ -115,9 +116,13 @@ export default async function OpsPlacementsPage({
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
-                      {personLabel(row.coachDisplayName, null, "No profile name")}
-                    </Link>
+                    {canOpenOne ? (
+                      <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
+                        {personLabel(row.coachDisplayName, null, "No profile name")}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-ink">{personLabel(row.coachDisplayName, null, "No profile name")}</span>
+                    )}
                     {row.roleLabel ? <span className="block text-xs text-ink-muted">{row.roleLabel}</span> : null}
                     {row.coachEmail ? <span className="block text-xs text-ink-muted">{row.coachEmail}</span> : null}
                   </td>

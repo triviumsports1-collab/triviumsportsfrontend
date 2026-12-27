@@ -77,7 +77,7 @@ export function InvitationList({ rows, clubId, canPlace = false }: { rows: Invit
               {row.placementDefault ? (
                 <p className="mt-1 break-words text-sm text-ink">
                   {defaultLine(row.placementDefault)}
-                  {row.placementDefault.placementId ? (
+                  {canPlace && row.placementDefault.placementId ? (
                     <>
                       {" · "}
                       <Link

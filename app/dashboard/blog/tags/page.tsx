@@ -1,14 +1,15 @@
+import { requirePage } from "@/lib/api/server";
 import { TagManager } from "@/components/blog/tag-manager";
 import { inputClass, labelClass, outlineButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import type { PageResponse } from "@/lib/api/types";
-import { allTags, blogGet, pageNumber, picturesById, requireBlog } from "@/lib/blog/server";
+import { allTags, blogGet, pageNumber, picturesById } from "@/lib/blog/server";
 import type { Tag } from "@/lib/blog/types";
 
 export default async function BlogTagsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const me = await requireBlog("blogEdit");
+  const me = await requirePage("/dashboard/blog/tags");
   const query = await searchParams;
   const q = query.q?.slice(0, 100) ?? "";
   const [tags, choices] = await Promise.all([

@@ -1,6 +1,6 @@
 import { readJson, springFetch } from "@/lib/api/server";
 import type { Me, Organization, RoleOption } from "@/lib/api/types";
-import { PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { canUsePlacementWorkflow } from "@/lib/auth/access";
 
 /**
  * Clubs and roles for placement forms (invite default, bulk), for Trivium placement staff with the workflow on.
@@ -10,7 +10,7 @@ export async function placementPickers(
   me: Me,
   organizations: Organization[],
 ): Promise<{ clubs: { id: string; name: string }[]; roles: RoleOption[]; cardRates: boolean } | undefined> {
-  if (me.features?.placementWorkflow !== true || !PLACEMENT_ROLES.includes(me.role)) {
+  if (!canUsePlacementWorkflow(me)) {
     return undefined;
   }
   const rolesRes = await springFetch("/api/v1/lookups/placement-roles");

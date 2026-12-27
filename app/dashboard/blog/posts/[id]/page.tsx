@@ -1,15 +1,16 @@
+import { requirePage } from "@/lib/api/server";
 import { notFound } from "next/navigation";
 import { PostEditor } from "@/components/blog/post-editor";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { ApiProblemError } from "@/lib/api/problem";
-import { allTags, blogGet, flatCategories, loadPost, requireBlog } from "@/lib/blog/server";
+import { allTags, blogGet, flatCategories, loadPost } from "@/lib/blog/server";
 import type { Author, Category } from "@/lib/blog/types";
 import { guides } from "@/lib/content/guides";
 import { isLive, pages } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
-  const me = await requireBlog("blogWrite");
+  const me = await requirePage("/dashboard/blog/posts/[id]");
   const { id } = await params;
   const [{ post, pictures }, categories, authors, tags] = await Promise.all([
     loadPost(id).catch((error: unknown) => {

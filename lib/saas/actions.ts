@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ApiProblemError, fieldErrorMap, parseProblem, type ProblemJson } from "@/lib/api/problem";
-import { springFetch, readJson } from "@/lib/api/server";
+import { actionFetch, readJson } from "@/lib/api/server";
 import { clearSession, writeSession } from "@/lib/auth/session";
 import type {
   AiDraft,
@@ -84,7 +84,7 @@ export async function createTimesheetAction(input: {
   clientEventId?: string;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch("/api/v1/me/timesheets", {
+    const response = await actionFetch("hours.log", "/api/v1/me/timesheets", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -98,7 +98,7 @@ export async function createTimesheetAction(input: {
 
 export async function submitTimesheetAction(timesheetId: string): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/me/timesheets/${timesheetId}/submit`, { method: "POST" });
+    const response = await actionFetch("hours.log", `/api/v1/me/timesheets/${timesheetId}/submit`, { method: "POST" });
     await readJson(response);
     revalidateHours();
     return { ok: true };
@@ -125,7 +125,7 @@ export type ResolveQueryInput = {
 /** Answers the club's question, corrects the entry and resubmits it, in one step. */
 export async function resolveQueryAction(timesheetId: string, input: ResolveQueryInput): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/me/timesheets/${timesheetId}/resolve`, {
+    const response = await actionFetch("hours.log", `/api/v1/me/timesheets/${timesheetId}/resolve`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -143,7 +143,7 @@ export async function approveTimesheetAction(
   acknowledgeFlags?: boolean,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/approve`, {
+    const response = await actionFetch("hours.review", `/api/v1/timesheets/${timesheetId}/approve`, {
       method: "POST",
       body: JSON.stringify({ version, acknowledgeFlags: acknowledgeFlags === true }),
     });
@@ -162,7 +162,7 @@ export async function rejectTimesheetAction(
   category?: QueryCategory,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/reject`, {
+    const response = await actionFetch("hours.review", `/api/v1/timesheets/${timesheetId}/reject`, {
       method: "POST",
       body: JSON.stringify({ reason, version, category }),
     });
@@ -177,7 +177,7 @@ export async function rejectTimesheetAction(
 /** The club answers Trivium's question and sends the entry back to Trivium. The hours do not change. */
 export async function clubReplyAction(timesheetId: string, reply: string, version?: number): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/reply`, {
+    const response = await actionFetch("hours.reply", `/api/v1/timesheets/${timesheetId}/reply`, {
       method: "POST",
       body: JSON.stringify({ reply, version }),
     });
@@ -197,7 +197,7 @@ export async function clubAskCoachAction(
   category?: QueryCategory,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/timesheets/${timesheetId}/ask-coach`, {
+    const response = await actionFetch("hours.reply", `/api/v1/timesheets/${timesheetId}/ask-coach`, {
       method: "POST",
       body: JSON.stringify({ reason, version, category }),
     });
@@ -221,7 +221,7 @@ export async function assignShiftAction(input: {
 }): Promise<ActionResult> {
   try {
     const { organizationId, ...body } = input;
-    const response = await springFetch(`/api/v1/organizations/${organizationId}/shifts`, {
+    const response = await actionFetch("shifts.assign", `/api/v1/organizations/${organizationId}/shifts`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -235,7 +235,7 @@ export async function assignShiftAction(input: {
 
 export async function saveVisaAction(input: Record<string, unknown>): Promise<ActionResult> {
   try {
-    const response = await springFetch("/api/v1/me/visa-snapshot", {
+    const response = await actionFetch("authorization.edit", "/api/v1/me/visa-snapshot", {
       method: "PUT",
       body: JSON.stringify(input),
     });
@@ -251,7 +251,7 @@ export async function generateInvoiceAction(
   organizationId: string,
 ): Promise<ActionResult & { skipped?: number }> {
   try {
-    const response = await springFetch(`/api/v1/organizations/${organizationId}/invoices/from-approved-hours`, {
+    const response = await actionFetch("invoices.create", `/api/v1/organizations/${organizationId}/invoices/from-approved-hours`, {
       method: "POST",
     });
     const invoice = await readJson<{ skippedTimesheetIds?: string[] }>(response);
@@ -270,7 +270,7 @@ export async function saveFormDefinitionAction(input: {
 }): Promise<ActionResult> {
   try {
     const path = input.id ? `/api/v1/admin/form-definitions/${input.id}` : "/api/v1/admin/form-definitions";
-    const response = await springFetch(path, {
+    const response = await actionFetch("forms.edit", path, {
       method: input.id ? "PUT" : "POST",
       body: JSON.stringify({ slug: input.slug, schemaJson: input.schemaJson }),
     });
@@ -284,7 +284,7 @@ export async function saveFormDefinitionAction(input: {
 
 export async function publishFormAction(id: string): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/admin/form-definitions/${id}/publish`, { method: "POST" });
+    const response = await actionFetch("forms.edit", `/api/v1/admin/form-definitions/${id}/publish`, { method: "POST" });
     await readJson(response);
     revalidatePath("/dashboard/admin/forms");
     return { ok: true };
@@ -310,7 +310,7 @@ export async function createOpsJobAction(input: {
   published: boolean;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch("/api/v1/jobs", {
+    const response = await actionFetch("jobs.edit", "/api/v1/jobs", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -327,7 +327,7 @@ export async function updateOpsJobAction(
   input: { published?: boolean; title?: string },
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/jobs/${jobId}`, {
+    const response = await actionFetch("jobs.edit", `/api/v1/jobs/${jobId}`, {
       method: "PUT",
       body: JSON.stringify(input),
     });
@@ -369,7 +369,7 @@ export async function assignPlacementAction(input: {
     if (input.override) {
       body.override = input.override;
     }
-    const response = await springFetch("/api/v1/placements", {
+    const response = await actionFetch("placements.change", "/api/v1/placements", {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -396,7 +396,7 @@ export async function updateApplicationStageAction(
   stage: string,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/applications/${applicationId}/stage`, {
+    const response = await actionFetch("hiring.review", `/api/v1/applications/${applicationId}/stage`, {
       method: "PUT",
       body: JSON.stringify({ stage }),
     });
@@ -410,7 +410,7 @@ export async function updateApplicationStageAction(
 
 export async function addApplicationNoteAction(applicationId: string, body: string): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/applications/${applicationId}/notes`, {
+    const response = await actionFetch("hiring.review", `/api/v1/applications/${applicationId}/notes`, {
       method: "POST",
       body: JSON.stringify({ body }),
     });
@@ -427,7 +427,7 @@ export async function upsertApplicationRatingAction(
   score: number,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/applications/${applicationId}/rating`, {
+    const response = await actionFetch("hiring.review", `/api/v1/applications/${applicationId}/rating`, {
       method: "PUT",
       body: JSON.stringify({ score }),
     });
@@ -443,7 +443,7 @@ export async function loadPipelineApplicationAction(
   applicationId: string,
 ): Promise<ActionResult & { detail?: import("@/lib/api/types").PipelineApplicationDetail }> {
   try {
-    const response = await springFetch(`/api/v1/applications/${applicationId}`);
+    const response = await actionFetch("hiring.review", `/api/v1/applications/${applicationId}`);
     const detail = await readJson<import("@/lib/api/types").PipelineApplicationDetail>(response);
     return { ok: true, detail };
   } catch (error) {
@@ -456,7 +456,7 @@ export async function convertLeadToApplicationAction(
   jobId: string,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/ops/leads/${leadId}/applications`, {
+    const response = await actionFetch("leads.manage", `/api/v1/ops/leads/${leadId}/applications`, {
       method: "POST",
       body: JSON.stringify({ jobId }),
     });
@@ -477,7 +477,7 @@ export async function convertLeadToApplicationAction(
 export async function updateLeadStatusAction(leadId: string, status: string): Promise<ActionResult> {
   try {
     await readJson(
-      await springFetch(`/api/v1/ops/leads/${leadId}/status`, {
+      await actionFetch("leads.manage", `/api/v1/ops/leads/${leadId}/status`, {
         method: "PUT",
         body: JSON.stringify({ status }),
       }),
@@ -497,7 +497,7 @@ export async function bulkApproveTimesheetsAction(
   items: { id: string; version?: number; acknowledgeFlags?: boolean }[],
 ): Promise<ActionResult & { approved?: number; failed?: number; errors?: string[] }> {
   try {
-    const response = await springFetch(`/api/v1/organizations/${organizationId}/timesheets/bulk-approve`, {
+    const response = await actionFetch("hours.review", `/api/v1/organizations/${organizationId}/timesheets/bulk-approve`, {
       method: "POST",
       body: JSON.stringify({ items }),
     });
@@ -522,7 +522,7 @@ export async function createVenueAction(input: {
 }): Promise<ActionResult> {
   try {
     const { organizationId, ...body } = input;
-    const response = await springFetch(`/api/v1/organizations/${organizationId}/locations`, {
+    const response = await actionFetch("venues.edit", `/api/v1/organizations/${organizationId}/locations`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -551,7 +551,7 @@ export async function updateVenueAction(
   },
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/locations/${locationId}`, {
+    const response = await actionFetch("venues.edit", `/api/v1/locations/${locationId}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
     });
@@ -566,7 +566,7 @@ export async function updateVenueAction(
 
 export async function endPlacementAction(placementId: string, endsOn: string, reason: string): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/end`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/end`, {
       method: "POST",
       body: JSON.stringify({ endsOn, reason }),
     });
@@ -599,7 +599,7 @@ export async function clockInAction(
     Partial<PositionInput>,
 ): Promise<ActionResult & { session?: ClockSession }> {
   try {
-    const response = await springFetch("/api/v1/me/clock/in", {
+    const response = await actionFetch("hours.log", "/api/v1/me/clock/in", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -625,7 +625,7 @@ export async function clockOutAction(
     Partial<PositionInput>,
 ): Promise<ActionResult & { timesheet?: Timesheet }> {
   try {
-    const response = await springFetch(`/api/v1/me/clock/${sessionId}/out`, {
+    const response = await actionFetch("hours.log", `/api/v1/me/clock/${sessionId}/out`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -639,7 +639,7 @@ export async function clockOutAction(
 
 export async function setLocationConsentAction(granted: boolean): Promise<ActionResult> {
   try {
-    const response = await springFetch("/api/v1/me/location-consent", { method: granted ? "POST" : "DELETE" });
+    const response = await actionFetch("hours.log", "/api/v1/me/location-consent", { method: granted ? "POST" : "DELETE" });
     await readJson(response);
     revalidatePath("/dashboard/coach/timesheets");
     return { ok: true };
@@ -650,7 +650,7 @@ export async function setLocationConsentAction(granted: boolean): Promise<Action
 
 export async function withdrawTimesheetAction(timesheetId: string, version?: number): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/me/timesheets/${timesheetId}/withdraw`, {
+    const response = await actionFetch("hours.log", `/api/v1/me/timesheets/${timesheetId}/withdraw`, {
       method: "POST",
       body: JSON.stringify({ version }),
     });
@@ -668,7 +668,7 @@ export async function disputeTimesheetAction(
   version?: number,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/me/timesheets/${timesheetId}/dispute`, {
+    const response = await actionFetch("hours.log", `/api/v1/me/timesheets/${timesheetId}/dispute`, {
       method: "POST",
       body: JSON.stringify({ reason, version }),
     });
@@ -683,7 +683,7 @@ export async function disputeTimesheetAction(
 /** Issues a new venue QR code (the old one stops working). The code is returned once. */
 export async function rotateVenueQrAction(locationId: string): Promise<ActionResult & { qr?: QrRotateResult }> {
   try {
-    const response = await springFetch(`/api/v1/locations/${locationId}/qr/rotate`, { method: "POST" });
+    const response = await actionFetch("venues.edit", `/api/v1/locations/${locationId}/qr/rotate`, { method: "POST" });
     const qr = await readJson<QrRotateResult>(response);
     revalidatePath("/dashboard/club/venues");
     revalidatePath("/dashboard/ops/clubs/[id]", "page");
@@ -698,7 +698,7 @@ export async function issueVenueScreenAction(
   locationId: string,
 ): Promise<ActionResult & { screen?: VenueScreenLink }> {
   try {
-    const response = await springFetch(`/api/v1/locations/${locationId}/screen`, { method: "POST" });
+    const response = await actionFetch("venues.edit", `/api/v1/locations/${locationId}/screen`, { method: "POST" });
     const screen = await readJson<VenueScreenLink>(response);
     revalidatePath("/dashboard/club/venues");
     revalidatePath("/dashboard/ops/clubs/[id]", "page");
@@ -718,11 +718,11 @@ export async function createAiDraftAction(target: AiDraftTarget): Promise<Action
   try {
     const response =
       "timesheetId" in target
-        ? await springFetch(`/api/v1/ops/timesheets/${target.timesheetId}/ai-drafts`, {
+        ? await actionFetch("hours.decide", `/api/v1/ops/timesheets/${target.timesheetId}/ai-drafts`, {
             method: "POST",
             body: JSON.stringify({ kind: target.kind }),
           })
-        : await springFetch(`/api/v1/ops/organizations/${target.organizationId}/ai-drafts`, { method: "POST" });
+        : await actionFetch("hours.decide", `/api/v1/ops/organizations/${target.organizationId}/ai-drafts`, { method: "POST" });
     return { ok: true, draft: await readJson<AiDraft>(response) };
   } catch (error) {
     return fail(error);
@@ -735,7 +735,7 @@ export async function decideAiDraftAction(
   text: string,
 ): Promise<ActionResult & { draft?: AiDraft }> {
   try {
-    const response = await springFetch(`/api/v1/ops/ai-drafts/${draftId}/${decision}`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/ai-drafts/${draftId}/${decision}`, {
       method: "POST",
       body: decision === "accept" ? JSON.stringify({ text }) : undefined,
     });
@@ -751,7 +751,7 @@ export async function sendInvoiceAction(
   invoiceId: string,
 ): Promise<ActionResult & { deliveryStatus?: InvoiceDeliveryStatus }> {
   try {
-    const response = await springFetch(`/api/v1/finance/invoices/${invoiceId}/send`, { method: "POST" });
+    const response = await actionFetch("billing.manage", `/api/v1/finance/invoices/${invoiceId}/send`, { method: "POST" });
     const body = await readJson<{ deliveryStatus: InvoiceDeliveryStatus }>(response);
     revalidatePath("/dashboard/finance/invoices");
     return { ok: true, deliveryStatus: body.deliveryStatus };
@@ -766,7 +766,7 @@ export async function requestCreditNoteAction(
   reason: string,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/finance/invoices/${invoiceId}/credit-notes`, {
+    const response = await actionFetch("billing.manage", `/api/v1/finance/invoices/${invoiceId}/credit-notes`, {
       method: "POST",
       body: JSON.stringify({ amountCents, reason }),
     });
@@ -784,7 +784,7 @@ export async function decideCreditNoteAction(
   note?: string,
 ): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/finance/credit-notes/${creditNoteId}/${decision}`, {
+    const response = await actionFetch("billing.manage", `/api/v1/finance/credit-notes/${creditNoteId}/${decision}`, {
       method: "POST",
       body: JSON.stringify({ note }),
     });
@@ -812,7 +812,7 @@ export async function opsApproveOnBehalfAction(input: {
 }): Promise<ActionResult> {
   try {
     const { timesheetId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/approve-on-behalf`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/approve-on-behalf`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -832,7 +832,7 @@ export async function opsResolveDisputeAction(input: {
 }): Promise<ActionResult> {
   try {
     const { timesheetId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/resolve-dispute`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/resolve-dispute`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -853,7 +853,7 @@ export async function opsSendBackAction(input: {
 }): Promise<ActionResult> {
   try {
     const { timesheetId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/send-back`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/send-back`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -873,7 +873,7 @@ export async function opsTakeBackAction(input: {
 }): Promise<ActionResult> {
   try {
     const { timesheetId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/take-back`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/take-back`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -892,7 +892,7 @@ export async function opsReopenTimesheetAction(input: {
 }): Promise<ActionResult> {
   try {
     const { timesheetId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/reopen`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/reopen`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -912,7 +912,7 @@ export async function opsCloseClockAction(input: {
 }): Promise<ActionResult> {
   try {
     const { sessionId, ...body } = input;
-    const response = await springFetch(`/api/v1/ops/clock-sessions/${sessionId}/close`, {
+    const response = await actionFetch("hours.decide", `/api/v1/ops/clock-sessions/${sessionId}/close`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -929,7 +929,7 @@ export async function loadVerificationChecksAction(
   timesheetId: string,
 ): Promise<ActionResult & { checks?: VerificationCheckResult[] }> {
   try {
-    const response = await springFetch(`/api/v1/ops/timesheets/${timesheetId}/checks`);
+    const response = await actionFetch("hours.decide", `/api/v1/ops/timesheets/${timesheetId}/checks`);
     const checks = await readJson<VerificationCheckResult[]>(response);
     return { ok: true, checks };
   } catch (error) {
@@ -961,7 +961,7 @@ export async function addPlacementRateAction(input: {
 }): Promise<ActionResult & { waiting?: boolean }> {
   try {
     const { placementId, ...body } = input;
-    const response = await springFetch(`/api/v1/placements/${placementId}/rates`, {
+    const response = await actionFetch("rates.manage", `/api/v1/placements/${placementId}/rates`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -977,7 +977,7 @@ export async function addPlacementRateAction(input: {
 /** Finance locks a closed pay period. Irreversible. */
 export async function lockPayPeriodAction(periodId: string): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/finance/pay-periods/${periodId}/lock`, { method: "POST" });
+    const response = await actionFetch("payroll.manage", `/api/v1/finance/pay-periods/${periodId}/lock`, { method: "POST" });
     await readJson(response);
     revalidatePay();
     return { ok: true };
@@ -997,7 +997,7 @@ export async function proposeAdjustmentAction(input: {
   reason: string;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch("/api/v1/finance/adjustments", {
+    const response = await actionFetch("adjustments.propose", "/api/v1/finance/adjustments", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -1016,7 +1016,7 @@ export async function decideAdjustmentAction(input: {
   note?: string;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch(`/api/v1/finance/adjustments/${input.adjustmentId}/${input.decision}`, {
+    const response = await actionFetch("adjustments.decide", `/api/v1/finance/adjustments/${input.adjustmentId}/${input.decision}`, {
       method: "POST",
       body: JSON.stringify({ version: input.version, note: input.note }),
     });
@@ -1050,8 +1050,7 @@ export async function calculatePayoutAction(input: {
   idempotencyKey: string;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch(
-      `/api/v1/finance/pay-periods/${encodeURIComponent(input.periodId)}/payout-batches`,
+    const response = await actionFetch("payroll.manage", `/api/v1/finance/pay-periods/${encodeURIComponent(input.periodId)}/payout-batches`,
       {
         method: "POST",
         headers: { "Idempotency-Key": input.idempotencyKey },
@@ -1072,8 +1071,7 @@ export async function decidePayoutBatchAction(input: {
   reason?: string;
 }): Promise<ActionResult> {
   try {
-    const response = await springFetch(
-      `/api/v1/payout-batches/${encodeURIComponent(input.batchId)}/${input.decision}`,
+    const response = await actionFetch("payroll.manage", `/api/v1/payout-batches/${encodeURIComponent(input.batchId)}/${input.decision}`,
       { method: "POST", body: input.decision === "cancel" ? JSON.stringify({ reason: input.reason }) : undefined },
     );
     await readJson(response);
@@ -1104,7 +1102,7 @@ export async function recordPayoutAction(
         : input.outcome === "pay-online"
           ? {}
           : { reason: input.reason };
-    const response = await springFetch(`/api/v1/payout-lines/${encodeURIComponent(input.lineId)}/${input.outcome}`, {
+    const response = await actionFetch("payroll.manage", `/api/v1/payout-lines/${encodeURIComponent(input.lineId)}/${input.outcome}`, {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -1120,7 +1118,7 @@ export async function recordPayoutAction(
 
 export async function startMfaSetupAction(password: string): Promise<ActionResult & { setup?: MfaSetup }> {
   try {
-    const response = await springFetch("/api/v1/me/mfa/setup", { method: "POST", body: JSON.stringify({ password }) });
+    const response = await actionFetch("account.secure", "/api/v1/me/mfa/setup", { method: "POST", body: JSON.stringify({ password }) });
     return { ok: true, setup: await readJson<MfaSetup>(response) };
   } catch (error) {
     return fail(error);
@@ -1130,7 +1128,7 @@ export async function startMfaSetupAction(password: string): Promise<ActionResul
 /** Turning it on signs out every older session, so this one gets new cookies. */
 export async function confirmMfaAction(code: string): Promise<ActionResult & { recoveryCodes?: string[] }> {
   try {
-    const response = await springFetch("/api/v1/me/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+    const response = await actionFetch("account.secure", "/api/v1/me/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) });
     const body = await readJson<{ recoveryCodes: string[]; session: AuthSessionBody }>(response);
     const origin = (await headers()).get("origin") ?? undefined;
     await writeSession(body.session.accessToken, body.session.refreshToken, body.session.expiresIn, origin);
@@ -1142,7 +1140,7 @@ export async function confirmMfaAction(code: string): Promise<ActionResult & { r
 
 export async function replaceRecoveryCodesAction(code: string): Promise<ActionResult & { recoveryCodes?: string[] }> {
   try {
-    const response = await springFetch("/api/v1/me/mfa/recovery-codes", {
+    const response = await actionFetch("account.secure", "/api/v1/me/mfa/recovery-codes", {
       method: "POST",
       body: JSON.stringify({ code }),
     });
@@ -1156,7 +1154,7 @@ export async function replaceRecoveryCodesAction(code: string): Promise<ActionRe
 /** Signs out everywhere, this browser included. */
 export async function turnOffMfaAction(code: string): Promise<ActionResult> {
   try {
-    await readJson(await springFetch("/api/v1/me/mfa/disable", { method: "POST", body: JSON.stringify({ code }) }));
+    await readJson(await actionFetch("account.secure", "/api/v1/me/mfa/disable", { method: "POST", body: JSON.stringify({ code }) }));
     await clearSession();
     return { ok: true };
   } catch (error) {
@@ -1166,7 +1164,7 @@ export async function turnOffMfaAction(code: string): Promise<ActionResult> {
 
 export async function resetColleagueMfaAction(input: { email: string; reason: string }): Promise<ActionResult> {
   try {
-    await readJson(await springFetch("/api/v1/admin/mfa/reset", { method: "POST", body: JSON.stringify(input) }));
+    await readJson(await actionFetch("staff.manage", "/api/v1/admin/mfa/reset", { method: "POST", body: JSON.stringify(input) }));
     return { ok: true };
   } catch (error) {
     return fail(error);

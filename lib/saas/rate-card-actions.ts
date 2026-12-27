@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiProblemError } from "@/lib/api/problem";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, actionFetch } from "@/lib/api/server";
+import type { Action } from "@/lib/auth/access";
 import type { RateCard, RateCardVersion, RatePreview, RateQuote, RateRequest, RateScope } from "@/lib/api/types";
 
 /** Result of a rate card change. `detail` is the API's own message, written for the person. */
@@ -35,8 +36,8 @@ function refresh() {
   revalidatePath("/dashboard/finance/rates");
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const response = await springFetch(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+async function post<T>(action: Action, path: string, body: unknown): Promise<T> {
+  const response = await actionFetch(action, path, { method: "POST", body: JSON.stringify(body ?? {}) });
   return readJson<T>(response);
 }
 
@@ -47,7 +48,7 @@ export async function createRateCardAction(input: {
   name: string;
 }): Promise<RateResult<RateCard>> {
   try {
-    const card = await post<RateCard>("/api/v1/rate-cards", input);
+    const card = await post<RateCard>("rates.manage", "/api/v1/rate-cards", input);
     refresh();
     return { ok: true, value: card };
   } catch (error) {
@@ -66,7 +67,7 @@ export type ProposedRates = {
 export async function previewRateVersionAction(cardId: string, input: ProposedRates): Promise<RateResult<RatePreview>> {
   if (!UUID.test(cardId)) return { ok: false, detail: FAILED };
   try {
-    return { ok: true, value: await post<RatePreview>(`/api/v1/rate-cards/${cardId}/preview`, input) };
+    return { ok: true, value: await post<RatePreview>("rates.manage", `/api/v1/rate-cards/${cardId}/preview`, input) };
   } catch (error) {
     return fail(error);
   }
@@ -79,7 +80,7 @@ export async function proposeRateVersionAction(
 ): Promise<RateResult<RateCardVersion>> {
   if (!UUID.test(cardId)) return { ok: false, detail: FAILED };
   try {
-    const version = await post<RateCardVersion>(`/api/v1/rate-cards/${cardId}/versions`, input);
+    const version = await post<RateCardVersion>("rates.manage", `/api/v1/rate-cards/${cardId}/versions`, input);
     refresh();
     return { ok: true, value: version };
   } catch (error) {
@@ -94,7 +95,7 @@ export async function decideRateVersionAction(
 ): Promise<RateResult> {
   if (!UUID.test(versionId)) return { ok: false, detail: FAILED };
   try {
-    await post(`/api/v1/rate-cards/versions/${versionId}/${decision}`, decision === "withdraw" ? {} : { note });
+    await post("rates.manage", `/api/v1/rate-cards/versions/${versionId}/${decision}`, decision === "withdraw" ? {} : { note });
     refresh();
     return { ok: true, value: undefined };
   } catch (error) {
@@ -109,7 +110,7 @@ export async function decideRateRequestAction(
 ): Promise<RateResult<RateRequest>> {
   if (!UUID.test(requestId)) return { ok: false, detail: FAILED };
   try {
-    const request = await post<RateRequest>(`/api/v1/placements/rate-requests/${requestId}/${decision}`, { note });
+    const request = await post<RateRequest>("rates.manage", `/api/v1/placements/rate-requests/${requestId}/${decision}`, { note });
     refresh();
     revalidatePath("/dashboard/ops");
     return { ok: true, value: request };
@@ -128,7 +129,7 @@ export async function rateQuoteAction(
   const query = new URLSearchParams({ organizationId, coachUserId });
   if (startsOn && /^\d{4}-\d{2}-\d{2}$/.test(startsOn)) query.set("startsOn", startsOn);
   try {
-    const response = await springFetch(`/api/v1/placements/rate-quote?${query}`);
+    const response = await actionFetch("rates.quote", `/api/v1/placements/rate-quote?${query}`);
     if (!response.ok) return null;
     return await readJson<RateQuote>(response);
   } catch (error) {

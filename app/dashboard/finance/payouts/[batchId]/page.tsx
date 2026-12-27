@@ -5,9 +5,8 @@ import { PayoutBatchActions } from "@/components/saas/payout-batch-actions";
 import { PayoutLineActions } from "@/components/saas/payout-line-actions";
 import { PayoutsOff } from "@/components/saas/payouts-off";
 import { UnpaidClubWarning } from "@/components/saas/unpaid-club-warning";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
 import { METHOD_TEXT } from "@/lib/saas/payment-text";
 import { BATCH_STATUS_TEXT, coachLabel, lineStatusText } from "@/lib/saas/payout-text";
@@ -20,7 +19,7 @@ function day(iso: string): string {
 }
 
 export default async function PayoutBatchPage({ params }: { params: Promise<{ batchId: string }> }) {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/payouts/[batchId]");
   if (me.features?.payPayouts !== true) {
     return (
       <DashboardPage title="Payout batch">

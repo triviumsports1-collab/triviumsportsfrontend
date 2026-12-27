@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { CoachEarnings, Timesheet } from "@/lib/api/types";
 import { formatMinor, formatRate, formatSignedMinor } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
@@ -34,7 +34,7 @@ export default async function CoachPayPage({
 }: {
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
-  const me = await requireRoles(["COACH"]);
+  const me = await requirePage("/dashboard/coach/pay");
   // The ledger may cover only some clubs (pilot). Hours it does not hold keep the statement they had.
   const response = await springFetch("/api/v1/me/timesheets");
   let loadFailed: number | null = null;

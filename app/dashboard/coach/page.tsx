@@ -2,12 +2,12 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { PlacementList } from "@/components/saas/placement-list";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Placement, Shift, Timesheet } from "@/lib/api/types";
 import { needsCoachReply } from "@/lib/saas/review-thread";
 
 export default async function CoachHomePage() {
-  const me = await requireRoles(["COACH"]);
+  const me = await requirePage("/dashboard/coach");
   const clock = me.features?.timeTimedEntries === true && me.features?.timeClock === true;
   const [timesheetsRes, shiftsRes, placementsRes] = await Promise.all([
     springFetch("/api/v1/me/timesheets"),

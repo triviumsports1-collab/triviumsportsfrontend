@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/api/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocView } from "@/components/blog/doc-view";
@@ -9,7 +10,7 @@ import { ApiProblemError } from "@/lib/api/problem";
 import type { PageResponse } from "@/lib/api/types";
 import { dateTime, STATUS_LABEL } from "@/lib/blog/format";
 import { changedParts } from "@/lib/blog/post-form";
-import { blogGet, pageNumber, requireBlog } from "@/lib/blog/server";
+import { blogGet, pageNumber } from "@/lib/blog/server";
 import type { HistoryEntry, Post, Revision } from "@/lib/blog/types";
 
 const ACTIONS: Record<string, string> = {
@@ -29,7 +30,7 @@ export default async function RevisionsPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ n?: string; page?: string }>;
 }) {
-  const me = await requireBlog("blogWrite");
+  const me = await requirePage("/dashboard/blog/posts/[id]/revisions");
   const id = encodeURIComponent((await params).id);
   const query = await searchParams;
   const number = Number.parseInt(query.n ?? "", 10) || null;

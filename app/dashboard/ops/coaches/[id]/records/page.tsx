@@ -3,9 +3,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { ReadinessRecordsPanel } from "@/components/saas/readiness-records-panel";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { CoachReadinessRecords } from "@/lib/api/types";
-import { PLACEMENT_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +14,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export default async function CoachRecordsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const me = await requireRoles(PLACEMENT_ROLES);
+  const me = await requirePage("/dashboard/ops/coaches/[id]/records");
   if (me.features?.readinessRecords !== true) {
     return (
       <DashboardPage title="Compliance records">

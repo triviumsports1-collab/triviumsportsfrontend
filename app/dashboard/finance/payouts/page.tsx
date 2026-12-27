@@ -2,16 +2,15 @@ import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { PayoutsOff } from "@/components/saas/payouts-off";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { formatMinor } from "@/lib/saas/money";
 import { BATCH_STATUS_TEXT } from "@/lib/saas/payout-text";
 
 export const dynamic = "force-dynamic";
 
 export default async function PayoutsPage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/payouts");
   if (me.features?.payPayouts !== true) {
     return (
       <DashboardPage title="Payouts">

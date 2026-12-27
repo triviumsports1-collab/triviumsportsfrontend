@@ -1,8 +1,7 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayrollRun } from "@/lib/api/types";
 
 /** These rows are records. No status here means money was moved by this system. */
@@ -13,7 +12,7 @@ const STATUS_TEXT: Record<PayrollRun["status"], string> = {
 };
 
 export default async function FinancePage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance");
   const response = await springFetch("/api/v1/payroll/runs");
   let loadFailed: number | null = null;
   const runs = response.ok ? await readJson<PayrollRun[]>(response) : [];

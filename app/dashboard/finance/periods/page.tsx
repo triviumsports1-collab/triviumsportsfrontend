@@ -4,9 +4,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { PeriodLockButton } from "@/components/saas/period-lock-button";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayPeriod } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { totalsText } from "@/lib/saas/money";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +29,7 @@ function when(iso: string, timeZone: string): string {
 }
 
 export default async function PayPeriodsPage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/periods");
   if (me.features?.payLedger !== true) {
     return (
       <DashboardPage title="Pay periods">

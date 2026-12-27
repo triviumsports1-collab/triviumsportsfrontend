@@ -4,9 +4,8 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { OpsTimeQueue } from "@/components/saas/ops-time-queue";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PageResponse, TimeException } from "@/lib/api/types";
-import { OPS_ROLES, TIME_DECIDER_ROLES } from "@/lib/auth/roles";
 import { answeredBy } from "@/lib/saas/review-thread";
 
 export const dynamic = "force-dynamic";
@@ -19,14 +18,7 @@ export default async function OpsTimePage({
 }: {
   searchParams: Promise<{ view?: string; page?: string; answered?: string }>;
 }) {
-  const me = await requireRoles(OPS_ROLES);
-  if (!TIME_DECIDER_ROLES.includes(me.role)) {
-    return (
-      <DashboardPage title="Time">
-        <EmptyState title="Not available for your role" body="The time queue is handled by Trivium operations." />
-      </DashboardPage>
-    );
-  }
+  const me = await requirePage("/dashboard/ops/time");
   const canDecide = me.features?.timeReviewWorkflow === true;
   const aiDrafts = me.features?.aiDrafts === true;
   const queries = me.features?.timeQueries === true;

@@ -1,18 +1,20 @@
+import { ClubSwitcher } from "@/components/saas/club-switcher";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
-import { CLUB_ROLES } from "@/lib/auth/roles";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
+import { can, canInClub } from "@/lib/auth/access";
 import type { Invoice, Organization, PageResponse, Shift, Timesheet } from "@/lib/api/types";
 
-export default async function ClubHomePage() {
-  const me = await requireRoles(CLUB_ROLES);
+export default async function ClubHomePage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
+  const me = await requirePage("/dashboard/club");
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
   loadFailed ??= failedStatus(orgsRes);
-  const org = orgs[0];
+  const { org: requestedOrgId } = await searchParams;
+  const org = orgs.find((candidate) => candidate.id === requestedOrgId) ?? orgs[0];
   if (!org) {
     return (
       <DashboardPage title="Club workspace">
@@ -21,22 +23,25 @@ export default async function ClubHomePage() {
       </DashboardPage>
     );
   }
+  // Billing accounts and club staff may not read everything; ask only for what this person may see.
+  const seesHours = can(me, "hours.review") && canInClub(me, org.id, "manage");
+  const seesInvoices = canInClub(me, org.id, "billing");
   const [hoursRes, shiftRes, invoiceRes] = await Promise.all([
-    springFetch(`/api/v1/organizations/${org.id}/timesheets`),
+    seesHours ? springFetch(`/api/v1/organizations/${org.id}/timesheets`) : null,
     springFetch(`/api/v1/organizations/${org.id}/shifts`),
-    springFetch(`/api/v1/organizations/${org.id}/invoices`),
+    seesInvoices ? springFetch(`/api/v1/organizations/${org.id}/invoices`) : null,
   ]);
-  const hours = hoursRes.ok ? await readJson<Timesheet[]>(hoursRes) : [];
+  const hours = hoursRes?.ok ? await readJson<Timesheet[]>(hoursRes) : [];
   loadFailed ??= failedStatus(hoursRes);
   const shifts = shiftRes.ok ? await readJson<Shift[]>(shiftRes) : [];
   loadFailed ??= failedStatus(shiftRes);
-  const invoices = invoiceRes.ok ? await readJson<Invoice[]>(invoiceRes) : [];
+  const invoices = invoiceRes?.ok ? await readJson<Invoice[]>(invoiceRes) : [];
   loadFailed ??= failedStatus(invoiceRes);
-  // Only people who run a club may answer; for everyone else the API refuses and there is nothing to show.
-  const reviewsHours = me.role !== "CLUB_BILLING" && me.features?.timeQueries === true;
-  const needsReply = reviewsHours
+  // Only people who run a club may answer Trivium's questions about its hours.
+  const runs = can(me, "hours.reply") ? orgs.filter((club) => canInClub(me, club.id, "manage")) : [];
+  const needsReply = me.features?.timeQueries === true
     ? await Promise.all(
-        orgs.map(async (club) => {
+        runs.map(async (club) => {
           const response = await springFetch(`/api/v1/organizations/${club.id}/timesheets/search?needsReply=true&size=1`);
           return { club, count: response.ok ? (await readJson<PageResponse<Timesheet>>(response)).totalElements : 0 };
         }),
@@ -44,6 +49,7 @@ export default async function ClubHomePage() {
     : [];
   return (
     <DashboardPage title={`${org.name} workspace`}>
+      <ClubSwitcher clubs={orgs} current={org.id} path="/dashboard/club" />
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       {needsReply
         .filter((item) => item.count > 0)
@@ -56,9 +62,9 @@ export default async function ClubHomePage() {
           />
         ))}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card label="Hour entries" value={String(hours.length)} />
+        {seesHours ? <Card label="Hour entries" value={String(hours.length)} /> : null}
         <Card label="Shifts" value={String(shifts.length)} />
-        <Card label="Invoices" value={String(invoices.length)} />
+        {seesInvoices ? <Card label="Invoices" value={String(invoices.length)} /> : null}
       </div>
     </DashboardPage>
   );

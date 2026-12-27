@@ -1,9 +1,9 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { requireRoles } from "@/lib/api/server";
+import { requirePage } from "@/lib/api/server";
 
 export default async function AthleteHomePage() {
-  await requireRoles(["ATHLETE", "CANDIDATE"]);
+  await requirePage("/dashboard/athlete");
   return (
     <DashboardPage title="Player workspace">
       <EmptyState

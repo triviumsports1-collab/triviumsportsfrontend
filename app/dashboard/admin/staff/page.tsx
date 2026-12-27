@@ -5,7 +5,7 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages, StatusPill } from "@/components/saas/invitation-list";
 import { InviteStaffButton } from "@/components/saas/invite-staff-button";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { MfaStatus, PageResponse, StaffAccount, StaffInvitation } from "@/lib/api/types";
 import { STAFF_ROLE_LABEL, staffRoleLabel } from "@/lib/saas/staff-roles";
 
@@ -36,7 +36,7 @@ function pageNumber(value: string | undefined): number {
 }
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ page?: string; accounts?: string }> }) {
-  const me = await requireRoles(["SUPER_ADMIN"]);
+  const me = await requirePage("/dashboard/admin/staff");
   const mfa = await readJson<MfaStatus>(await springFetch("/api/v1/me/mfa"));
   if (!mfa.enabled) {
     return (

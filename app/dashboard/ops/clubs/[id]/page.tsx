@@ -5,9 +5,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { VenueForm } from "@/components/saas/venue-form";
 import { VenueList } from "@/components/saas/venue-list";
 import { placementStateLabel } from "@/components/saas/placement-timeline";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse, Venue } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { canOpen, canUsePlacementWorkflow } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { timeZoneOptions } from "@/lib/saas/time-format";
 
@@ -15,10 +15,11 @@ export const dynamic = "force-dynamic";
 
 /** One club for Trivium staff: its venues and the coaches placed there now, with a way to place more. */
 export default async function OpsClubPage({ params }: { params: Promise<{ id: string }> }) {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/clubs/[id]");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const canPlace = PLACEMENT_ROLES.includes(me.role) && me.features?.placementWorkflow === true;
+  const canPlace = canUsePlacementWorkflow(me);
+  const canOpenPlacement = canOpen(me, "/dashboard/ops/placements/[id]");
 
   const clubRes = await springFetch(`/api/v1/organizations/${id}`);
   if (clubRes.status === 404) notFound();
@@ -71,9 +72,13 @@ export default async function OpsClubPage({ params }: { params: Promise<{ id: st
             {coaches.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
-                  <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
-                    {personLabel(row.coachDisplayName, row.coachEmail)}
-                  </Link>
+                  {canOpenPlacement ? (
+                    <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
+                      {personLabel(row.coachDisplayName, row.coachEmail)}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-ink">{personLabel(row.coachDisplayName, row.coachEmail)}</span>
+                  )}
                   <span className="block text-ink-muted">
                     {row.roleLabel ? `${row.roleLabel} · ` : ""}
                     {row.startsOn ?? "—"} → {row.endsOn ?? "no end date"}

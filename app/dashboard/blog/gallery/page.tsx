@@ -1,12 +1,11 @@
 import { GalleryManager } from "@/components/blog/gallery-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, springFetch } from "@/lib/api/server";
-import { requireBlog } from "@/lib/blog/server";
+import { readJson, springFetch, requirePage } from "@/lib/api/server";
 import type { GalleryItem } from "@/lib/blog/types";
 
 export default async function GalleryAdminPage() {
-  await requireBlog("blogAdmin");
+  await requirePage("/dashboard/blog/gallery");
   const items = await readJson<GalleryItem[]>(await springFetch("/api/v1/admin/gallery"));
   return (
     <DashboardPage title="Gallery">

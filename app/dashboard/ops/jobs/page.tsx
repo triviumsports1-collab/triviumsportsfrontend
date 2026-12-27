@@ -2,12 +2,11 @@ import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { OpsJobTable } from "@/components/saas/ops-job-table";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { JobPosting, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
 
 export default async function OpsJobsPage() {
-  await requireRoles(OPS_ROLES);
+  await requirePage("/dashboard/ops/jobs");
   const [orgsRes, jobsRes] = await Promise.all([
     springFetch("/api/v1/organizations"),
     springFetch("/api/v1/ops/jobs?size=50"),

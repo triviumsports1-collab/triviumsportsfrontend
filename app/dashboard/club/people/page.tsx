@@ -5,9 +5,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { InvitationList, Pages } from "@/components/saas/invitation-list";
 import { InviteButton } from "@/components/saas/invite-button";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClubPerson, Invitation, Organization, PageResponse } from "@/lib/api/types";
-import { CLUB_ROLES } from "@/lib/auth/roles";
 
 function roleLabel(person: ClubPerson): string {
   if (person.role === "CLUB_BILLING") {
@@ -17,7 +16,7 @@ function roleLabel(person: ClubPerson): string {
 }
 
 export default async function ClubPeoplePage({ searchParams }: { searchParams: Promise<{ org?: string; page?: string }> }) {
-  const me = await requireRoles(CLUB_ROLES);
+  const me = await requirePage("/dashboard/club/people");
   const params = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;

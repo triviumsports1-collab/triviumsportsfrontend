@@ -3,14 +3,13 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { CreditNoteList, FinanceInvoiceList } from "@/components/saas/finance-invoices";
 import { LoadError } from "@/components/saas/load-error";
 import { ReadyToInvoiceList } from "@/components/saas/payments/ready-to-invoice";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { CreditNote, FinanceInvoice, ReadyToInvoice } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
 export default async function FinanceInvoicesPage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/invoices");
   const creditsOn = me.features?.billingCreditNotes === true;
   const manualOn = me.features?.paymentsManual === true;
   const paymentsOn = manualOn || me.features?.paymentsOnline === true;

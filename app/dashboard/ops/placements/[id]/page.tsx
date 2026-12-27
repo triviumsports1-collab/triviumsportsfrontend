@@ -4,19 +4,19 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
 import { PlacementActions } from "@/components/saas/placement-actions";
 import { PlacementTimeline, placementStateLabel } from "@/components/saas/placement-timeline";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse, PlacementTimelineEntry } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { canUsePlacementWorkflow } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
 
 export default async function OpsPlacementDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/placements/[id]");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const workflow = me.features?.placementWorkflow === true;
-  const canChange = workflow && PLACEMENT_ROLES.includes(me.role);
+  const canChange = canUsePlacementWorkflow(me);
 
   const placementRes = await springFetch(`/api/v1/placements/${id}`);
   if (placementRes.status === 404) notFound();

@@ -4,9 +4,10 @@ import { ResetTwoStepForm } from "@/components/saas/reset-two-step-form";
 import { TwoStepPanel } from "@/components/saas/two-step-panel";
 import { readJson, requireMe, springFetch } from "@/lib/api/server";
 import type { MfaStatus } from "@/lib/api/types";
+import { can } from "@/lib/auth/access";
 import { homeForRole } from "@/lib/auth/roles";
 
-/** Uses requireMe, not requireRoles: accounts held back until they set this up must reach it. */
+/** Uses requireMe, not requirePage: accounts held back until they set this up must reach it. */
 export default async function SecurityPage() {
   const me = await requireMe();
   const status = await readJson<MfaStatus>(await springFetch("/api/v1/me/mfa"));
@@ -27,7 +28,7 @@ export default async function SecurityPage() {
         ) : null}
         <TwoStepPanel status={status} homeHref={homeForRole(me.role)} />
       </section>
-      {me.role === "SUPER_ADMIN" && status.enabled ? (
+      {can(me, "staff.manage") && status.enabled ? (
         <section className="space-y-4 border-t border-line pt-6">
           <h2 className="text-lg font-semibold text-ink">Help a colleague who lost their phone</h2>
           <ResetTwoStepForm />

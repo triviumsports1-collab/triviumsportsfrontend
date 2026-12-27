@@ -4,7 +4,7 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
 
 const PAGE_SIZE = 25;
@@ -33,7 +33,7 @@ function hrefWith(filters: Filters, change: Partial<Filters>): string {
 }
 
 export default async function ClubTimesheetsPage({ searchParams }: { searchParams: Promise<Filters> }) {
-  const me = await requireRoles(["EMPLOYER", "CLUB_DIRECTOR"]);
+  const me = await requirePage("/dashboard/club/timesheets");
   const queries = me.features?.timeQueries === true;
   const filters = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
@@ -175,7 +175,9 @@ export default async function ClubTimesheetsPage({ searchParams }: { searchParam
         </div>
       </form>
 
-      {result.content.length === 0 ? (
+      {!response.ok ? (
+        <LoadError what="hours" status={response.status} />
+      ) : result.content.length === 0 ? (
         <EmptyState
           title={filtered ? "No hours match these filters" : "Nothing to review"}
           body={filtered ? "Try a wider date range or another status." : "Submitted coach hours will land here."}

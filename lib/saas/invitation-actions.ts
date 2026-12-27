@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiProblemError, fieldErrorMap } from "@/lib/api/problem";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, actionFetch } from "@/lib/api/server";
+import type { Action } from "@/lib/auth/access";
 import type { InvitationAccess, InvitationLink, PlacementTerms, StaffAccess } from "@/lib/api/types";
 
 export type InvitationResult = {
@@ -18,10 +19,10 @@ export type InvitationResult = {
 
 const FAILED = "That did not go through. Try again.";
 
-async function send(method: string, path: string, body?: unknown): Promise<InvitationResult> {
+async function send(action: Action, method: string, path: string, body?: unknown): Promise<InvitationResult> {
   let response: Response;
   try {
-    response = await springFetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await actionFetch(action, path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     return { ok: false, detail: FAILED };
   }
@@ -58,7 +59,7 @@ export async function createClubAction(input: {
   state?: string;
   leadId?: string;
 }): Promise<InvitationResult> {
-  const result = await send("POST", "/api/v1/ops/clubs", input);
+  const result = await send("clubs.manage", "POST", "/api/v1/ops/clubs", input);
   refresh();
   return result;
 }
@@ -77,12 +78,12 @@ export async function inviteAction(input: {
 }): Promise<InvitationResult> {
   const { asClub, ...body } = input;
   const result = asClub
-    ? await send("POST", `/api/v1/organizations/${input.organizationId}/invitations`, {
+    ? await send("clubPeople.manage", "POST", `/api/v1/organizations/${input.organizationId}/invitations`, {
         access: input.access,
         email: input.email,
         name: input.name,
       })
-    : await send("POST", "/api/v1/ops/invitations", body);
+    : await send("people.invite", "POST", "/api/v1/ops/invitations", body);
   refresh();
   return result;
 }
@@ -92,7 +93,7 @@ export async function inviteStaffAction(input: {
   email: string;
   name?: string;
 }): Promise<InvitationResult> {
-  const result = await send("POST", "/api/v1/admin/staff-invitations", input);
+  const result = await send("staff.manage", "POST", "/api/v1/admin/staff-invitations", input);
   refresh();
   return result;
 }
@@ -103,31 +104,31 @@ export async function changeInvitationAction(
   change: "resend" | "revoke" | "approve",
   from: string,
 ): Promise<InvitationResult> {
-  const base =
+  const [action, base]: [Action, string] =
     from === "ops"
-      ? "/api/v1/ops/invitations"
+      ? ["people.invite", "/api/v1/ops/invitations"]
       : from === "staff"
-        ? "/api/v1/admin/staff-invitations"
-        : `/api/v1/organizations/${from}/invitations`;
-  const result = await send("POST", `${base}/${id}/${change}`);
+        ? ["staff.manage", "/api/v1/admin/staff-invitations"]
+        : ["clubPeople.manage", `/api/v1/organizations/${from}/invitations`];
+  const result = await send(action, "POST", `${base}/${id}/${change}`);
   refresh();
   return result;
 }
 
 export async function disableStaffAccountAction(id: string, reason: string): Promise<InvitationResult> {
-  const result = await send("POST", `/api/v1/admin/staff-accounts/${id}/disable`, { reason });
+  const result = await send("staff.manage", "POST", `/api/v1/admin/staff-accounts/${id}/disable`, { reason });
   refresh();
   return result;
 }
 
 export async function removePersonAction(organizationId: string, userId: string): Promise<InvitationResult> {
-  const result = await send("DELETE", `/api/v1/organizations/${organizationId}/members/${userId}`);
+  const result = await send("clubPeople.manage", "DELETE", `/api/v1/organizations/${organizationId}/members/${userId}`);
   refresh();
   return result;
 }
 
 export async function verifyClubAction(organizationId: string): Promise<InvitationResult> {
-  const result = await send("PATCH", `/api/v1/organizations/${organizationId}`, { verificationStatus: "VERIFIED" });
+  const result = await send("clubs.manage", "PATCH", `/api/v1/organizations/${organizationId}`, { verificationStatus: "VERIFIED" });
   refresh();
   return result;
 }

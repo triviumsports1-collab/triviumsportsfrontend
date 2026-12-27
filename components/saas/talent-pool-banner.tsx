@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { readJson, springFetch } from "@/lib/api/server";
 import type { Me, PageResponse, TalentPoolEntry } from "@/lib/api/types";
-import { PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { canUsePlacementWorkflow } from "@/lib/auth/access";
 
 /** "N coaches are waiting for a club", for Trivium placement staff. Nothing when none are, or the workflow is off. */
 export async function TalentPoolBanner({ me }: { me: Me }) {
-  if (me.features?.placementWorkflow !== true || !PLACEMENT_ROLES.includes(me.role)) {
+  if (!canUsePlacementWorkflow(me)) {
     return null;
   }
   const response = await springFetch("/api/v1/placements/talent-pool?size=1");

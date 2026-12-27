@@ -1,12 +1,11 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { FormBuilder } from "@/components/saas/form-builder";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
-import { FORM_ADMIN_ROLES } from "@/lib/auth/roles";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { FormDefinition } from "@/lib/api/types";
 
 export default async function AdminFormsPage() {
-  await requireRoles(FORM_ADMIN_ROLES);
+  await requirePage("/dashboard/admin/forms");
   const response = await springFetch("/api/v1/admin/form-definitions");
   let loadFailed: number | null = null;
   const forms = response.ok ? await readJson<FormDefinition[]>(response) : [];

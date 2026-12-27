@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { ClubSwitcher } from "@/components/saas/club-switcher";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { VisaTimeline } from "@/components/saas/visa-timeline";
-import { loadJson, requireRoles } from "@/lib/api/server";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { Organization, Placement, VisaSnapshot } from "@/lib/api/types";
-import { CLUB_ROLES } from "@/lib/auth/roles";
 import { personLabel } from "@/lib/saas/labels";
 
 type ClubVisa = {
@@ -22,10 +22,10 @@ type ClubVisa = {
 export default async function ClubCompliancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ coachUserId?: string }>;
+  searchParams: Promise<{ coachUserId?: string; org?: string }>;
 }) {
-  await requireRoles(CLUB_ROLES);
-  const { coachUserId } = await searchParams;
+  await requirePage("/dashboard/club/compliance");
+  const { coachUserId, org: requestedOrgId } = await searchParams;
   const orgs = await loadJson<Organization[]>("/api/v1/organizations");
   if (!orgs.ok) {
     return (
@@ -34,7 +34,7 @@ export default async function ClubCompliancePage({
       </DashboardPage>
     );
   }
-  const org = orgs.data[0];
+  const org = orgs.data.find((candidate) => candidate.id === requestedOrgId) ?? orgs.data[0];
   const placements = org ? await loadJson<Placement[]>(`/api/v1/organizations/${org.id}/placements`) : null;
   // Coaches currently placed with the club, once each: the API shows flags for active placements only.
   const coaches = new Map<string, string>();
@@ -52,6 +52,7 @@ export default async function ClubCompliancePage({
   const visa = snapshot?.ok ? snapshot.data : null;
   return (
     <DashboardPage title="Coach authorization flags">
+      {org ? <ClubSwitcher clubs={orgs.data} current={org.id} path="/dashboard/club/compliance" /> : null}
       <p className="text-sm text-ink-muted">
         Clubs only see flags a coach has chosen to share. Notes and passport details stay private.
       </p>
@@ -67,7 +68,7 @@ export default async function ClubCompliancePage({
             .map(([id, name]) => (
               <Link
                 key={id}
-                href={`/dashboard/club/compliance?coachUserId=${encodeURIComponent(id)}`}
+                href={`/dashboard/club/compliance?${new URLSearchParams({ org: org?.id ?? "", coachUserId: id }).toString()}`}
                 aria-current={id === selected ? "page" : undefined}
                 className={
                   id === selected

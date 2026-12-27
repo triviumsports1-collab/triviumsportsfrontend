@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { fieldErrorMap, isRecord, parseProblem } from "@/lib/api/problem";
-import { springFetch } from "@/lib/api/server";
+import { actionFetch } from "@/lib/api/server";
+import type { Action } from "@/lib/auth/access";
 import type { PageResponse } from "@/lib/api/types";
 import { pictureIds } from "@/lib/blog/post-form";
 import { TRY_AGAIN, type Failure, type Result } from "@/lib/blog/result";
@@ -80,9 +81,9 @@ function failure(status: number, body: unknown): Failure {
   return result;
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<Result<T>> {
+async function call<T>(action: Action, method: string, path: string, body?: unknown): Promise<Result<T>> {
   try {
-    const response = await springFetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await actionFetch(action, path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
     const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     return response.ok ? { ok: true, data: payload as T } : failure(response.status, payload);
   } catch {
@@ -93,16 +94,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Re
 /* Posts. These do not revalidate: the editor keeps its own state and asks for a refresh when it wants one. */
 
 export async function createPostAction(title: string): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts`, { title });
+  return call("blog.write", "POST", `${BLOG}/posts`, { title });
 }
 
 export async function loadPostAction(id: string): Promise<Result<{ post: Post; pictures: MediaItem[] }>> {
-  const loaded = await call<Post>("GET", `${BLOG}/posts/${ref(id)}`);
+  const loaded = await call<Post>("blog.write", "GET", `${BLOG}/posts/${ref(id)}`);
   if (!loaded.ok) {
     return loaded;
   }
   const wanted = pictureIds(loaded.data.autosave?.post).slice(0, 100);
-  const more = wanted.length > 0 ? await call<PageResponse<MediaItem>>("GET", `${MEDIA}?ids=${wanted.map(ref).join(",")}`) : null;
+  const more = wanted.length > 0 ? await call<PageResponse<MediaItem>>("blog.write", "GET", `${MEDIA}?ids=${wanted.map(ref).join(",")}`) : null;
   return { ok: true, data: { post: loaded.data, pictures: [...loaded.data.media, ...(more?.ok ? more.data.content : [])] } };
 }
 
@@ -110,7 +111,7 @@ export async function savePostAction(
   id: string,
   input: { version: number; significantUpdate: boolean; note: string | null; post: PostInput },
 ): Promise<Result<Post>> {
-  return call("PUT", `${BLOG}/posts/${ref(id)}`, input);
+  return call("blog.write", "PUT", `${BLOG}/posts/${ref(id)}`, input);
 }
 
 /** Keeps unsaved text safe and checks it, in one round trip. */
@@ -121,14 +122,14 @@ export async function autosavePostAction(
 ): Promise<{ saved: Result<Autosave>; check: Result<CheckResult> }> {
   const path = `${BLOG}/posts/${ref(id)}`;
   const [saved, check] = await Promise.all([
-    call<Autosave>("PUT", `${path}/autosave`, { baseVersion, post }),
-    call<CheckResult>("POST", `${path}/check`, post),
+    call<Autosave>("blog.write", "PUT", `${path}/autosave`, { baseVersion, post }),
+    call<CheckResult>("blog.write", "POST", `${path}/check`, post),
   ]);
   return { saved, check };
 }
 
 export async function discardAutosaveAction(id: string): Promise<Result> {
-  return call("DELETE", `${BLOG}/posts/${ref(id)}/autosave`);
+  return call("blog.write", "DELETE", `${BLOG}/posts/${ref(id)}/autosave`);
 }
 
 export async function changePostAction(
@@ -136,11 +137,11 @@ export async function changePostAction(
   change: "publish" | "unpublish",
   version: number,
 ): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/${change === "publish" ? "publish" : "unpublish"}`, { version });
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/${change === "publish" ? "publish" : "unpublish"}`, { version });
 }
 
 export async function schedulePostAction(id: string, version: number, scheduledLocal: string): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/schedule`, { version, scheduledLocal });
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/schedule`, { version, scheduledLocal });
 }
 
 export async function archivePostAction(
@@ -148,36 +149,36 @@ export async function archivePostAction(
   version: number,
   replacementPostId: string | null,
 ): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/archive`, { version, replacementPostId });
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/archive`, { version, replacementPostId });
 }
 
 export async function requestReviewAction(id: string, requested: boolean): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/review-request`, { requested });
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/review-request`, { requested });
 }
 
 export async function deletePostAction(id: string, version: number): Promise<Result> {
-  const result = await call<null>("DELETE", `${BLOG}/posts/${ref(id)}?version=${Number(version)}`);
+  const result = await call<null>("blog.write", "DELETE", `${BLOG}/posts/${ref(id)}?version=${Number(version)}`);
   revalidatePath("/dashboard/blog");
   return result;
 }
 
 export async function restorePostAction(id: string): Promise<Result<Post>> {
-  const result = await call<Post>("POST", `${BLOG}/posts/${ref(id)}/restore`);
+  const result = await call<Post>("blog.write", "POST", `${BLOG}/posts/${ref(id)}/restore`);
   revalidatePath("/dashboard/blog");
   return result;
 }
 
 export async function restoreRevisionAction(id: string, revision: number, version: number): Promise<Result<Post>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/revisions/${Number(revision)}/restore`, { version });
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/revisions/${Number(revision)}/restore`, { version });
 }
 
 export async function previewLinkAction(id: string): Promise<Result<{ url: string; expiresAt: string }>> {
-  return call("POST", `${BLOG}/posts/${ref(id)}/preview-link`);
+  return call("blog.write", "POST", `${BLOG}/posts/${ref(id)}/preview-link`);
 }
 
 /** Published posts by title, to point readers of an archived post to. */
 export async function findPostsAction(query: string): Promise<Result<PageResponse<{ id: string; title: string }>>> {
-  return call("GET", `${BLOG}/posts?status=PUBLISHED&size=10&q=${encodeURIComponent(query)}`);
+  return call("blog.write", "GET", `${BLOG}/posts?status=PUBLISHED&size=10&q=${encodeURIComponent(query)}`);
 }
 
 export async function checkSlugAction(
@@ -189,7 +190,7 @@ export async function checkSlugAction(
   if (id) {
     query.set("id", ref(id));
   }
-  return call("GET", `${BLOG}/slugs/check?${query}`);
+  return call("blog.write", "GET", `${BLOG}/slugs/check?${query}`);
 }
 
 /* Categories, tags and authors. */
@@ -198,13 +199,13 @@ export async function saveCategoryAction(
   id: string | null,
   input: { version: number | null; parentId: string | null; page: TermInput },
 ): Promise<Result<Category>> {
-  const result = await call<Category>(id ? "PUT" : "POST", `${BLOG}/categories${id ? `/${ref(id)}` : ""}`, input);
+  const result = await call<Category>("blog.edit", id ? "PUT" : "POST", `${BLOG}/categories${id ? `/${ref(id)}` : ""}`, input);
   revalidatePath("/dashboard/blog/categories");
   return result;
 }
 
 export async function orderCategoriesAction(parentId: string | null, ids: string[]): Promise<Result<Category[]>> {
-  const result = await call<Category[]>("PUT", `${BLOG}/categories/order`, { parentId, ids });
+  const result = await call<Category[]>("blog.edit", "PUT", `${BLOG}/categories/order`, { parentId, ids });
   revalidatePath("/dashboard/blog/categories");
   return result;
 }
@@ -213,20 +214,20 @@ export async function saveTagAction(
   id: string | null,
   input: { version: number | null; page: TermInput },
 ): Promise<Result<Tag>> {
-  const result = await call<Tag>(id ? "PUT" : "POST", `${BLOG}/tags${id ? `/${ref(id)}` : ""}`, input);
+  const result = await call<Tag>("blog.edit", id ? "PUT" : "POST", `${BLOG}/tags${id ? `/${ref(id)}` : ""}`, input);
   revalidatePath("/dashboard/blog/tags");
   return result;
 }
 
 export async function findTagsAction(query: string): Promise<Result<PageResponse<Tag>>> {
-  return call("GET", `${BLOG}/tags?size=10&q=${encodeURIComponent(query)}`);
+  return call("blog.write", "GET", `${BLOG}/tags?size=10&q=${encodeURIComponent(query)}`);
 }
 
 export async function saveAuthorAction(
   id: string | null,
   input: AuthorInput & { version: number | null },
 ): Promise<Result<{ id: string }>> {
-  const result = await call<{ id: string }>(id ? "PUT" : "POST", `${BLOG}/authors${id ? `/${ref(id)}` : ""}`, input);
+  const result = await call<{ id: string }>("blog.edit", id ? "PUT" : "POST", `${BLOG}/authors${id ? `/${ref(id)}` : ""}`, input);
   revalidatePath("/dashboard/blog/authors");
   return result;
 }
@@ -243,7 +244,7 @@ export async function deleteTermAction(
   if (moveTo) {
     query.set(kind === "tags" ? "mergeInto" : "reassignTo", ref(moveTo));
   }
-  const result = await call<null>("DELETE", `${BLOG}/${kind}/${ref(id)}?${query}`);
+  const result = await call<null>("blog.edit", "DELETE", `${BLOG}/${kind}/${ref(id)}?${query}`);
   revalidatePath(`/dashboard/blog/${kind}`);
   return result;
 }
@@ -258,8 +259,8 @@ export async function setBlogAccessAction(
   const path = `${BLOG}/staff/${ref(userId)}`;
   const result =
     access.role || access.notify
-      ? await call<null>("PUT", path, { blogRole: access.role, notifyComments: access.notify })
-      : await call<null>("DELETE", path);
+      ? await call<null>("blog.admin", "PUT", path, { blogRole: access.role, notifyComments: access.notify })
+      : await call<null>("blog.admin", "DELETE", path);
   revalidatePath("/dashboard/blog/access");
   return result;
 }
@@ -267,7 +268,7 @@ export async function setBlogAccessAction(
 /* Pictures. */
 
 export async function listMediaAction(query: string, page: number): Promise<Result<PageResponse<MediaItem>>> {
-  return call("GET", `${MEDIA}?size=18&page=${Math.max(0, Number(page) || 0)}&q=${encodeURIComponent(query)}`);
+  return call("blog.write", "GET", `${MEDIA}?size=18&page=${Math.max(0, Number(page) || 0)}&q=${encodeURIComponent(query)}`);
 }
 
 export async function createUploadAction(input: {
@@ -275,40 +276,40 @@ export async function createUploadAction(input: {
   byteSize: number;
   fileName: string;
 }): Promise<Result<UploadTicket>> {
-  return call("POST", `${MEDIA}/uploads`, input);
+  return call("blog.admin", "POST", `${MEDIA}/uploads`, input);
 }
 
 export async function completeUploadAction(id: string, alt: string | null): Promise<Result<MediaItem>> {
-  return call("POST", `${MEDIA}/${ref(id)}/complete`, { alt });
+  return call("blog.admin", "POST", `${MEDIA}/${ref(id)}/complete`, { alt });
 }
 
 export async function updateMediaAction(
   id: string,
   text: { alt: string | null; caption: string | null },
 ): Promise<Result<MediaItem>> {
-  return call("PATCH", `${MEDIA}/${ref(id)}`, text);
+  return call("blog.admin", "PATCH", `${MEDIA}/${ref(id)}`, text);
 }
 
 export async function deleteMediaAction(id: string): Promise<Result> {
-  return call("DELETE", `${MEDIA}/${ref(id)}`);
+  return call("blog.admin", "DELETE", `${MEDIA}/${ref(id)}`);
 }
 
 /* The gallery page. */
 
 export async function addToGalleryAction(mediaId: string): Promise<Result<{ id: string }>> {
-  return call("POST", GALLERY, { mediaId: ref(mediaId) });
+  return call("blog.admin", "POST", GALLERY, { mediaId: ref(mediaId) });
 }
 
 export async function updateGalleryAction(id: string, text: { alt: string; caption: string | null }): Promise<Result> {
-  return call("PUT", `${GALLERY}/${ref(id)}`, text);
+  return call("blog.admin", "PUT", `${GALLERY}/${ref(id)}`, text);
 }
 
 export async function orderGalleryAction(ids: string[]): Promise<Result> {
-  return call("PUT", `${GALLERY}/order`, { ids });
+  return call("blog.admin", "PUT", `${GALLERY}/order`, { ids });
 }
 
 export async function removeFromGalleryAction(id: string): Promise<Result> {
-  return call("DELETE", `${GALLERY}/${ref(id)}`);
+  return call("blog.admin", "DELETE", `${GALLERY}/${ref(id)}`);
 }
 
 /* Comments. The API refreshes the post's public page itself; these only refresh the queue. */
@@ -316,19 +317,19 @@ export async function removeFromGalleryAction(id: string): Promise<Result> {
 const COMMENTS = `${BLOG}/comments`;
 
 export async function commentActionsAction(ids: string[], action: CommentStatus): Promise<Result<CommentActionResult[]>> {
-  const result = await call<CommentActionResult[]>("POST", `${COMMENTS}/actions`, { ids: ids.map(ref), action });
+  const result = await call<CommentActionResult[]>("blog.moderate", "POST", `${COMMENTS}/actions`, { ids: ids.map(ref), action });
   revalidatePath("/dashboard/blog/comments");
   return result;
 }
 
 export async function editCommentAction(id: string, version: number, body: string): Promise<Result<ModeratedComment>> {
-  const result = await call<ModeratedComment>("PATCH", `${COMMENTS}/${ref(id)}`, { version, body });
+  const result = await call<ModeratedComment>("blog.moderate", "PATCH", `${COMMENTS}/${ref(id)}`, { version, body });
   revalidatePath("/dashboard/blog/comments");
   return result;
 }
 
 export async function replyCommentAction(id: string, body: string): Promise<Result<ModeratedComment>> {
-  const result = await call<ModeratedComment>("POST", `${COMMENTS}/${ref(id)}/replies`, { body });
+  const result = await call<ModeratedComment>("blog.moderate", "POST", `${COMMENTS}/${ref(id)}/replies`, { body });
   revalidatePath("/dashboard/blog/comments");
   return result;
 }

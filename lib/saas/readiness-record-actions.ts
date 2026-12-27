@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiProblemError } from "@/lib/api/problem";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, actionFetch } from "@/lib/api/server";
+import type { Action } from "@/lib/auth/access";
 import type { ReadinessRecord } from "@/lib/api/types";
 
 /** Result of a records action. `detail` is the API's own message, written for the person. */
@@ -30,8 +31,8 @@ function fail(error: unknown): { ok: false; detail: string } {
   return { ok: false, detail: FAILED };
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  return readJson<T>(await springFetch(path, { method: "POST", body: JSON.stringify(body) }));
+async function post<T>(action: Action, path: string, body: unknown): Promise<T> {
+  return readJson<T>(await actionFetch(action, path, { method: "POST", body: JSON.stringify(body) }));
 }
 
 export type UploadTicket = { objectId: string; uploadUrl: string; expiresAt: string; evidenceToken: string };
@@ -45,7 +46,7 @@ export async function startEvidenceUploadAction(
   try {
     return {
       ok: true,
-      value: await post<UploadTicket>(`/api/v1/coaches/${coachUserId}/readiness-records/uploads`, { contentType }),
+      value: await post<UploadTicket>("placements.change", `/api/v1/coaches/${coachUserId}/readiness-records/uploads`, { contentType }),
     };
   } catch (error) {
     return fail(error);
@@ -67,7 +68,7 @@ export async function addReadinessRecordAction(
 ): Promise<RecordResult<ReadinessRecord>> {
   if (!UUID.test(coachUserId) || !CODE.test(input.checkCode)) return { ok: false, detail: FAILED };
   try {
-    const record = await post<ReadinessRecord>(`/api/v1/coaches/${coachUserId}/readiness-records`, input);
+    const record = await post<ReadinessRecord>("placements.change", `/api/v1/coaches/${coachUserId}/readiness-records`, input);
     revalidatePath(`/dashboard/ops/coaches/${coachUserId}/records`);
     revalidatePath("/dashboard/ops/talent-pool");
     return { ok: true, value: record };
@@ -83,7 +84,7 @@ export async function revokeReadinessRecordAction(
 ): Promise<RecordResult> {
   if (!UUID.test(coachUserId) || !CODE.test(checkCode)) return { ok: false, detail: FAILED };
   try {
-    await post(`/api/v1/coaches/${coachUserId}/readiness-records/${checkCode}/revoke`, { reason });
+    await post("placements.change", `/api/v1/coaches/${coachUserId}/readiness-records/${checkCode}/revoke`, { reason });
     revalidatePath(`/dashboard/ops/coaches/${coachUserId}/records`);
     return { ok: true, value: undefined };
   } catch (error) {
@@ -95,7 +96,7 @@ export async function revokeReadinessRecordAction(
 export async function evidenceLinkAction(recordId: string): Promise<RecordResult<string>> {
   if (!UUID.test(recordId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/readiness-records/${recordId}/evidence`);
+    const response = await actionFetch("placements.change", `/api/v1/readiness-records/${recordId}/evidence`);
     const link = await readJson<{ url: string; expiresAt: string }>(response);
     return { ok: true, value: link.url };
   } catch (error) {

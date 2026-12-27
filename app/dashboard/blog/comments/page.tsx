@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/api/server";
 import Link from "next/link";
 import { CommentQueue } from "@/components/blog/comment-queue";
 import { inputClass, labelClass, outlineButton } from "@/components/blog/ui";
@@ -5,7 +6,7 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import { BLOG_TIME_ZONE, zoneLabel } from "@/lib/blog/format";
-import { blogGet, pageNumber, requireBlog } from "@/lib/blog/server";
+import { blogGet, pageNumber } from "@/lib/blog/server";
 import type { CommentQueue as Queue, CommentStatus } from "@/lib/blog/types";
 
 const TABS: { key: CommentStatus; label: string }[] = [
@@ -40,7 +41,7 @@ function address(query: Query, change: Query): string {
 }
 
 export default async function BlogCommentsPage({ searchParams }: { searchParams: Promise<Query> }) {
-  await requireBlog("blogModerate");
+  await requirePage("/dashboard/blog/comments");
   const raw = await searchParams;
   const status = TABS.find((tab) => tab.key === raw.status)?.key ?? "PENDING";
   const query: Query = {

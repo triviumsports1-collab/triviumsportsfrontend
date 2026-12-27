@@ -3,16 +3,15 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { PlacementList } from "@/components/saas/placement-list";
-import { failedStatus, readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { failedStatus, readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, Placement } from "@/lib/api/types";
-import { CLUB_ROLES } from "@/lib/auth/roles";
 import { personLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
 
 /** Coaches Trivium Sports has placed at the club. Read only: changes go through Trivium. */
 export default async function ClubCoachesPage({ searchParams }: { searchParams: Promise<{ org?: string; show?: string }> }) {
-  await requireRoles(CLUB_ROLES);
+  await requirePage("/dashboard/club/coaches");
   const params = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];

@@ -1,11 +1,12 @@
+import { requirePage } from "@/lib/api/server";
 import { AuthorManager } from "@/components/blog/author-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { blogGet, picturesById, requireBlog } from "@/lib/blog/server";
+import { blogGet, picturesById } from "@/lib/blog/server";
 import type { Author, BlogStaff } from "@/lib/blog/types";
 
 export default async function BlogAuthorsPage() {
-  const me = await requireBlog("blogEdit");
+  const me = await requirePage("/dashboard/blog/authors");
   const admin = me.features?.blogAdmin === true;
   const [authors, staff] = await Promise.all([
     blogGet<Author[]>("/authors"),

@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { ApiProblemError, isRecord, parseProblem } from "@/lib/api/problem";
 import type { Me } from "@/lib/api/types";
-import { isRole, type Role } from "@/lib/auth/roles";
-import { homeForRole } from "@/lib/auth/roles";
+import { areaOf, can, canEnter, canOpen, fallbackFor, type Action, type Area, type PageRoute } from "@/lib/auth/access";
+import { isRole } from "@/lib/auth/roles";
 import { readAccessToken } from "@/lib/auth/session";
 import { resolveSpringBase } from "@/lib/api/spring-base";
 
@@ -90,23 +91,37 @@ export function failedStatus(response: Response | null | undefined): number | nu
   return response.status;
 }
 
-export async function getMe(): Promise<Me | null> {
-  const access = await readAccessToken();
-  if (!access) {
-    return null;
+type MeResult = { ok: true; me: Me } | { ok: false; status: number; payload: unknown };
+
+/** `/me`, asked once per page however many layouts and guards need it. */
+const loadMe = cache(async (): Promise<MeResult> => {
+  if (!(await readAccessToken())) {
+    return { ok: false, status: 401, payload: null };
   }
   const response = await springFetch("/api/v1/me");
-  if (response.status === 401) {
-    return null;
-  }
+  const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    return { ok: false, status: response.status, payload };
+  }
+  if (!isRecord(payload) || typeof payload.role !== "string" || !isRole(payload.role)) {
+    return { ok: false, status: 401, payload: null };
+  }
+  return { ok: true, me: payload as Me };
+});
+
+/**
+ * The signed-in person, or null when nobody is. Any other failure is raised, so a short outage shows an error with a
+ * retry instead of sending the person to sign in.
+ */
+export async function getMe(): Promise<Me | null> {
+  const result = await loadMe();
+  if (result.ok) {
+    return result.me;
+  }
+  if (result.status === 401 || result.status === 403) {
     return null;
   }
-  const payload = await readJson<Me>(response);
-  if (!isRole(payload.role)) {
-    return null;
-  }
-  return payload;
+  throw new ApiProblemError({ detail: "Your account could not be loaded. Try again in a minute." }, result.status);
 }
 
 export async function requireMe(): Promise<Me> {
@@ -117,49 +132,41 @@ export async function requireMe(): Promise<Me> {
   return me;
 }
 
-export async function requireRoles(allowed: readonly Role[]): Promise<Me> {
+/** Guards one dashboard page. Someone who may not open it goes to the nearest page they can use. */
+export async function requirePage(page: PageRoute): Promise<Me> {
   const me = await requireMe();
   if (me.mfaPending) {
     redirect("/dashboard/security");
   }
-  if (!allowed.includes(me.role)) {
-    redirect(homeForRole(me.role));
+  if (!canOpen(me, page)) {
+    redirect(fallbackFor(me, areaOf(page)));
   }
   return me;
 }
 
-export function asMe(value: unknown): Me | null {
-  if (!isRecord(value) || typeof value.email !== "string" || typeof value.role !== "string") {
-    return null;
+/** Guards a section's layout. Its pages still guard themselves: layouts do not run again on every navigation. */
+export async function requireArea(area: Area): Promise<Me> {
+  const me = await requireMe();
+  if (me.mfaPending) {
+    redirect("/dashboard/security");
   }
-  if (!isRole(value.role)) {
-    return null;
+  if (!canEnter(me, area)) {
+    redirect(fallbackFor(me, area));
   }
-  return {
-    publicId: String(value.publicId ?? ""),
-    email: value.email,
-    role: value.role,
-    status: String(value.status ?? ""),
-    emailVerified: Boolean(value.emailVerified),
-    mfaRequired: Boolean(value.mfaRequired),
-    mfaPending: value.mfaPending === true,
-    features: isRecord(value.features)
-      ? {
-          timeRequirePlacement: value.features.timeRequirePlacement === true,
-          timeTimedEntries: value.features.timeTimedEntries === true,
-          timeRequireVerifiedOrg: value.features.timeRequireVerifiedOrg === true,
-          timeClock: value.features.timeClock === true,
-          timeLocationCheck: value.features.timeLocationCheck === true,
-          timeQr: value.features.timeQr === true,
-          timeReviewWorkflow: value.features.timeReviewWorkflow === true,
-          payLedger: value.features.payLedger === true,
-          payPayouts: value.features.payPayouts === true,
-          invitations: value.features.invitations === true,
-          blogWrite: value.features.blogWrite === true,
-          blogEdit: value.features.blogEdit === true,
-          blogModerate: value.features.blogModerate === true,
-          blogAdmin: value.features.blogAdmin === true,
-        }
-      : undefined,
-  };
+  return me;
+}
+
+/**
+ * `springFetch` for server actions and downloads, which anyone signed in can call directly. Without the right to
+ * `action` nothing is sent and the answer is the API's own kind of refusal, so callers handle both the same way.
+ */
+export async function actionFetch(action: Action, path: string, init: RequestInit = {}): Promise<Response> {
+  const result = await loadMe();
+  if (!result.ok) {
+    return Response.json(result.payload, { status: result.status });
+  }
+  if (!can(result.me, action)) {
+    return Response.json({ title: "Forbidden", status: 403, detail: "Your account cannot do this." }, { status: 403 });
+  }
+  return springFetch(path, init);
 }

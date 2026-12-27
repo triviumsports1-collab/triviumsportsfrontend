@@ -4,9 +4,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayAdjustment } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +14,7 @@ export default async function AdjustmentsPage({
 }: {
   searchParams: Promise<{ timesheet?: string | string[] }>;
 }) {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/adjustments");
   if (me.features?.payLedger !== true) {
     return (
       <DashboardPage title="Adjustments">

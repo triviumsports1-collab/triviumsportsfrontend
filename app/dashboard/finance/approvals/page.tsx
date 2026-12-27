@@ -2,14 +2,13 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
 import { RateApprovals } from "@/components/saas/rate-approvals";
 import { RateCardsOff } from "@/components/saas/rate-cards-off";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { RateCard, RateCardVersion, RateRequest } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
 export default async function RateApprovalsPage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/approvals");
   if (me.features?.rateCards !== true) {
     return (
       <DashboardPage title="Rate approvals">

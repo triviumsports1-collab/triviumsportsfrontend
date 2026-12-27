@@ -3,83 +3,19 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { Role } from "@/lib/auth/roles";
+import type { MenuGroup } from "@/lib/auth/access";
+import { activePage } from "@/lib/auth/active-page";
 
-const coreLinks = [
-  { href: "/dashboard/ops", label: "Overview" },
-  { href: "/dashboard/ops/jobs", label: "Jobs" },
-  { href: "/dashboard/ops/hiring", label: "Hiring" },
-  { href: "/dashboard/ops/placements", label: "Placements" },
-  { href: "/dashboard/ops/leads", label: "Leads" },
-  { href: "/dashboard/ops/players", label: "Players" },
-  { href: "/dashboard/ops/compliance", label: "Compliance" },
-  { href: "/dashboard/ops/directory", label: "Directory" },
-] as const;
-
-function isActive(pathname: string, href: string, audience: string | null) {
-  if (href === "/dashboard/ops") {
-    return pathname === "/dashboard/ops";
-  }
-  if (href === "/dashboard/ops/players") {
-    return pathname === "/dashboard/ops/players" || (pathname === "/dashboard/ops/leads" && audience === "PLAYER");
-  }
-  if (href === "/dashboard/ops/leads") {
-    return (pathname === "/dashboard/ops/leads" || pathname.startsWith("/dashboard/ops/leads/")) && audience !== "PLAYER";
-  }
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-export function OpsWorkspace({
-  email,
-  role,
-  invitations = false,
-  blog = false,
-  talentPool = false,
-  children,
-}: {
-  email: string;
-  role: Role;
-  invitations?: boolean;
-  blog?: boolean;
-  /** Placement staff with the workflow on. */
-  talentPool?: boolean;
-  children: React.ReactNode;
-}) {
+export function OpsWorkspace({ email, menu, children }: { email: string; menu: MenuGroup[]; children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const audience = searchParams.get("audience");
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const extra =
-    role === "SUPER_ADMIN"
-      ? [
-          { href: "/dashboard/admin/forms", label: "Forms" },
-          { href: "/dashboard/finance", label: "Finance" },
-          { href: "/dashboard/admin/staff", label: "Staff" },
-        ]
-      : [];
-  extra.push({ href: "/dashboard/security", label: "Security" });
-  // Hours checks and pay adjustments are refused to PLATFORM_ADMIN by the API, so no link to a dead end.
-  const timeAndPay =
-    role === "PLATFORM_ADMIN"
-      ? []
-      : [
-          { href: "/dashboard/ops/time", label: "Time" },
-          { href: "/dashboard/ops/pay", label: "Pay" },
-        ];
-  const links = [
-    ...coreLinks,
-    ...(talentPool
-      ? [
-          { href: "/dashboard/ops/talent-pool", label: "Talent Pool" },
-          { href: "/dashboard/ops/placements/review", label: "Needs review" },
-        ]
-      : []),
-    ...timeAndPay,
-    ...(invitations ? [{ href: "/dashboard/ops/invitations", label: "Invitations" }] : []),
-    ...(blog ? [{ href: "/dashboard/blog", label: "Blog" }] : []),
-    ...extra,
-  ];
+  const current = activePage(
+    menu.flatMap((group) => group.items.map((item) => item.href)),
+    pathname,
+    searchParams.get("audience"),
+  );
 
   async function logout() {
     await fetch("/api/session/logout", { method: "POST" });
@@ -89,24 +25,29 @@ export function OpsWorkspace({
 
   const nav = (
     <nav className="flex flex-col gap-1 p-3" aria-label="Admin">
-      {links.map((item) => {
-        const active = isActive(pathname, item.href, audience);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setOpen(false)}
-            className={
-              active
-                ? "inline-flex min-h-11 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-ink"
-                : "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-canvas hover:text-ink"
-            }
-            aria-current={active ? "page" : undefined}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
+      {menu.map((group, index) => (
+        <div key={group.label ?? index} className="flex flex-col gap-1">
+          {group.label ? <p className="px-3 pt-3 text-xs font-semibold text-ink-muted">{group.label}</p> : null}
+          {group.items.map((item) => {
+            const active = item.href === current;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className={
+                  active
+                    ? "inline-flex min-h-11 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-ink"
+                    : "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-canvas hover:text-ink"
+                }
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 

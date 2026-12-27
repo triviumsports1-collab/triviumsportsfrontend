@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireRoles, springFetch } from "@/lib/api/server";
-import { OPS_ROLES } from "@/lib/auth/roles";
+import { requirePage, springFetch } from "@/lib/api/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  await requireRoles(OPS_ROLES);
+  await requirePage("/dashboard/ops/leads");
   const audience = new URL(request.url).searchParams.get("audience")?.trim() ?? "";
   const query = audience ? `?audience=${encodeURIComponent(audience)}` : "";
   const response = await springFetch(`/api/v1/ops/leads/export${query}`);

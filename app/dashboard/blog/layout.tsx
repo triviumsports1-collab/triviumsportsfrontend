@@ -1,17 +1,13 @@
 import type { ReactNode } from "react";
-import { BlogSubnav } from "@/components/blog/blog-subnav";
-import { requireBlog } from "@/lib/blog/server";
+import { SectionTabs } from "@/components/saas/section-tabs";
+import { requireArea } from "@/lib/api/server";
+import { menuFor } from "@/lib/auth/access";
 
 export default async function BlogLayout({ children }: { children: ReactNode }) {
-  const me = await requireBlog("blogWrite", "blogModerate");
+  const me = await requireArea("blog");
   return (
     <>
-      <BlogSubnav
-        write={me.features?.blogWrite === true}
-        edit={me.features?.blogEdit === true}
-        moderate={me.features?.blogModerate === true}
-        admin={me.features?.blogAdmin === true}
-      />
+      <SectionTabs label="Blog" menu={menuFor(me, "blog")} />
       {children}
     </>
   );

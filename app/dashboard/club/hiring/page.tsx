@@ -1,9 +1,8 @@
 import { AtsWorkspace } from "@/components/saas/ats-workspace";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
-import { CLUB_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +11,7 @@ export default async function ClubHiringPage({
 }: {
   searchParams: Promise<{ applicationId?: string; view?: string }>;
 }) {
-  await requireRoles(CLUB_ROLES);
+  await requirePage("/dashboard/club/hiring");
   const defaults = await searchParams;
   const view = defaults.view === "list" ? "list" : "board";
   const [orgsRes, appsRes] = await Promise.all([

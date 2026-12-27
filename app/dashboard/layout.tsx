@@ -5,9 +5,8 @@ import { DashboardNav } from "@/components/saas/dashboard-nav";
 import { OpsWorkspace } from "@/components/saas/ops-workspace";
 import { SessionKeeper } from "@/components/saas/session-keeper";
 import { requireMe } from "@/lib/api/server";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { canEnter, mainMenu } from "@/lib/auth/access";
 import { accessSecondsLeft } from "@/lib/auth/session";
-import { clubAccess } from "@/lib/auth/memberships";
 
 export const dynamic = "force-dynamic";
 
@@ -19,18 +18,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const me = await requireMe();
   const keeper = <SessionKeeper expiresInSeconds={await accessSecondsLeft()} />;
   const notice = me.emailVerified || me.mfaPending ? null : <ConfirmEmailNotice email={me.email} />;
-  if (OPS_ROLES.includes(me.role)) {
+  if (canEnter(me, "ops")) {
     return (
       <div className="min-h-full bg-canvas">
         {keeper}
         {notice}
-        <OpsWorkspace
-          email={me.email}
-          role={me.role}
-          invitations={me.features?.invitations === true}
-          blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
-          talentPool={me.features?.placementWorkflow === true && PLACEMENT_ROLES.includes(me.role)}
-        >
+        <OpsWorkspace email={me.email} menu={mainMenu(me)}>
           {children}
         </OpsWorkspace>
       </div>
@@ -40,14 +33,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="min-h-full bg-canvas">
       {keeper}
       {notice}
-      <DashboardNav
-        role={me.role}
-        email={me.email}
-        invitations={me.features?.invitations === true}
-        blog={me.features?.blogWrite === true || me.features?.blogModerate === true}
-        club={clubAccess(me.memberships ?? [])}
-        placements={me.features?.placementWorkflow === true}
-      />
+      <DashboardNav email={me.email} menu={mainMenu(me)} />
       {children}
     </div>
   );

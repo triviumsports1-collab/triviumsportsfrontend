@@ -6,9 +6,9 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { InviteButton } from "@/components/saas/invite-button";
 import { PlaceCoachButton } from "@/components/saas/place-coach-button";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { OpsDirectory, OpsLead, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { can } from "@/lib/auth/access";
 import { statusLabel } from "@/lib/saas/labels";
 import { placementPickers } from "@/lib/saas/placement-pickers";
 
@@ -17,7 +17,7 @@ export default async function OpsDirectoryPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/directory");
   const invitations = me.features?.invitations === true;
   const { q } = await searchParams;
   const query = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
@@ -70,7 +70,7 @@ export default async function OpsDirectoryPage({
                   <td className="px-4 py-3">{statusLabel(coach.status)}</td>
                   <td className="px-4 py-3 tabular-nums text-ink-muted">{coach.createdAt.slice(0, 10)}</td>
                   <td className="px-4 py-3">
-                    {coach.status === "ACTIVE" && PLACEMENT_ROLES.includes(me.role) ? (
+                    {coach.status === "ACTIVE" && can(me, "placements.change") ? (
                       <PlaceCoachButton coachId={coach.id} name={coach.displayName || coach.email} organizations={orgs} />
                     ) : null}
                   </td>

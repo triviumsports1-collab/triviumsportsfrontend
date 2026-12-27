@@ -1,10 +1,11 @@
+import { requirePage } from "@/lib/api/server";
 import { AccessManager } from "@/components/blog/access-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
-import { blogGet, requireBlog } from "@/lib/blog/server";
+import { blogGet } from "@/lib/blog/server";
 import type { BlogStaff } from "@/lib/blog/types";
 
 export default async function BlogAccessPage() {
-  const me = await requireBlog("blogAdmin");
+  const me = await requirePage("/dashboard/blog/access");
   const people = await blogGet<BlogStaff[]>("/staff");
   return (
     <DashboardPage title="Blog access">

@@ -4,28 +4,18 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayAdjustment } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
-
-/** Ops may propose pay corrections; only Trivium finance approves them. */
-const PROPOSERS: readonly string[] = ["TRIVIUM_OPS", "ADMIN", "SUPER_ADMIN"];
 
 export const dynamic = "force-dynamic";
 
+/** Operations propose pay corrections here; only Trivium finance approves them. */
 export default async function OpsPayPage() {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/pay");
   if (me.features?.payLedger !== true) {
     return (
       <DashboardPage title="Pay corrections">
         <LedgerOff />
-      </DashboardPage>
-    );
-  }
-  if (!PROPOSERS.includes(me.role)) {
-    return (
-      <DashboardPage title="Pay corrections">
-        <EmptyState title="Not available for your role" body="Pay corrections are proposed by Trivium operations." />
       </DashboardPage>
     );
   }

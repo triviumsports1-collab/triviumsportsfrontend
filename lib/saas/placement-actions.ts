@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiProblemError } from "@/lib/api/problem";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, actionFetch } from "@/lib/api/server";
 import type {
   BulkPlacementResult,
   GateOverride,
@@ -65,7 +65,7 @@ export async function placementImpactAction(
   const query = new URLSearchParams({ action, on });
   if (until) query.set("until", until);
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/impact?${query.toString()}`);
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/impact?${query.toString()}`);
     return { ok: true, impact: await readJson<PlacementImpact>(response) };
   } catch (error) {
     const result = fail(error);
@@ -79,7 +79,7 @@ export async function pausePlacementAction(
 ): Promise<PlacementResult> {
   if (!UUID.test(placementId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/pause`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/pause`, {
       method: "POST",
       body: JSON.stringify({
         startsOn: input.startsOn,
@@ -102,7 +102,7 @@ export async function resumePlacementAction(
 ): Promise<PlacementResult> {
   if (!UUID.test(placementId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/resume`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/resume`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -120,7 +120,7 @@ export async function endPlacementWithShiftsAction(
 ): Promise<PlacementResult> {
   if (!UUID.test(placementId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/end`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/end`, {
       method: "POST",
       body: JSON.stringify({ endsOn: input.endsOn, reason: input.reason, ...shiftFields(input) }),
     });
@@ -140,7 +140,7 @@ export async function editPlacementAction(
 ): Promise<PlacementResult> {
   if (!UUID.test(placementId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}`, {
       method: "PATCH",
       headers: { "If-Match": `"${rowVersion}"` },
       body: JSON.stringify({
@@ -178,7 +178,7 @@ export async function transferPlacementAction(
 ): Promise<PlacementResult> {
   if (!UUID.test(placementId) || !UUID.test(input.toOrganizationId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/${placementId}/transfer`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/${placementId}/transfer`, {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({
@@ -206,7 +206,7 @@ export async function transferPlacementAction(
 export async function clubVenuesAction(organizationId: string): Promise<VenueOption[]> {
   if (!UUID.test(organizationId)) return [];
   try {
-    const response = await springFetch(`/api/v1/lookups/organizations/${organizationId}/locations`);
+    const response = await actionFetch("placements.change", `/api/v1/lookups/organizations/${organizationId}/locations`);
     return await readJson<VenueOption[]>(response);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
@@ -217,7 +217,7 @@ export async function clubVenuesAction(organizationId: string): Promise<VenueOpt
 export async function setPlacementDefaultAction(invitationId: string, terms: PlacementTerms): Promise<PlacementResult> {
   if (!UUID.test(invitationId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/invitation-defaults/${invitationId}`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/invitation-defaults/${invitationId}`, {
       method: "PUT",
       body: JSON.stringify(terms),
     });
@@ -232,7 +232,7 @@ export async function setPlacementDefaultAction(invitationId: string, terms: Pla
 export async function clearPlacementDefaultAction(invitationId: string): Promise<PlacementResult> {
   if (!UUID.test(invitationId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/invitation-defaults/${invitationId}`, { method: "DELETE" });
+    const response = await actionFetch("placements.change", `/api/v1/placements/invitation-defaults/${invitationId}`, { method: "DELETE" });
     if (!response.ok) await readJson(response);
     revalidatePath("/dashboard/ops/invitations");
     return { ok: true };
@@ -253,7 +253,7 @@ export async function bulkPlacementAction(
     return { ok: false, detail: FAILED };
   }
   try {
-    const response = await springFetch("/api/v1/placements/bulk", {
+    const response = await actionFetch("placements.change", "/api/v1/placements/bulk", {
       method: "POST",
       headers: input.dryRun ? {} : { "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(input),
@@ -280,7 +280,7 @@ export async function validatePlacementAction(
 ): Promise<ReadinessReport | null> {
   if (!UUID.test(coachUserId) || (organizationId && !UUID.test(organizationId))) return null;
   try {
-    const response = await springFetch("/api/v1/placements/validate", {
+    const response = await actionFetch("placements.change", "/api/v1/placements/validate", {
       method: "POST",
       body: JSON.stringify({ coachUserId, organizationId: organizationId || null, startsOn: startsOn || null }),
     });
@@ -300,7 +300,7 @@ function refreshReview() {
 export async function approvePlacementRequestAction(requestId: string, override?: GateOverride): Promise<PlacementResult> {
   if (!UUID.test(requestId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/requests/${requestId}/approve`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/requests/${requestId}/approve`, {
       method: "POST",
       body: JSON.stringify({ override: override ?? null }),
     });
@@ -315,7 +315,7 @@ export async function approvePlacementRequestAction(requestId: string, override?
 export async function cancelPlacementRequestAction(requestId: string, reason: string): Promise<PlacementResult> {
   if (!UUID.test(requestId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/requests/${requestId}/cancel`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/requests/${requestId}/cancel`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -330,7 +330,7 @@ export async function cancelPlacementRequestAction(requestId: string, reason: st
 export async function overrideReadinessFlagAction(flagId: string, reason: string): Promise<PlacementResult> {
   if (!UUID.test(flagId)) return { ok: false, detail: FAILED };
   try {
-    const response = await springFetch(`/api/v1/placements/readiness-flags/${flagId}/override`, {
+    const response = await actionFetch("placements.change", `/api/v1/placements/readiness-flags/${flagId}/override`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });

@@ -1,3 +1,4 @@
+import { requirePage } from "@/lib/api/server";
 import Link from "next/link";
 import { inputClass, labelClass, outlineButton, Pill, primaryButton, StatusPill } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
@@ -5,7 +6,7 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import type { PageResponse } from "@/lib/api/types";
 import { BLOG_TIME_ZONE, dateTime, zoneLabel } from "@/lib/blog/format";
-import { blogGet, flatCategories, pageNumber, requireBlog } from "@/lib/blog/server";
+import { blogGet, flatCategories, pageNumber } from "@/lib/blog/server";
 import type { Author, Category, PostSummary } from "@/lib/blog/types";
 
 const FILTERS = [
@@ -45,7 +46,7 @@ function when(post: PostSummary): string {
 }
 
 export default async function BlogPostsPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const me = await requireBlog("blogWrite");
+  const me = await requirePage("/dashboard/blog");
   const raw = await searchParams;
   const query: Query = {
     status: FILTERS.some((filter) => filter.key === raw.status) ? raw.status : "",

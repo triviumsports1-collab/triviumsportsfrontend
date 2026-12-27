@@ -1,16 +1,16 @@
+import { ClubSwitcher } from "@/components/saas/club-switcher";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { ShiftForm } from "@/components/saas/shift-form";
-import { loadJson, requireRoles } from "@/lib/api/server";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { ClubCoachOption, Organization, Shift, Venue } from "@/lib/api/types";
-import { managesClub } from "@/lib/auth/memberships";
-import { CLUB_ROLES } from "@/lib/auth/roles";
+import { canInClub } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { formatInZone, formatTimeInZone } from "@/lib/saas/time-format";
 
-export default async function ClubShiftsPage() {
-  const me = await requireRoles(CLUB_ROLES);
+export default async function ClubShiftsPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
+  const me = await requirePage("/dashboard/club/shifts");
   const orgs = await loadJson<Organization[]>("/api/v1/organizations");
   if (!orgs.ok) {
     return (
@@ -19,7 +19,8 @@ export default async function ClubShiftsPage() {
       </DashboardPage>
     );
   }
-  const org = orgs.data[0];
+  const { org: requestedOrgId } = await searchParams;
+  const org = orgs.data.find((candidate) => candidate.id === requestedOrgId) ?? orgs.data[0];
   if (!org) {
     return (
       <DashboardPage title="Shifts">
@@ -27,7 +28,7 @@ export default async function ClubShiftsPage() {
       </DashboardPage>
     );
   }
-  const canAssign = managesClub(me.memberships, org.id);
+  const canAssign = canInClub(me, org.id, "manage");
   const [shifts, venues, coaches] = await Promise.all([
     loadJson<Shift[]>(`/api/v1/organizations/${org.id}/shifts`),
     loadJson<Venue[]>(`/api/v1/organizations/${org.id}/locations`),
@@ -39,11 +40,13 @@ export default async function ClubShiftsPage() {
 
   return (
     <DashboardPage title="Shifts">
+      <ClubSwitcher clubs={orgs.data} current={org.id} path="/dashboard/club/shifts" />
       {canAssign ? (
         coaches && !coaches.ok ? (
           <LoadError what="your coaches" status={coaches.status} />
         ) : (
           <ShiftForm
+            key={org.id}
             organizationId={org.id}
             coaches={coaches?.ok ? coaches.data : []}
             venues={

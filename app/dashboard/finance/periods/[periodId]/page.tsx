@@ -5,9 +5,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ReconciliationPanel } from "@/components/saas/reconciliation-panel";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { LedgerEntry, PayPeriod, Reconciliation } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { formatRate, formatSignedMinor, totalsText } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
 import { statusLabel } from "@/lib/saas/labels";
@@ -23,7 +22,7 @@ const TYPE_TEXT: Record<LedgerEntry["entryType"], string> = {
 };
 
 export default async function PayPeriodPage({ params }: { params: Promise<{ periodId: string }> }) {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/periods/[periodId]");
   if (me.features?.payLedger !== true) {
     return (
       <DashboardPage title="Pay period">

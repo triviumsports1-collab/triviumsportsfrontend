@@ -4,14 +4,13 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { VenueForm } from "@/components/saas/venue-form";
 import { VenueList } from "@/components/saas/venue-list";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
-import { managesClub } from "@/lib/auth/memberships";
-import { CLUB_ROLES } from "@/lib/auth/roles";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
+import { canInClub } from "@/lib/auth/access";
 import type { Organization, Venue } from "@/lib/api/types";
 import { timeZoneOptions } from "@/lib/saas/time-format";
 
 export default async function ClubVenuesPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
-  const me = await requireRoles(CLUB_ROLES);
+  const me = await requirePage("/dashboard/club/venues");
   const { org: requestedOrgId } = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;
@@ -27,7 +26,7 @@ export default async function ClubVenuesPage({ searchParams }: { searchParams: P
     );
   }
   // Venues are changed only by people who run this club; other members can still see them.
-  const canManage = managesClub(me.memberships, org.id);
+  const canManage = canInClub(me, org.id, "manage");
   const response = await springFetch(`/api/v1/organizations/${org.id}/locations`);
   const venues = response.ok ? await readJson<Venue[]>(response) : [];
   loadFailed ??= failedStatus(response);

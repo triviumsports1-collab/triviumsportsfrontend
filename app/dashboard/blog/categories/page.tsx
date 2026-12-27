@@ -1,10 +1,11 @@
+import { requirePage } from "@/lib/api/server";
 import { CategoryManager } from "@/components/blog/category-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
-import { blogGet, picturesById, requireBlog } from "@/lib/blog/server";
+import { blogGet, picturesById } from "@/lib/blog/server";
 import type { Category } from "@/lib/blog/types";
 
 export default async function BlogCategoriesPage() {
-  const me = await requireBlog("blogEdit");
+  const me = await requirePage("/dashboard/blog/categories");
   const tree = await blogGet<Category[]>("/categories");
   const pictures = await picturesById(tree.flatMap((top) => [top, ...top.children]).map((item) => item.page.ogMediaId));
   return (

@@ -4,13 +4,13 @@ import { InvitationList, Pages } from "@/components/saas/invitation-list";
 import { InviteButton } from "@/components/saas/invite-button";
 import { LoadError } from "@/components/saas/load-error";
 import { TalentPoolBanner } from "@/components/saas/talent-pool-banner";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Invitation, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES, PLACEMENT_ROLES } from "@/lib/auth/roles";
+import { can } from "@/lib/auth/access";
 import { placementPickers } from "@/lib/saas/placement-pickers";
 
 export default async function OpsInvitationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/invitations");
   if (!me.features?.invitations) {
     return (
       <DashboardPage title="Invitations">
@@ -43,7 +43,7 @@ export default async function OpsInvitationsPage({ searchParams }: { searchParam
       {list.content.length === 0 ? (
         <EmptyState title="No invitations here" body="Invite someone above, or from Leads, Hiring or the Directory." />
       ) : (
-        <InvitationList rows={list.content} canPlace={PLACEMENT_ROLES.includes(me.role)} />
+        <InvitationList rows={list.content} canPlace={can(me, "placements.change")} />
       )}
       <Pages page={list.page} size={list.size} total={list.totalElements} href={(page) => `/dashboard/ops/invitations?page=${page}`} />
     </DashboardPage>

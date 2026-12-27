@@ -3,13 +3,13 @@ import { inputClass, labelClass, outlineButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
-import { readJson, springFetch } from "@/lib/api/server";
+import { readJson, springFetch, requirePage } from "@/lib/api/server";
 import type { PageResponse } from "@/lib/api/types";
-import { pageNumber, requireBlog } from "@/lib/blog/server";
+import { pageNumber } from "@/lib/blog/server";
 import type { MediaItem } from "@/lib/blog/types";
 
 export default async function BlogMediaPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const me = await requireBlog("blogWrite");
+  const me = await requirePage("/dashboard/blog/media");
   const admin = me.features?.blogAdmin === true;
   const query = await searchParams;
   const q = query.q?.slice(0, 100) ?? "";

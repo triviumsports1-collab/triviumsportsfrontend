@@ -2,14 +2,13 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { FailedEventList, PaymentProblemList } from "@/components/saas/payments/payment-problem-list";
-import { loadJson, requireRoles } from "@/lib/api/server";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { PaymentProblems } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentProblemsPage() {
-  await requireRoles(FINANCE_ROLES);
+  await requirePage("/dashboard/finance/payment-problems");
   const loaded = await loadJson<PaymentProblems>("/api/v1/finance/payment-exceptions");
   if (!loaded.ok) {
     return (

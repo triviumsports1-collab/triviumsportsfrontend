@@ -4,16 +4,15 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { LoadError } from "@/components/saas/load-error";
 import { RateForm } from "@/components/saas/rate-form";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PlacementRate } from "@/lib/api/types";
-import { FINANCE_ROLES } from "@/lib/auth/roles";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { formatRate } from "@/lib/saas/money";
 
 export const dynamic = "force-dynamic";
 
 export default async function RatesPage() {
-  const me = await requireRoles(FINANCE_ROLES);
+  const me = await requirePage("/dashboard/finance/rates");
   if (me.features?.payLedger !== true) {
     return (
       <DashboardPage title="Rates">

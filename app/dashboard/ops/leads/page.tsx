@@ -4,9 +4,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { InviteButton } from "@/components/saas/invite-button";
 import { LeadStatusForm } from "@/components/saas/lead-status-form";
 import { parseProblem } from "@/lib/api/problem";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { JobPosting, OpsLead, Organization, PageResponse } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
 import { statusLabel } from "@/lib/saas/labels";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +68,7 @@ export default async function OpsLeadsPage({
 }: {
   searchParams: Promise<{ audience?: string; leadId?: string }>;
 }) {
-  const me = await requireRoles(OPS_ROLES);
+  const me = await requirePage("/dashboard/ops/leads");
   const invitations = me.features?.invitations === true;
   const params = await searchParams;
   const audience = params.audience?.trim() ?? "";

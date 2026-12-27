@@ -2,9 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { StubCheckoutButtons } from "@/components/saas/payments/stub-checkout-buttons";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PaymentStatus } from "@/lib/api/types";
-import { CLUB_ROLES } from "@/lib/auth/roles";
 import { formatMinor } from "@/lib/saas/money";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +12,7 @@ type StubSession = { organizationId: string; invoiceId: string; amountMinor: num
 
 /** Stands in for the payment provider's page on a developer's machine. Everywhere else the API answers 404. */
 export default async function TestCheckoutPage({ searchParams }: { searchParams: Promise<{ session?: string | string[] }> }) {
-  await requireRoles(CLUB_ROLES);
+  await requirePage("/dashboard/club/invoices/test-checkout");
   const { session } = await searchParams;
   if (typeof session !== "string") notFound();
   const response = await springFetch(`/api/v1/stub-checkout/${encodeURIComponent(session)}`);

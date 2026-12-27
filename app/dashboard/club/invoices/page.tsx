@@ -5,8 +5,7 @@ import { GenerateInvoiceButton } from "@/components/saas/generate-invoice-button
 import { LoadError } from "@/components/saas/load-error";
 import { PayOnlineButton } from "@/components/saas/payments/pay-online-button";
 import { PaymentRefresher } from "@/components/saas/payments/payment-refresher";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
-import { CLUB_ROLES } from "@/lib/auth/roles";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Invoice, Organization } from "@/lib/api/types";
 import { formatMinor } from "@/lib/saas/money";
 import { clubInvoiceState, dayText, invoiceName, stillConfirming, type InvoiceTone } from "@/lib/saas/payment-text";
@@ -28,7 +27,7 @@ export default async function ClubInvoicesPage({
 }: {
   searchParams: Promise<{ org?: string | string[]; paid?: string | string[] }>;
 }) {
-  const me = await requireRoles(CLUB_ROLES);
+  const me = await requirePage("/dashboard/club/invoices");
   const params = await searchParams;
   const orgsRes = await springFetch("/api/v1/organizations");
   let loadFailed: number | null = null;

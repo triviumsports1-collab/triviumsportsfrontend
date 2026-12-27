@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Membership } from "@/lib/api/types";
-import { clubAccess, managesClub } from "@/lib/auth/memberships";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { zonedLocalToIso } from "@/lib/saas/zoned-time";
 
@@ -30,35 +28,5 @@ describe("labels", () => {
     expect(personLabel("Ana Ruiz", "ana@example.com")).toBe("Ana Ruiz");
     expect(personLabel("  ", "ana@example.com")).toBe("ana@example.com");
     expect(personLabel(null, null)).toBe("Coach");
-  });
-});
-
-describe("club access", () => {
-  const membership = (overrides: Partial<Membership>): Membership => ({
-    organizationId: "org-1",
-    organizationName: "Club",
-    slug: "club",
-    memberRole: "CLUB_STAFF",
-    verificationStatus: "VERIFIED",
-    manage: false,
-    billing: false,
-    ...overrides,
-  });
-
-  it("offers only what the memberships allow", () => {
-    expect(clubAccess([])).toEqual({ manage: false, billing: false, admin: false });
-    expect(clubAccess([membership({ billing: true, memberRole: "CLUB_ADMIN" })])).toEqual({
-      manage: false,
-      billing: true,
-      admin: true,
-    });
-    expect(clubAccess([membership({}), membership({ organizationId: "org-2", manage: true, billing: true })]).manage).toBe(true);
-  });
-
-  it("checks management per club", () => {
-    const memberships = [membership({ organizationId: "org-2", manage: true })];
-    expect(managesClub(memberships, "org-2")).toBe(true);
-    expect(managesClub(memberships, "org-1")).toBe(false);
-    expect(managesClub(undefined, "org-2")).toBe(false);
   });
 });

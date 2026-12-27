@@ -3,9 +3,8 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import { LoadError } from "@/components/saas/load-error";
 import { TalentPoolTable } from "@/components/saas/talent-pool-table";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, PageResponse, RoleOption, TalentPoolEntry } from "@/lib/api/types";
-import { PLACEMENT_ROLES } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +14,7 @@ export default async function TalentPoolPage({
 }: {
   searchParams: Promise<{ page?: string; q?: string; club?: string }>;
 }) {
-  const me = await requireRoles(PLACEMENT_ROLES);
+  const me = await requirePage("/dashboard/ops/talent-pool");
   if (me.features?.placementWorkflow !== true) {
     return (
       <DashboardPage title="Talent Pool">

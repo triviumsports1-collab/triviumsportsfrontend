@@ -8,7 +8,7 @@ import { ReviewThread } from "@/components/saas/review-thread";
 import { TimedEntryForm, type TimedPlacementOption } from "@/components/saas/timed-entry-form";
 import { SubmitTimesheetButton, TimesheetForm, type TimesheetTarget } from "@/components/saas/timesheet-form";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requireRoles, springFetch, failedStatus } from "@/lib/api/server";
+import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClockSession, CoachVenue, LocationConsent, Organization, Placement, Timesheet } from "@/lib/api/types";
 import { coachAnswered, needsClubReply, needsCoachReply } from "@/lib/saas/review-thread";
 import { describeHours } from "@/lib/saas/time-format";
@@ -45,7 +45,7 @@ export default async function CoachTimesheetsPage({
 }: {
   searchParams: Promise<{ venue?: string; qr?: string }>;
 }) {
-  const me = await requireRoles(["COACH"]);
+  const me = await requirePage("/dashboard/coach/timesheets");
   const timed = me.features?.timeTimedEntries === true;
   const clock = timed && me.features?.timeClock === true;
   const queries = me.features?.timeQueries === true;
@@ -167,7 +167,9 @@ export default async function CoachTimesheetsPage({
       ) : (
         <EmptyState title="No club to log hours against" body="Hours can be saved once you are placed with a club." />
       )}
-      {others.length === 0 && queried.length > 0 ? null : others.length === 0 ? (
+      {!timesheetsRes.ok ? (
+        <LoadError what="your hours" status={timesheetsRes.status} />
+      ) : others.length === 0 && queried.length > 0 ? null : others.length === 0 ? (
         <EmptyState title="No hour entries" body="Save a draft, then submit for club review." />
       ) : (
         <ul className="divide-y divide-line rounded-2xl border border-line bg-white">

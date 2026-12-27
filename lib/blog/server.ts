@@ -1,26 +1,7 @@
-import { redirect } from "next/navigation";
-import { readJson, requireMe, springFetch } from "@/lib/api/server";
-import type { Me, PageResponse } from "@/lib/api/types";
-import { homeForRole } from "@/lib/auth/roles";
+import { readJson, springFetch } from "@/lib/api/server";
+import type { PageResponse } from "@/lib/api/types";
 import { pictureIds } from "@/lib/blog/post-form";
 import type { Category, MediaItem, Post, Tag } from "@/lib/blog/types";
-
-/** Who a blog screen is for. Display only: the API checks again on every call. */
-export type BlogNeed = "blogWrite" | "blogEdit" | "blogModerate" | "blogAdmin";
-
-/** Lets the person in when they have any one of `needs`. */
-export async function requireBlog(...needs: [BlogNeed, ...BlogNeed[]]): Promise<Me> {
-  const me = await requireMe();
-  if (me.mfaPending) {
-    redirect("/dashboard/security");
-  }
-  if (!needs.some((need) => me.features?.[need] === true)) {
-    redirect(
-      me.features?.blogWrite ? "/dashboard/blog" : me.features?.blogModerate ? "/dashboard/blog/comments" : homeForRole(me.role),
-    );
-  }
-  return me;
-}
 
 export async function blogGet<T>(path: string): Promise<T> {
   return readJson<T>(await springFetch(`/api/v1/admin/blog${path}`));

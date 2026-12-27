@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { requireRoles } from "@/lib/api/server";
+import { requireArea } from "@/lib/api/server";
 
 export default async function AthleteLayout({ children }: { children: ReactNode }) {
-  await requireRoles(["ATHLETE", "CANDIDATE"]);
+  await requireArea("athlete");
   return children;
 }

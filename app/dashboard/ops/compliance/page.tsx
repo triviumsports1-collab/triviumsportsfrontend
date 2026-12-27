@@ -1,11 +1,10 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { readJson, requireRoles, springFetch } from "@/lib/api/server";
+import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsVisaRow } from "@/lib/api/types";
-import { OPS_ROLES } from "@/lib/auth/roles";
 
 export default async function OpsCompliancePage() {
-  await requireRoles(OPS_ROLES);
+  await requirePage("/dashboard/ops/compliance");
   const rows = await readJson<OpsVisaRow[]>(await springFetch("/api/v1/ops/visa-snapshots"));
   const disclaimer =
     rows[0]?.disclaimer ??
