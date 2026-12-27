@@ -1,8 +1,11 @@
 import { requirePage } from "@/lib/api/server";
 import { AccessManager } from "@/components/blog/access-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { pageMetadata } from "@/lib/auth/access";
 import { blogGet } from "@/lib/blog/server";
 import type { BlogStaff } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/access");
 
 export default async function BlogAccessPage() {
   const me = await requirePage("/dashboard/blog/access");

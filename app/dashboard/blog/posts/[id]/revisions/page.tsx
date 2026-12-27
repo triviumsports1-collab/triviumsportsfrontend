@@ -8,10 +8,13 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { Pages } from "@/components/saas/invitation-list";
 import { ApiProblemError } from "@/lib/api/problem";
 import type { PageResponse } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { dateTime, STATUS_LABEL } from "@/lib/blog/format";
 import { changedParts } from "@/lib/blog/post-form";
 import { blogGet, pageNumber } from "@/lib/blog/server";
 import type { HistoryEntry, Post, Revision } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/posts/[id]/revisions");
 
 const ACTIONS: Record<string, string> = {
   BLOG_POST_CREATE: "Created",

@@ -4,7 +4,9 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { HiringExcelExportButton } from "@/components/saas/hiring-excel-export-button";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
-import { can } from "@/lib/auth/access";
+import { can, pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/hiring");
 
 export const dynamic = "force-dynamic";
 

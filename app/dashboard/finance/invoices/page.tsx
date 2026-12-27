@@ -5,6 +5,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { ReadyToInvoiceList } from "@/components/saas/payments/ready-to-invoice";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { CreditNote, FinanceInvoice, ReadyToInvoice } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/finance/invoices");
 
 export const dynamic = "force-dynamic";
 

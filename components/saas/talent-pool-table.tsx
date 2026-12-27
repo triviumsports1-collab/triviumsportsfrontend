@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { DataTable } from "@/components/saas/data-table";
 import { PlaceCoachButton } from "@/components/saas/place-coach-button";
 import { PlacementTermsFields, readPlacementTerms } from "@/components/saas/placement-terms-fields";
 import { ReadinessBadge } from "@/components/saas/readiness-panel";
@@ -95,21 +96,7 @@ export function TalentPoolTable({
 
   return (
     <div className="grid gap-4">
-      <div className="overflow-x-auto rounded-3xl border border-line bg-white">
-        <table className="min-w-full text-left text-sm">
-          <caption className="sr-only">Coaches waiting for a club</caption>
-          <thead className="border-b border-line bg-canvas text-ink-muted">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
-                <span className="sr-only">Select</span>
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">Coach</th>
-              <th scope="col" className="px-4 py-3 font-medium">Waiting</th>
-              <th scope="col" className="px-4 py-3 font-medium">Why they are here</th>
-              <th scope="col" className="px-4 py-3 font-medium">Place</th>
-            </tr>
-          </thead>
-          <tbody>
+      <DataTable label="Coaches waiting for a club" columns={[{ label: "Select", hidden: true }, { label: "Coach" }, { label: "Waiting" }, { label: "Why they are here" }, { label: "Place" }]}>
             {rows.map((row) => {
               const name = row.displayName || row.email;
               return (
@@ -141,7 +128,7 @@ export function TalentPoolTable({
                     {records ? (
                       <Link
                         href={`/dashboard/ops/coaches/${row.coachUserId}/records`}
-                        className="inline-flex min-h-11 items-center text-xs font-medium text-brand-deep underline"
+                        className="inline-flex min-h-11 items-center text-xs font-medium text-brand-ink underline"
                       >
                         Compliance records
                       </Link>
@@ -171,9 +158,7 @@ export function TalentPoolTable({
                 </tr>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </DataTable>
 
       <form
         onSubmit={(event) => {

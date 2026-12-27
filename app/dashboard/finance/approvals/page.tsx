@@ -4,6 +4,9 @@ import { RateApprovals } from "@/components/saas/rate-approvals";
 import { RateCardsOff } from "@/components/saas/rate-cards-off";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { RateCard, RateCardVersion, RateRequest } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/finance/approvals");
 
 export const dynamic = "force-dynamic";
 

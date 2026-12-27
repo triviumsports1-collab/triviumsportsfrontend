@@ -1,12 +1,17 @@
 import { ConvertLeadButton } from "@/components/saas/convert-lead-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { DataTable } from "@/components/saas/data-table";
 import { EmptyState } from "@/components/saas/empty-state";
 import { InviteButton } from "@/components/saas/invite-button";
 import { LeadStatusForm } from "@/components/saas/lead-status-form";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { parseProblem } from "@/lib/api/problem";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { JobPosting, OpsLead, Organization, PageResponse } from "@/lib/api/types";
-import { statusLabel } from "@/lib/saas/labels";
+import { pageMetadata } from "@/lib/auth/access";
+import { statusBadge } from "@/lib/saas/status";
+
+export const metadata = pageMetadata("/dashboard/ops/leads");
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -151,20 +156,7 @@ export default async function OpsLeadsPage({
         <EmptyState title="No intakes yet" body="When someone submits a coach, club, or player form, they appear here." />
       ) : null}
       {!loadError && page.content.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-line bg-canvas text-ink-muted">
-              <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Path</th>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <th className="px-4 py-3 font-medium">Phone</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Received</th>
-                <th className="px-4 py-3 font-medium">Hiring</th>
-              </tr>
-            </thead>
-            <tbody>
+        <DataTable label="Leads" columns={[{ label: "Name" }, { label: "Path" }, { label: "Email" }, { label: "Phone" }, { label: "Status" }, { label: "Received" }, { label: "Hiring" }]}>
               {page.content.map((row) => {
                 const href = `/dashboard/ops/leads?${new URLSearchParams({
                   ...(audience ? { audience } : {}),
@@ -173,14 +165,14 @@ export default async function OpsLeadsPage({
                 return (
                   <tr key={row.id} className={`border-b border-line last:border-0 ${selected?.id === row.id ? "bg-canvas" : ""}`}>
                     <td className="px-4 py-3">
-                      <a href={href} className="font-medium text-ink hover:text-brand-deep">
+                      <a href={href} className="font-medium text-ink hover:text-brand-ink">
                         {row.displayName || "Intake"}
                       </a>
                     </td>
                     <td className="px-4 py-3">{row.audience}</td>
                     <td className="px-4 py-3">{row.email ?? "—"}</td>
                     <td className="px-4 py-3">{row.phone ?? "—"}</td>
-                    <td className="px-4 py-3">{statusLabel(row.status)}</td>
+                    <td className="px-4 py-3"><StatusBadge {...statusBadge(row.status)} /></td>
                     <td className="px-4 py-3 tabular-nums text-ink-muted">{receivedOn(row.createdAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
@@ -191,9 +183,7 @@ export default async function OpsLeadsPage({
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </DataTable>
       ) : null}
       {selected ? (
         <article className="rounded-3xl border border-line bg-white p-6">

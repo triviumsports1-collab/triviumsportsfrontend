@@ -5,22 +5,19 @@ import { GenerateInvoiceButton } from "@/components/saas/generate-invoice-button
 import { LoadError } from "@/components/saas/load-error";
 import { PayOnlineButton } from "@/components/saas/payments/pay-online-button";
 import { PaymentRefresher } from "@/components/saas/payments/payment-refresher";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Invoice, Organization } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatMinor } from "@/lib/saas/money";
-import { clubInvoiceState, dayText, invoiceName, stillConfirming, type InvoiceTone } from "@/lib/saas/payment-text";
+import { clubInvoiceState, dayText, invoiceName, stillConfirming } from "@/lib/saas/payment-text";
+import { INVOICE_TONE } from "@/lib/saas/status";
+
+export const metadata = pageMetadata("/dashboard/club/invoices");
 
 export const dynamic = "force-dynamic";
 
 const PATH = "/dashboard/club/invoices";
-
-const TONE: Record<InvoiceTone, string> = {
-  due: "border-brand bg-canvas text-ink",
-  late: "border-red-200 bg-red-50 text-red-800",
-  waiting: "border-line bg-canvas text-ink",
-  done: "border-line bg-white text-ink",
-  quiet: "border-line bg-white text-ink-muted",
-};
 
 export default async function ClubInvoicesPage({
   searchParams,
@@ -99,7 +96,7 @@ function InvoiceRow({ invoice, online, confirming }: { invoice: Invoice; online:
           <span className="text-lg font-semibold tabular-nums">
             {state.payable ? owed : formatMinor(invoice.totalCents, invoice.currency)}
           </span>
-          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${TONE[state.tone]}`}>{state.label}</span>
+          <StatusBadge label={state.label} tone={INVOICE_TONE[state.tone]} />
         </div>
       </div>
       {state.payable && invoice.dueOn ? <p>Due {dayText(invoice.dueOn)}</p> : null}

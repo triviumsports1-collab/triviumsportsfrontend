@@ -4,10 +4,13 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { CoachEarnings, Timesheet } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatMinor, formatRate, formatSignedMinor } from "@/lib/saas/money";
 import { formatDuration } from "@/lib/saas/time-format";
 import { METHOD_TEXT } from "@/lib/saas/payment-text";
 import { statusLabel } from "@/lib/saas/labels";
+
+export const metadata = pageMetadata("/dashboard/coach/pay");
 
 export const dynamic = "force-dynamic";
 

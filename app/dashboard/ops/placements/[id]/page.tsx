@@ -3,11 +3,16 @@ import { notFound } from "next/navigation";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
 import { PlacementActions } from "@/components/saas/placement-actions";
-import { PlacementTimeline, placementStateLabel } from "@/components/saas/placement-timeline";
+import { PlacementTimeline } from "@/components/saas/placement-timeline";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse, PlacementTimelineEntry } from "@/lib/api/types";
-import { canUsePlacementWorkflow } from "@/lib/auth/access";
+import { canUsePlacementWorkflow, pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
+import { placementBadge } from "@/lib/saas/status";
+import type { ReactNode } from "react";
+
+export const metadata = pageMetadata("/dashboard/ops/placements/[id]");
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +61,7 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
         All placements
       </Link>
       <dl className="grid gap-3 rounded-3xl border border-line bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <Detail label="Status" value={placementStateLabel(placement.state, placement.status)} />
+        <Detail label="Status" value={<StatusBadge {...placementBadge(placement.state, placement.status)} />} />
         <Detail label="Dates" value={`${placement.startsOn ?? "—"} → ${placement.endsOn ?? "no end date"}`} />
         <Detail label="Role" value={placement.roleLabel ?? "Not set"} />
         <Detail label="Venues" value={venues.length === 0 ? "Every venue of the club" : venues.map((venue) => venue.name).join(", ")} />
@@ -118,7 +123,7 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-ink-muted">{label}</dt>

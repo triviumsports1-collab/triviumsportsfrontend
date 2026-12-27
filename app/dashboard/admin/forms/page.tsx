@@ -3,6 +3,9 @@ import { FormBuilder } from "@/components/saas/form-builder";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { FormDefinition } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/admin/forms");
 
 export default async function AdminFormsPage() {
   await requirePage("/dashboard/admin/forms");

@@ -1,5 +1,6 @@
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { Placement } from "@/lib/api/types";
-import { placementStateLabel } from "@/components/saas/placement-timeline";
+import { placementBadge } from "@/lib/saas/status";
 
 type Row = Placement & { title: string };
 
@@ -16,9 +17,7 @@ export function PlacementList({ rows, empty }: { rows: Row[]; empty: string }) {
           <li key={row.id} className="grid gap-1 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-semibold text-ink">{row.title}</p>
-              <span className="inline-flex rounded-full bg-brand/20 px-2.5 py-1 text-xs font-semibold text-ink">
-                {placementStateLabel(row.state, row.status)}
-              </span>
+              <StatusBadge {...placementBadge(row.state, row.status)} />
             </div>
             <p className="text-ink-muted">
               {row.roleLabel ? `${row.roleLabel} · ` : ""}

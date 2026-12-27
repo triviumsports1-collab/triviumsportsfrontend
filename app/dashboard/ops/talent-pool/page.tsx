@@ -5,6 +5,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { TalentPoolTable } from "@/components/saas/talent-pool-table";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, PageResponse, RoleOption, TalentPoolEntry } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/talent-pool");
 
 export const dynamic = "force-dynamic";
 

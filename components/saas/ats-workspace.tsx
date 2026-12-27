@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AssignPlacementDialog } from "@/components/saas/assign-placement-dialog";
 import { AtsCandidateDrawer } from "@/components/saas/ats-candidate-drawer";
+import { DataTable } from "@/components/saas/data-table";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
 import { loadPipelineApplicationAction, updateApplicationStageAction } from "@/lib/saas/actions";
@@ -244,7 +245,7 @@ export function AtsWorkspace({
       <div className="flex flex-col gap-4 rounded-3xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-deep">Recruiting</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-ink">Recruiting</p>
             <p className="mt-1 text-sm text-ink-muted">
               {filtered.length} of {rows.length} candidate{rows.length === 1 ? "" : "s"} · screening through hire
             </p>
@@ -546,19 +547,7 @@ function ListView({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-3xl border border-line bg-white">
-      <table className="min-w-full text-left text-sm">
-        <thead className="border-b border-line bg-canvas text-ink-muted">
-          <tr>
-            <th className="px-4 py-3 font-medium">Candidate</th>
-            <th className="px-4 py-3 font-medium">Job</th>
-            <th className="px-4 py-3 font-medium">Club</th>
-            <th className="px-4 py-3 font-medium">Applied</th>
-            <th className="px-4 py-3 font-medium">Score</th>
-            <th className="px-4 py-3 font-medium">Stage</th>
-          </tr>
-        </thead>
-        <tbody>
+    <DataTable label="Candidates" columns={[{ label: "Candidate" }, { label: "Job" }, { label: "Club" }, { label: "Applied" }, { label: "Score" }, { label: "Stage" }]}>
           {rows.map((row) => (
             <tr
               key={row.id}
@@ -599,8 +588,6 @@ function ListView({
               </td>
             </tr>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </DataTable>
   );
 }

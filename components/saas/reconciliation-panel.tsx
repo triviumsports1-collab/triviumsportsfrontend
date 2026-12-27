@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PayoutCalculateForm } from "@/components/saas/payout-calculate-form";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { BillingGap, Reconciliation, ReconciliationCurrency } from "@/lib/api/types";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
 import { coachLabel } from "@/lib/saas/payout-text";
@@ -31,9 +32,7 @@ function CurrencyCard({ data, row }: { data: Reconciliation; row: Reconciliation
     <div className="grid gap-4 rounded-3xl border border-line bg-white p-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Reconciliation · {row.currency}</h2>
-        <span className="rounded-full border border-line px-3 py-1 text-xs font-semibold">
-          {row.balanced ? "✓ Everything adds up" : "! Needs a look"}
-        </span>
+        <StatusBadge label={row.balanced ? "Everything adds up" : "Needs a look"} tone={row.balanced ? "good" : "problem"} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <dl className="grid content-start gap-1">

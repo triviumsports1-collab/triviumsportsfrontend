@@ -1,27 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { GateOverride, ReadinessCheck, ReadinessReport, ReadinessStatus } from "@/lib/api/types";
 import { validatePlacementAction } from "@/lib/saas/placement-actions";
-
-const BADGE: Record<ReadinessStatus | "UNKNOWN", { text: string; className: string }> = {
-  PASS: { text: "Ready", className: "border-brand/40 bg-brand/10 text-ink" },
-  WARN: { text: "Check", className: "border-amber-300 bg-amber-50 text-amber-900" },
-  UNKNOWN: { text: "Not recorded", className: "border-line bg-canvas text-ink-muted" },
-  BLOCK: { text: "Blocked", className: "border-red-200 bg-red-50 text-red-800" },
-};
+import { readinessBadge } from "@/lib/saas/status";
 
 /** Ready / Check / Blocked, for lists and pickers. */
 export function ReadinessBadge({ status, title }: { status: ReadinessStatus | "UNKNOWN"; title?: string }) {
-  const badge = BADGE[status];
-  return (
-    <span
-      title={title}
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${badge.className}`}
-    >
-      {badge.text}
-    </span>
-  );
+  return <StatusBadge {...readinessBadge(status)} title={title} />;
 }
 
 /** Reads the checks for a coach (and club, start date) whenever they change. Null until known, or when unavailable. */

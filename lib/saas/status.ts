@@ -1,0 +1,111 @@
+import type {
+  InvitationStatus,
+  PayoutBatchStatus,
+  PayPeriodStatus,
+  PlacementState,
+  ReadinessStatus,
+} from "@/lib/api/types";
+import { statusLabel } from "@/lib/saas/labels";
+import type { InvoiceTone } from "@/lib/saas/payment-text";
+import { BATCH_STATUS_TEXT } from "@/lib/saas/payout-text";
+
+/**
+ * How serious a status is. good: done, nothing to do. waiting: someone has to act. problem: something is wrong.
+ * active: under way. quiet: over, or of no effect.
+ */
+export type Tone = "good" | "waiting" | "problem" | "active" | "quiet";
+export type Badge = { label: string; tone: Tone };
+
+const TONES: Record<string, Tone> = {
+  ACTIVE: "good",
+  APPROVED: "good",
+  APPLIED: "good",
+  PAID: "good",
+  PUBLISHED: "good",
+  VERIFIED: "good",
+  SUBMITTED: "waiting",
+  PROPOSED: "waiting",
+  PENDING: "waiting",
+  UNVERIFIED: "waiting",
+  REJECTED: "problem",
+  DISPUTED: "problem",
+  PAST_DUE: "problem",
+  ENDED: "quiet",
+  CANCELLED: "quiet",
+  WITHDRAWN: "quiet",
+  VOID: "quiet",
+  DISABLED: "quiet",
+  CLOSED: "quiet",
+};
+
+/** Hours, corrections, invoices, jobs, clubs, accounts and enquiries: the same words as `statusLabel`. */
+export function statusBadge(value: string | null | undefined): Badge {
+  return { label: statusLabel(value), tone: TONES[value ?? ""] ?? "active" };
+}
+
+const PLACEMENT: Record<PlacementState, Badge> = {
+  SCHEDULED: { label: "Starts soon", tone: "active" },
+  ACTIVE: { label: "Active", tone: "good" },
+  PAUSED: { label: "Paused", tone: "waiting" },
+  ENDING: { label: "Ending", tone: "active" },
+  ENDED: { label: "Ended", tone: "quiet" },
+};
+
+export function placementBadge(state: PlacementState | null | undefined, status?: string | null): Badge {
+  return PLACEMENT[state ?? (status === "ENDED" ? "ENDED" : "ACTIVE")];
+}
+
+const BATCH_TONE: Record<PayoutBatchStatus, Tone> = {
+  CALCULATED: "waiting",
+  APPROVED: "active",
+  EXPORTED: "active",
+  PARTIALLY_PAID: "active",
+  PAID: "good",
+  CANCELLED: "quiet",
+};
+
+export function batchBadge(status: PayoutBatchStatus): Badge {
+  return { label: BATCH_STATUS_TEXT[status], tone: BATCH_TONE[status] };
+}
+
+const INVITATION: Record<InvitationStatus, Badge> = {
+  AWAITING_APPROVAL: { label: "Waiting for approval", tone: "waiting" },
+  // Open and waiting to be accepted, whatever happened to the email; the row says if it was not sent.
+  SENDING: { label: "Pending", tone: "active" },
+  SENT: { label: "Pending", tone: "active" },
+  NOT_SENT: { label: "Pending", tone: "active" },
+  EXPIRED: { label: "Expired", tone: "waiting" },
+  ACCEPTED: { label: "Accepted", tone: "good" },
+  CANCELLED: { label: "Revoked", tone: "quiet" },
+};
+
+export function invitationBadge(status: InvitationStatus): Badge {
+  return INVITATION[status];
+}
+
+const READINESS: Record<ReadinessStatus | "UNKNOWN", Badge> = {
+  PASS: { label: "Ready", tone: "good" },
+  WARN: { label: "Check", tone: "waiting" },
+  UNKNOWN: { label: "Not recorded", tone: "quiet" },
+  BLOCK: { label: "Blocked", tone: "problem" },
+};
+
+export function readinessBadge(status: ReadinessStatus | "UNKNOWN"): Badge {
+  return READINESS[status];
+}
+
+const PERIOD_TONE: Record<PayPeriodStatus, Tone> = { OPEN: "active", CLOSED: "waiting", LOCKED: "good" };
+
+/** A closed period waits for finance to lock it, so it is not "over" the way a closed job is. */
+export function periodBadge(status: PayPeriodStatus): Badge {
+  return { label: statusLabel(status), tone: PERIOD_TONE[status] };
+}
+
+/** `clubInvoiceState` picks the words; this only says how they look. */
+export const INVOICE_TONE: Record<InvoiceTone, Tone> = {
+  due: "waiting",
+  late: "problem",
+  waiting: "active",
+  done: "good",
+  quiet: "quiet",
+};

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ReadinessBadge, ReadinessPanel, readGateOverride } from "@/components/saas/readiness-panel";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { PlacementRequest, ReadinessFlag } from "@/lib/api/types";
 import {
   approvePlacementRequestAction,
@@ -168,13 +169,10 @@ function FlagCard({ flag, canDecide }: { flag: ReadinessFlag; canDecide: boolean
             {flag.checkLabel}: {PROBLEM[flag.problem] ?? flag.problem} · flagged {flag.flaggedOn}
           </p>
         </div>
-        <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${
-            flag.held ? "border-red-200 bg-red-50 text-red-800" : "border-amber-300 bg-amber-50 text-amber-900"
-          }`}
-        >
-          {flag.held ? "New shifts on hold" : `Grace until ${flag.graceUntil}`}
-        </span>
+        <StatusBadge
+          label={flag.held ? "New shifts on hold" : `Grace until ${flag.graceUntil}`}
+          tone={flag.held ? "problem" : "waiting"}
+        />
       </div>
       {canDecide && !open ? (
         <div>

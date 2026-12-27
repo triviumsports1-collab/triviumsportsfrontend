@@ -3,6 +3,9 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/club/hiring");
 
 export const dynamic = "force-dynamic";
 

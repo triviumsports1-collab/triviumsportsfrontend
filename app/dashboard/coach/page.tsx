@@ -2,9 +2,13 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { PlacementList } from "@/components/saas/placement-list";
+import { StatCard } from "@/components/saas/stat-card";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Placement, Shift, Timesheet } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { needsCoachReply } from "@/lib/saas/review-thread";
+
+export const metadata = pageMetadata("/dashboard/coach");
 
 export default async function CoachHomePage() {
   const me = await requirePage("/dashboard/coach");
@@ -48,9 +52,9 @@ export default async function CoachHomePage() {
         </a>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Hours entries" value={String(timesheets.length)} />
-        <Stat label="Upcoming shifts" value={String(shifts.filter((shift) => shift.status === "SCHEDULED").length)} />
-        <Stat label="Clubs" value={String(placements.length)} />
+        <StatCard label="Hours entries" value={timesheets.length} />
+        <StatCard label="Upcoming shifts" value={shifts.filter((shift) => shift.status === "SCHEDULED").length} />
+        <StatCard label="Clubs" value={placements.length} />
       </div>
       {placements.length === 0 ? (
         <EmptyState title="No club assignment yet" body="When Trivium Sports places you at a club, it will show here with your shifts and hours." />
@@ -66,14 +70,5 @@ export default async function CoachHomePage() {
         </section>
       )}
     </DashboardPage>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-white p-4">
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
   );
 }

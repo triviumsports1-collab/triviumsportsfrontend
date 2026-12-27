@@ -4,13 +4,18 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { PayoutBatchActions } from "@/components/saas/payout-batch-actions";
 import { PayoutLineActions } from "@/components/saas/payout-line-actions";
 import { PayoutsOff } from "@/components/saas/payouts-off";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { UnpaidClubWarning } from "@/components/saas/unpaid-club-warning";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatMinor, formatSignedMinor } from "@/lib/saas/money";
 import { METHOD_TEXT } from "@/lib/saas/payment-text";
-import { BATCH_STATUS_TEXT, coachLabel, lineStatusText } from "@/lib/saas/payout-text";
+import { coachLabel, lineStatusText } from "@/lib/saas/payout-text";
+import { batchBadge } from "@/lib/saas/status";
 import { formatDuration } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/finance/payouts/[batchId]");
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +44,7 @@ export default async function PayoutBatchPage({ params }: { params: Promise<{ ba
       <div className="grid gap-1 text-sm">
         <p className="text-2xl font-semibold tabular-nums">{formatMinor(batch.totalMinor, batch.currency)}</p>
         <p className="text-ink-muted">
-          <span className="font-semibold text-ink">{BATCH_STATUS_TEXT[batch.status]}</span> · {batch.currency} · run{" "}
+          <StatusBadge {...batchBadge(batch.status)} /> · {batch.currency} · run{" "}
           {batch.runNo} · calculated {day(batch.calculatedAt)}
           {batch.calculatedByMe ? " by you" : ""}
           {batch.approvedAt ? ` · approved ${day(batch.approvedAt)}${batch.approvedByMe ? " by you" : ""}` : ""}

@@ -2,7 +2,10 @@ import { GalleryManager } from "@/components/blog/gallery-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { readJson, springFetch, requirePage } from "@/lib/api/server";
+import { pageMetadata } from "@/lib/auth/access";
 import type { GalleryItem } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/gallery");
 
 export default async function GalleryAdminPage() {
   await requirePage("/dashboard/blog/gallery");

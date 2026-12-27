@@ -6,7 +6,10 @@ import { LoadError } from "@/components/saas/load-error";
 import { VisaTimeline } from "@/components/saas/visa-timeline";
 import { loadJson, requirePage } from "@/lib/api/server";
 import type { Organization, Placement, VisaSnapshot } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
+
+export const metadata = pageMetadata("/dashboard/club/compliance");
 
 type ClubVisa = {
   userId: string;

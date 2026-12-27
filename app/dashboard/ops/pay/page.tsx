@@ -6,6 +6,9 @@ import { ProposeAdjustmentForm } from "@/components/saas/propose-adjustment-form
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayAdjustment } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/pay");
 
 export const dynamic = "force-dynamic";
 

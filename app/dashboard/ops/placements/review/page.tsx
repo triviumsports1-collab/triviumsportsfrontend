@@ -4,7 +4,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { NeedsReviewList, ReadinessFlagList } from "@/components/saas/needs-review-list";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PlacementRequest, ReadinessFlag } from "@/lib/api/types";
-import { can } from "@/lib/auth/access";
+import { can, pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/placements/review");
 
 export const dynamic = "force-dynamic";
 

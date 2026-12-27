@@ -2,8 +2,11 @@ import { requirePage } from "@/lib/api/server";
 import { AuthorManager } from "@/components/blog/author-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { pageMetadata } from "@/lib/auth/access";
 import { blogGet, picturesById } from "@/lib/blog/server";
 import type { Author, BlogStaff } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/authors");
 
 export default async function BlogAuthorsPage() {
   const me = await requirePage("/dashboard/blog/authors");

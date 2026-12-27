@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { DataTable } from "@/components/saas/data-table";
 import { EmptyState } from "@/components/saas/empty-state";
 import { LedgerOff } from "@/components/saas/ledger-off";
 import { ReconciliationPanel } from "@/components/saas/reconciliation-panel";
 import { LoadError } from "@/components/saas/load-error";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { LedgerEntry, PayPeriod, Reconciliation } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatRate, formatSignedMinor, totalsText } from "@/lib/saas/money";
+import { periodBadge } from "@/lib/saas/status";
 import { formatDuration } from "@/lib/saas/time-format";
-import { statusLabel } from "@/lib/saas/labels";
+
+export const metadata = pageMetadata("/dashboard/finance/periods/[periodId]");
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +53,7 @@ export default async function PayPeriodPage({ params }: { params: Promise<{ peri
     <DashboardPage title={`Pay period ${period.startsOn} → ${period.endsOn}`} wide>
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
       <p className="text-sm text-ink-muted">
-        <span className="font-semibold text-ink">{statusLabel(period.status)}</span> · total {totalsText(period.totals)} ·{" "}
+        <StatusBadge {...periodBadge(period.status)} /> · total {totalsText(period.totals)} ·{" "}
         <Link href="/dashboard/finance/periods" className="underline decoration-brand underline-offset-4">
           All periods
         </Link>
@@ -62,20 +67,7 @@ export default async function PayPeriodPage({ params }: { params: Promise<{ peri
       {entries.length === 0 ? (
         <EmptyState title="No ledger rows" body="Nothing has been earned or adjusted in this period." />
       ) : (
-        <div className="overflow-x-auto rounded-3xl border border-line bg-white">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-line bg-canvas text-ink-muted">
-              <tr>
-                <th className="px-4 py-3 font-medium">Coach</th>
-                <th className="px-4 py-3 font-medium">Type</th>
-                <th className="px-4 py-3 font-medium">Work date</th>
-                <th className="px-4 py-3 font-medium">Time</th>
-                <th className="px-4 py-3 font-medium">Pay rate</th>
-                <th className="px-4 py-3 text-right font-medium">Amount</th>
-                <th className="px-4 py-3 font-medium">Entry</th>
-              </tr>
-            </thead>
-            <tbody>
+        <DataTable label="Ledger entries" columns={[{ label: "Coach" }, { label: "Type" }, { label: "Work date" }, { label: "Time" }, { label: "Pay rate" }, { label: "Amount", right: true }, { label: "Entry" }]}>
               {entries.map((row) => (
                 <tr key={row.id} className="border-b border-line align-top last:border-0">
                   <td className="px-4 py-3 font-medium">{row.coachName ?? "Coach without a profile name"}</td>
@@ -109,9 +101,7 @@ export default async function PayPeriodPage({ params }: { params: Promise<{ peri
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </DataTable>
       )}
     </DashboardPage>
   );

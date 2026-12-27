@@ -4,6 +4,9 @@ import { VisaTimeline } from "@/components/saas/visa-timeline";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { VisaSnapshot } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/coach/compliance");
 
 export default async function CoachCompliancePage() {
   await requirePage("/dashboard/coach/compliance");

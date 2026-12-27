@@ -1,5 +1,4 @@
 import type { StaffAccess } from "@/lib/api/types";
-import type { Role } from "@/lib/auth/roles";
 
 export const STAFF_ROLE_LABEL: Record<StaffAccess, string> = {
   TRIVIUM_OPS: "Operations",
@@ -7,11 +6,6 @@ export const STAFF_ROLE_LABEL: Record<StaffAccess, string> = {
   PLATFORM_ADMIN: "Platform admin",
   SUPER_ADMIN: "Super admin",
 };
-
-/** Also names the older admin role, which is no longer given out. */
-export function staffRoleLabel(role: Role): string {
-  return role in STAFF_ROLE_LABEL ? STAFF_ROLE_LABEL[role as StaffAccess] : "Admin";
-}
 
 export const STAFF_ROLES: { value: StaffAccess; help: string; approval: boolean }[] = [
   { value: "TRIVIUM_OPS", help: "Clubs, coaches, hiring, placements and shifts.", approval: false },

@@ -5,9 +5,12 @@ import { inputClass, labelClass, outlineButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
+import { pageMetadata } from "@/lib/auth/access";
 import { BLOG_TIME_ZONE, zoneLabel } from "@/lib/blog/format";
 import { blogGet, pageNumber } from "@/lib/blog/server";
 import type { CommentQueue as Queue, CommentStatus } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/comments");
 
 const TABS: { key: CommentStatus; label: string }[] = [
   { key: "PENDING", label: "Waiting" },

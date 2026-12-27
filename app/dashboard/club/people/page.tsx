@@ -7,6 +7,9 @@ import { InviteButton } from "@/components/saas/invite-button";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClubPerson, Invitation, Organization, PageResponse } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/club/people");
 
 function roleLabel(person: ClubPerson): string {
   if (person.role === "CLUB_BILLING") {

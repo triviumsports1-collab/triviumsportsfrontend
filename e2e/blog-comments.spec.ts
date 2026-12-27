@@ -117,7 +117,7 @@ test("a comment waits for a moderator, then appears", async ({ page, request }) 
   await page.context().clearCookies();
   await signIn(page, moderatorEmail, password);
   await page.goto("/dashboard/blog/comments");
-  await expect(page.getByRole("navigation", { name: "Blog" }).getByRole("link")).toHaveText(["Comments"]);
+  await expect(page.getByRole("list", { name: "Blog" }).getByRole("link")).toHaveText(["Comments"]);
   const item = page.getByRole("article", { name: reader });
   await expect(item).toContainText(`Great drill <b>${stamp}</b>`);
   await expect(item.getByText("Asked for emails")).toBeVisible();

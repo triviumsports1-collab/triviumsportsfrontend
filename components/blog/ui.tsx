@@ -2,15 +2,13 @@ import type { ReactNode } from "react";
 import { STATUS_LABEL } from "@/lib/blog/format";
 import type { PostStatus } from "@/lib/blog/types";
 
+export { outlineButton, primaryButton } from "@/lib/ui-classes";
+
 export const inputClass =
   "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base text-ink disabled:bg-canvas disabled:text-ink-muted";
 export const areaClass =
   "mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink disabled:bg-canvas disabled:text-ink-muted";
 export const labelClass = "block text-sm font-medium text-ink";
-export const primaryButton =
-  "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-brand px-4 text-sm font-semibold text-ink disabled:opacity-60";
-export const outlineButton =
-  "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-line bg-white px-4 text-sm font-medium text-ink hover:border-brand disabled:opacity-60";
 export const squareButton =
   "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-base text-ink hover:border-brand disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:border-line";
 export const cardClass = "rounded-2xl border border-line bg-white";

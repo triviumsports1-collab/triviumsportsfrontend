@@ -3,6 +3,9 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayrollRun } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/finance");
 
 /** These rows are records. No status here means money was moved by this system. */
 const STATUS_TEXT: Record<PayrollRun["status"], string> = {

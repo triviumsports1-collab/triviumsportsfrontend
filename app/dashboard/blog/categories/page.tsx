@@ -1,8 +1,11 @@
 import { requirePage } from "@/lib/api/server";
 import { CategoryManager } from "@/components/blog/category-manager";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { pageMetadata } from "@/lib/auth/access";
 import { blogGet, picturesById } from "@/lib/blog/server";
 import type { Category } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/categories");
 
 export default async function BlogCategoriesPage() {
   const me = await requirePage("/dashboard/blog/categories");

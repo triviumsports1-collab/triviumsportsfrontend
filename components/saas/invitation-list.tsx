@@ -1,31 +1,14 @@
 import Link from "next/link";
 import { ClearPlacementDefaultButton } from "@/components/saas/clear-placement-default-button";
 import { CancelInvitationButton, RegenerateLinkButton } from "@/components/saas/confirm-button";
-import type { Invitation, InvitationAccess, InvitationStatus, PlacementDefaultSummary } from "@/lib/api/types";
+import { StatusBadge } from "@/components/saas/status-badge";
+import type { Invitation, InvitationAccess, PlacementDefaultSummary } from "@/lib/api/types";
 import { CLUB_ACCESS_LABEL } from "@/lib/saas/invite-message";
+import { invitationBadge } from "@/lib/saas/status";
 
 export const ACCESS_LABEL: Record<InvitationAccess, string> = CLUB_ACCESS_LABEL;
 
-const STATUS: Record<InvitationStatus, { label: string; tone: string }> = {
-  AWAITING_APPROVAL: { label: "Waiting for approval", tone: "border-amber-300 bg-amber-50 text-amber-900" },
-  // Open and waiting to be accepted, whatever happened to the email; the row says if it was not sent.
-  SENDING: { label: "Pending", tone: "border-line bg-canvas text-ink" },
-  SENT: { label: "Pending", tone: "border-line bg-canvas text-ink" },
-  NOT_SENT: { label: "Pending", tone: "border-line bg-canvas text-ink" },
-  EXPIRED: { label: "Expired", tone: "border-amber-300 bg-amber-50 text-amber-900" },
-  ACCEPTED: { label: "Accepted", tone: "border-brand bg-brand/15 text-ink" },
-  CANCELLED: { label: "Revoked", tone: "border-line bg-white text-ink-muted" },
-};
-
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-export function StatusPill({ status }: { status: InvitationStatus }) {
-  return (
-    <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${STATUS[status].tone}`}>
-      {STATUS[status].label}
-    </span>
-  );
-}
 
 function when(row: Invitation): string {
   if (row.status === "ACCEPTED" && row.acceptedAt) {
@@ -97,7 +80,7 @@ export function InvitationList({ rows, clubId, canPlace = false }: { rows: Invit
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusPill status={row.status} />
+              <StatusBadge {...invitationBadge(row.status)} />
               {open && row.canSendAgain ? <RegenerateLinkButton id={row.id} email={email} from={clubId ?? "ops"} /> : null}
               {open ? <CancelInvitationButton id={row.id} email={email} from={clubId ?? "ops"} /> : null}
               {open && canPlace && row.placementDefault?.state === "PENDING" ? (

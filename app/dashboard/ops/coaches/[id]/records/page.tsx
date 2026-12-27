@@ -5,6 +5,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { ReadinessRecordsPanel } from "@/components/saas/readiness-records-panel";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { CoachReadinessRecords } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/coaches/[id]/records");
 
 export const dynamic = "force-dynamic";
 

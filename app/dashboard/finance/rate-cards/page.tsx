@@ -4,6 +4,9 @@ import { RateCardManager } from "@/components/saas/rate-card-manager";
 import { RateCardsOff } from "@/components/saas/rate-cards-off";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, RateCard } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/finance/rate-cards");
 
 export const dynamic = "force-dynamic";
 

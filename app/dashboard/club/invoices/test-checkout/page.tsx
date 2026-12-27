@@ -4,7 +4,10 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { StubCheckoutButtons } from "@/components/saas/payments/stub-checkout-buttons";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PaymentStatus } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatMinor } from "@/lib/saas/money";
+
+export const metadata = pageMetadata("/dashboard/club/invoices/test-checkout");
 
 export const dynamic = "force-dynamic";
 

@@ -3,6 +3,9 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/jobs/new");
 
 export default async function NewOpsJobPage() {
   await requirePage("/dashboard/ops/jobs/new");

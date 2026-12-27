@@ -5,9 +5,11 @@ import { LoadError } from "@/components/saas/load-error";
 import { ShiftForm } from "@/components/saas/shift-form";
 import { loadJson, requirePage } from "@/lib/api/server";
 import type { ClubCoachOption, Organization, Shift, Venue } from "@/lib/api/types";
-import { canInClub } from "@/lib/auth/access";
+import { canInClub, pageMetadata } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { formatInZone, formatTimeInZone } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/club/shifts");
 
 export default async function ClubShiftsPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const me = await requirePage("/dashboard/club/shifts");

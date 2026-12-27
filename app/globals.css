@@ -7,6 +7,8 @@
   --ink-muted: #3d5347;
   --brand: #5cb878;
   --brand-deep: #3e8f58;
+  /* Brand green dark enough for small text on white and canvas (6:1). */
+  --brand-ink: #2b6b41;
   --line: #d5e3d9;
 }
 
@@ -17,6 +19,7 @@
   --color-ink-muted: var(--ink-muted);
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);
+  --color-brand-ink: var(--brand-ink);
   --color-line: var(--line);
   --color-background: var(--canvas);
   --color-foreground: var(--ink);
@@ -31,6 +34,12 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 :focus-visible {

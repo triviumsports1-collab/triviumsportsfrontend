@@ -63,3 +63,34 @@ export const ACCESS_MATRIX = {
 } as const satisfies Record<string, readonly string[]>;
 
 export type MatrixPersona = keyof typeof ACCESS_MATRIX;
+
+const OPS_HOME = ["Home"];
+const PLACEMENT_REVIEW = ["Placement review"];
+const HIRING_AND_DIRECTORY = [
+  "Pipeline", "Jobs", "Leads", "Players", "Coaches and clubs", "Invitations", "Work authorization",
+];
+const OPS_MENU = [
+  ...OPS_HOME, "Hours review", ...PLACEMENT_REVIEW, "Pay corrections", "Placements", "Talent pool", ...HIRING_AND_DIRECTORY,
+];
+const FINANCE_MENU = [
+  "Rate approvals", "Invoices", "Payment problems", "Pay periods", "Adjustments", "Payouts", "Remittance history",
+  "Placement rates", "Rate cards",
+];
+const BLOG_MENU = ["Posts", "Comments", "Categories", "Tags", "Authors", "Pictures", "Gallery", "Access"];
+
+/** The words in each person's menu, in order, with every feature on. */
+export const MENUS: Record<MatrixPersona, string[]> = {
+  coach: ["Home", "Hours", "Shifts", "Pay", "Work authorization"],
+  clubAdmin: ["Home", "Shifts", "Venues", "Hours", "Coaches", "Work authorization", "People", "Hiring", "Invoices"],
+  clubBilling: ["Home", "Shifts", "Venues", "Coaches", "Invoices"],
+  clubStaff: ["Home", "Shifts", "Venues", "Coaches"],
+  ops: OPS_MENU,
+  admin: [...OPS_MENU.filter((label) => label !== "Talent pool"), ...BLOG_MENU],
+  platformAdmin: [
+    ...OPS_HOME, ...PLACEMENT_REVIEW, "Placements", "Talent pool", ...HIRING_AND_DIRECTORY, ...BLOG_MENU,
+  ],
+  finance: FINANCE_MENU,
+  superAdmin: [...OPS_MENU, ...FINANCE_MENU, "Staff", "Forms", ...BLOG_MENU],
+  blogAuthor: [...OPS_MENU, "Posts", "Pictures"],
+  player: ["Home"],
+};

@@ -10,8 +10,11 @@ import { SubmitTimesheetButton, TimesheetForm, type TimesheetTarget } from "@/co
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { ClockSession, CoachVenue, LocationConsent, Organization, Placement, Timesheet } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { coachAnswered, needsClubReply, needsCoachReply } from "@/lib/saas/review-thread";
 import { describeHours } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/coach/timesheets");
 
 function isActive(placement: Placement, today: string): boolean {
   if (placement.status && placement.status !== "ACTIVE") return false;

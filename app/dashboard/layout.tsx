@@ -1,40 +1,45 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { AppShell } from "@/components/saas/app-shell";
 import { ConfirmEmailNotice } from "@/components/saas/confirm-email-notice";
-import { DashboardNav } from "@/components/saas/dashboard-nav";
-import { OpsWorkspace } from "@/components/saas/ops-workspace";
 import { SessionKeeper } from "@/components/saas/session-keeper";
 import { requireMe } from "@/lib/api/server";
-import { canEnter, mainMenu } from "@/lib/auth/access";
+import type { Me } from "@/lib/api/types";
+import { detailPages, mainMenu, managesOwnSecurity } from "@/lib/auth/access";
+import { SIDEBAR_COOKIE } from "@/lib/auth/cookies";
+import { accountLabel } from "@/lib/auth/roles";
 import { accessSecondsLeft } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  title: { default: "Dashboard | Trivium Sports", template: "%s | Trivium Sports" },
   robots: { index: false, follow: false },
 };
 
+/** A person of one club sees its name; everyone else sees what kind of account this is. */
+function whoLabel(me: Me): string {
+  return me.memberships?.length === 1 ? me.memberships[0].organizationName : accountLabel(me.role);
+}
+
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const me = await requireMe();
-  const keeper = <SessionKeeper expiresInSeconds={await accessSecondsLeft()} />;
-  const notice = me.emailVerified || me.mfaPending ? null : <ConfirmEmailNotice email={me.email} />;
-  if (canEnter(me, "ops")) {
-    return (
-      <div className="min-h-full bg-canvas">
-        {keeper}
-        {notice}
-        <OpsWorkspace email={me.email} menu={mainMenu(me)}>
-          {children}
-        </OpsWorkspace>
-      </div>
-    );
-  }
   return (
-    <div className="min-h-full bg-canvas">
-      {keeper}
-      {notice}
-      <DashboardNav email={me.email} menu={mainMenu(me)} />
-      {children}
-    </div>
+    <>
+      <SessionKeeper expiresInSeconds={await accessSecondsLeft()} />
+      <AppShell
+        email={me.email}
+        who={whoLabel(me)}
+        // Held back until two-step sign-in is set up: every other page would only send them back here.
+        menu={me.mfaPending ? [] : mainMenu(me)}
+        details={me.mfaPending ? [] : detailPages(me)}
+        security={managesOwnSecurity(me)}
+        sidebarClosed={(await cookies()).get(SIDEBAR_COOKIE)?.value === "closed"}
+        notice={me.emailVerified || me.mfaPending ? null : <ConfirmEmailNotice email={me.email} />}
+      >
+        {children}
+      </AppShell>
+    </>
   );
 }

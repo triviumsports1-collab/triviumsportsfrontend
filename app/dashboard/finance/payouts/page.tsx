@@ -2,10 +2,14 @@ import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { PayoutsOff } from "@/components/saas/payouts-off";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { PayoutBatch } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { formatMinor } from "@/lib/saas/money";
-import { BATCH_STATUS_TEXT } from "@/lib/saas/payout-text";
+import { batchBadge } from "@/lib/saas/status";
+
+export const metadata = pageMetadata("/dashboard/finance/payouts");
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +51,7 @@ export default async function PayoutsPage() {
                 <span className="font-semibold tabular-nums">{formatMinor(batch.totalMinor, batch.currency)}</span>
               </div>
               <p className="text-ink-muted">
-                <span className="font-semibold text-ink">{BATCH_STATUS_TEXT[batch.status]}</span>
+                <StatusBadge {...batchBadge(batch.status)} />
                 {` · ${batch.lineCount} ${batch.lineCount === 1 ? "coach" : "coaches"}`}
                 {batch.status !== "CALCULATED" && batch.pendingCount > 0 ? ` · ${batch.pendingCount} not paid yet` : ""}
                 {batch.status === "CALCULATED" && !batch.calculatedByMe ? " · you can approve it" : ""}

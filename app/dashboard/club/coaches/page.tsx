@@ -5,7 +5,10 @@ import { LoadError } from "@/components/saas/load-error";
 import { PlacementList } from "@/components/saas/placement-list";
 import { failedStatus, readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { Organization, Placement } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
+
+export const metadata = pageMetadata("/dashboard/club/coaches");
 
 export const dynamic = "force-dynamic";
 

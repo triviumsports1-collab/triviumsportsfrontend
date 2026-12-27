@@ -4,6 +4,9 @@ import { LoadError } from "@/components/saas/load-error";
 import { FailedEventList, PaymentProblemList } from "@/components/saas/payments/payment-problem-list";
 import { loadJson, requirePage } from "@/lib/api/server";
 import type { PaymentProblems } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/finance/payment-problems");
 
 export const dynamic = "force-dynamic";
 

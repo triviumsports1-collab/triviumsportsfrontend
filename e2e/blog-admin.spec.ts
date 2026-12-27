@@ -123,7 +123,7 @@ test("admin fills the gallery and changes its order", async ({ browser }) => {
 test("author writes with every kind of block and sees a preview", async ({ browser }) => {
   const page = await signedIn(browser, author);
   await page.goto("/dashboard/blog");
-  await expect(page.getByRole("navigation", { name: "Blog" }).getByRole("link")).toHaveText(["Posts", "Pictures"]);
+  await expect(page.getByRole("list", { name: "Blog" }).getByRole("link")).toHaveText(["Posts", "Pictures"]);
   await page.goto("/dashboard/blog/gallery");
   await expect(page).not.toHaveURL(/gallery/);
   await page.goto("/dashboard/blog/media");

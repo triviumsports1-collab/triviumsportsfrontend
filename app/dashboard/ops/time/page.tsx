@@ -6,7 +6,10 @@ import { OpsTimeQueue } from "@/components/saas/ops-time-queue";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PageResponse, TimeException } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { answeredBy } from "@/lib/saas/review-thread";
+
+export const metadata = pageMetadata("/dashboard/ops/time");
 
 export const dynamic = "force-dynamic";
 

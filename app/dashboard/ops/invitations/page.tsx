@@ -6,8 +6,10 @@ import { LoadError } from "@/components/saas/load-error";
 import { TalentPoolBanner } from "@/components/saas/talent-pool-banner";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Invitation, Organization, PageResponse } from "@/lib/api/types";
-import { can } from "@/lib/auth/access";
+import { can, pageMetadata } from "@/lib/auth/access";
 import { placementPickers } from "@/lib/saas/placement-pickers";
+
+export const metadata = pageMetadata("/dashboard/ops/invitations");
 
 export default async function OpsInvitationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const me = await requirePage("/dashboard/ops/invitations");

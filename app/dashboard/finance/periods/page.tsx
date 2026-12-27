@@ -6,7 +6,10 @@ import { PeriodLockButton } from "@/components/saas/period-lock-button";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { PayPeriod } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { totalsText } from "@/lib/saas/money";
+
+export const metadata = pageMetadata("/dashboard/finance/periods");
 
 export const dynamic = "force-dynamic";
 

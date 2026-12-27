@@ -2,10 +2,21 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MeFeatures, Membership } from "@/lib/api/types";
-import { can, canInClub, canOpen, fallbackFor, areaOf, mainMenu, menuFor, PAGE_ROUTES, type Action, type Viewer } from "@/lib/auth/access";
-import { activePage } from "@/lib/auth/active-page";
-import { homeForRole, ROLES } from "@/lib/auth/roles";
-import { ACCESS_MATRIX, type MatrixPersona } from "./access-matrix";
+import {
+  areaOf,
+  can,
+  canInClub,
+  canOpen,
+  detailPages,
+  fallbackFor,
+  mainMenu,
+  PAGE_ROUTES,
+  type Action,
+  type Viewer,
+} from "@/lib/auth/access";
+import { ROLES } from "@/lib/auth/roles";
+import { findTrail } from "@/lib/auth/trail";
+import { ACCESS_MATRIX, MENUS, type MatrixPersona } from "./access-matrix";
 
 const ON: MeFeatures = {
   payLedger: true,
@@ -119,43 +130,61 @@ describe("actions", () => {
 describe("menus", () => {
   const labels = (viewer: Viewer) => mainMenu(viewer).flatMap((group) => group.items.map((item) => item.label));
 
-  it("offers only pages the person can open", () => {
-    for (const name of everyone) {
-      const viewer = PEOPLE[name];
-      for (const item of [...mainMenu(viewer), ...menuFor(viewer, "finance"), ...menuFor(viewer, "blog")].flatMap((g) => g.items)) {
-        if (item.href === "/dashboard/security") continue;
-        expect(PAGE_ROUTES.some((page) => page === item.href && canOpen(viewer, page)), `${name} ${item.href}`).toBe(true);
-      }
+  it.each(everyone)("%s sees exactly the agreed menu, and can open all of it", (name) => {
+    expect(labels(PEOPLE[name])).toEqual(MENUS[name]);
+    for (const { href } of mainMenu(PEOPLE[name]).flatMap((group) => group.items)) {
+      expect(PAGE_ROUTES.some((page) => page === href && canOpen(PEOPLE[name], page)), href).toBe(true);
     }
   });
 
   it("hides pages whose feature is off", () => {
-    const off: Viewer = { ...PEOPLE.clubAdmin, features: {} };
-    expect(labels(PEOPLE.clubAdmin)).toEqual([
-      "Home", "Shifts", "Venues", "Hours", "Coaches", "Work authorization", "People", "Hiring", "Invoices",
+    expect(labels({ ...PEOPLE.clubAdmin, features: {} })).toEqual([
+      "Home", "Shifts", "Venues", "Hours", "Work authorization", "Hiring", "Invoices",
     ]);
-    expect(labels(off)).not.toContain("People");
-    expect(labels(off)).not.toContain("Coaches");
-    expect(menuFor({ role: "TRIVIUM_FINANCE" }, "finance").flatMap((g) => g.items.map((i) => i.label))).toEqual([
-      "Remittance", "Invoices",
-    ]);
+    expect(labels({ role: "TRIVIUM_FINANCE" })).toEqual(["Invoices", "Remittance history"]);
   });
 
-  it("starts with the person's home", () => {
-    for (const name of everyone.filter((person) => person !== "finance")) {
-      expect(mainMenu(PEOPLE[name])[0].items[0].href).toBe(homeForRole(PEOPLE[name].role));
+  it("names each group once", () => {
+    for (const name of everyone) {
+      const groups = mainMenu(PEOPLE[name]).flatMap((group) => group.label ?? []);
+      expect(new Set(groups).size, name).toBe(groups.length);
     }
   });
 
-  it("marks one entry as current", () => {
-    const hrefs = mainMenu(PEOPLE.ops).flatMap((group) => group.items.map((item) => item.href));
-    expect(activePage(hrefs, "/dashboard/ops/placements/review")).toBe("/dashboard/ops/placements/review");
-    expect(activePage(hrefs, "/dashboard/ops/placements/123")).toBe("/dashboard/ops/placements");
-    expect(activePage(hrefs, "/dashboard/ops/clubs/123")).toBeNull();
-    expect(activePage(hrefs, "/dashboard/ops/leads", "PLAYER")).toBe("/dashboard/ops/players");
-    expect(activePage(hrefs, "/dashboard/ops/leads")).toBe("/dashboard/ops/leads");
-    expect(activePage(["/dashboard/blog", "/dashboard/blog/tags"], "/dashboard/blog/posts/1")).toBe("/dashboard/blog");
-    expect(activePage(["/dashboard/finance", "/dashboard/finance/rates"], "/dashboard/finance/rate-cards")).toBeNull();
+  it("loads the two pages that ask for a location in full", () => {
+    const full = [PEOPLE.coach, PEOPLE.clubAdmin].flatMap((viewer) =>
+      mainMenu(viewer).flatMap((group) => group.items.filter((item) => item.fullLoad).map((item) => item.href)),
+    );
+    expect(full).toEqual(["/dashboard/coach/timesheets", "/dashboard/club/venues"]);
+  });
+});
+
+describe("breadcrumbs", () => {
+  const trail = (name: MatrixPersona, pathname: string, audience: string | null = null) =>
+    findTrail(mainMenu(PEOPLE[name]), detailPages(PEOPLE[name]), pathname, audience);
+  const words = (name: MatrixPersona, pathname: string) => trail(name, pathname).crumbs.map((crumb) => crumb.label);
+
+  it("marks one menu entry, also for pages behind it", () => {
+    expect(trail("ops", "/dashboard/ops/placements/review").current).toBe("/dashboard/ops/placements/review");
+    expect(trail("ops", "/dashboard/ops/placements/123").current).toBe("/dashboard/ops/placements");
+    expect(trail("ops", "/dashboard/ops/clubs/123").current).toBe("/dashboard/ops/directory");
+    expect(trail("ops", "/dashboard/ops/leads", "PLAYER").current).toBe("/dashboard/ops/players");
+    expect(trail("ops", "/dashboard/ops/leads").current).toBe("/dashboard/ops/leads");
+    expect(trail("blogAuthor", "/dashboard/blog/posts/new").crumbs.at(-1)).toEqual({ label: "New post" });
+  });
+
+  it("names the way back", () => {
+    expect(words("finance", "/dashboard/finance/payouts/123")).toEqual(["Coach pay", "Payouts", "Payout batch"]);
+    expect(words("coach", "/dashboard/coach")).toEqual(["Home"]);
+    expect(words("coach", "/dashboard/security")).toEqual(["Security"]);
+  });
+
+  it("covers every page a person can open", () => {
+    for (const name of everyone) {
+      for (const page of PAGE_ROUTES.filter((route) => canOpen(PEOPLE[name], route) && route !== "/dashboard/admin")) {
+        expect(trail(name, page.replace(/\[\w+\]/g, "123")).current, `${name} ${page}`).not.toBeNull();
+      }
+    }
   });
 });
 
@@ -178,6 +207,12 @@ describe("guards in the source", () => {
       expect(source(file), file).toContain(own.includes(route) ? "await requireMe()" : `await requirePage("${route}")`);
     }
     expect(pages.map((page) => page.route).filter((route) => !own.includes(route)).sort()).toEqual([...PAGE_ROUTES].sort());
+  });
+
+  it("every page names its browser tab", () => {
+    for (const file of dashboard.filter((name) => name.endsWith("/page.tsx") && name !== "app/dashboard/page.tsx")) {
+      expect(source(file), file).toContain("export const metadata = ");
+    }
   });
 
   it("every server action goes through a named permission", () => {

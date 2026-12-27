@@ -7,6 +7,8 @@ import type { MfaStatus } from "@/lib/api/types";
 import { can } from "@/lib/auth/access";
 import { homeForRole } from "@/lib/auth/roles";
 
+export const metadata = { title: "Security" };
+
 /** Uses requireMe, not requirePage: accounts held back until they set this up must reach it. */
 export default async function SecurityPage() {
   const me = await requireMe();

@@ -5,8 +5,11 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import type { PageResponse } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { allTags, blogGet, pageNumber, picturesById } from "@/lib/blog/server";
 import type { Tag } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/tags");
 
 export default async function BlogTagsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const me = await requirePage("/dashboard/blog/tags");

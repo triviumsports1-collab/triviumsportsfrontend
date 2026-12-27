@@ -5,9 +5,12 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import type { PageResponse } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { BLOG_TIME_ZONE, dateTime, zoneLabel } from "@/lib/blog/format";
 import { blogGet, flatCategories, pageNumber } from "@/lib/blog/server";
 import type { Author, Category, PostSummary } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog");
 
 const FILTERS = [
   { key: "", label: "All" },

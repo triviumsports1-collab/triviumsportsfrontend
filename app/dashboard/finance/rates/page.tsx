@@ -6,8 +6,11 @@ import { LoadError } from "@/components/saas/load-error";
 import { RateForm } from "@/components/saas/rate-form";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PlacementRate } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { formatRate } from "@/lib/saas/money";
+
+export const metadata = pageMetadata("/dashboard/finance/rates");
 
 export const dynamic = "force-dynamic";
 

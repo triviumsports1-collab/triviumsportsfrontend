@@ -3,11 +3,17 @@ import { ApproveStaffButton, CancelInvitationButton, RegenerateLinkButton } from
 import { DisableStaffButton } from "@/components/saas/disable-staff-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { Pages, StatusPill } from "@/components/saas/invitation-list";
+import { Pages } from "@/components/saas/invitation-list";
 import { InviteStaffButton } from "@/components/saas/invite-staff-button";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { MfaStatus, PageResponse, StaffAccount, StaffInvitation } from "@/lib/api/types";
-import { STAFF_ROLE_LABEL, staffRoleLabel } from "@/lib/saas/staff-roles";
+import { pageMetadata } from "@/lib/auth/access";
+import { accountLabel } from "@/lib/auth/roles";
+import { STAFF_ROLE_LABEL } from "@/lib/saas/staff-roles";
+import { invitationBadge, statusBadge } from "@/lib/saas/status";
+
+export const metadata = pageMetadata("/dashboard/admin/staff");
 
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -82,15 +88,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <div className="min-w-0 max-w-full">
                 <p className="break-words font-medium text-ink">{row.email}</p>
                 <p className="mt-1 text-sm text-ink-muted">
-                  {[staffRoleLabel(row.role), `Since ${day.format(new Date(row.createdAt))}`, row.you ? "You" : null]
+                  {[accountLabel(row.role), `Since ${day.format(new Date(row.createdAt))}`, row.you ? "You" : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
               </div>
               {row.status === "DISABLED" ? (
-                <span className="inline-flex items-center rounded-full border border-line bg-canvas px-3 py-1 text-xs font-semibold text-ink">
-                  Disabled
-                </span>
+                <StatusBadge {...statusBadge(row.status)} />
               ) : null}
               {row.canDisable ? (
                 <DisableStaffButton id={row.id} email={row.email} superAdmin={row.role === "SUPER_ADMIN"} />
@@ -150,7 +154,7 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusPill status={row.status} />
+                  <StatusBadge {...invitationBadge(row.status)} />
                   {row.canApprove ? (
                     <ApproveStaffButton id={row.id} email={email} role={role} invitedBy={row.invitedBy ?? ""} />
                   ) : null}

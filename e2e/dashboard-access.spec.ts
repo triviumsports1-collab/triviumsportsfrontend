@@ -77,6 +77,6 @@ test.describe("dashboard access", () => {
     const seed = readFixture();
     await signIn(page, seed.coach, seed.password);
     await page.goto("/dashboard/coach/shifts");
-    await expect(page.getByRole("listitem").first()).toContainText(/C[SD]T/);
+    await expect(page.locator("#main").getByRole("listitem").first()).toContainText(/C[SD]T/);
   });
 });

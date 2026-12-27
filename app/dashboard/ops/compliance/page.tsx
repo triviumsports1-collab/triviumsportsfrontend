@@ -1,7 +1,11 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { DataTable } from "@/components/saas/data-table";
 import { EmptyState } from "@/components/saas/empty-state";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsVisaRow } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops/compliance");
 
 export default async function OpsCompliancePage() {
   await requirePage("/dashboard/ops/compliance");
@@ -18,19 +22,7 @@ export default async function OpsCompliancePage() {
           body="Coaches save work-authorization dates from their dashboard. Alerts flag dates within 90 days."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-line bg-canvas text-ink-muted">
-              <tr>
-                <th className="px-4 py-3 font-medium">Coach</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Authorized now</th>
-                <th className="px-4 py-3 font-medium">Status expires</th>
-                <th className="px-4 py-3 font-medium">EAD expires</th>
-                <th className="px-4 py-3 font-medium">Alert</th>
-              </tr>
-            </thead>
-            <tbody>
+        <DataTable label="Work authorization" columns={[{ label: "Coach" }, { label: "Status" }, { label: "Authorized now" }, { label: "Status expires" }, { label: "EAD expires" }, { label: "Alert" }]}>
               {rows.map((row) => (
                 <tr key={row.userId} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
@@ -45,9 +37,7 @@ export default async function OpsCompliancePage() {
                   <td className="px-4 py-3">{row.alert ? "Due within 90 days" : "On track"}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </DataTable>
       )}
     </DashboardPage>
   );

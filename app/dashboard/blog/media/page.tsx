@@ -5,8 +5,11 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { Pages } from "@/components/saas/invitation-list";
 import { readJson, springFetch, requirePage } from "@/lib/api/server";
 import type { PageResponse } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { pageNumber } from "@/lib/blog/server";
 import type { MediaItem } from "@/lib/blog/types";
+
+export const metadata = pageMetadata("/dashboard/blog/media");
 
 export default async function BlogMediaPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const me = await requirePage("/dashboard/blog/media");

@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { DataTable } from "@/components/saas/data-table";
 import { EmptyState } from "@/components/saas/empty-state";
 import { EndPlacementButton } from "@/components/saas/end-placement-button";
 import { Pages } from "@/components/saas/invitation-list";
 import { LoadError } from "@/components/saas/load-error";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse } from "@/lib/api/types";
-import { can, canOpen } from "@/lib/auth/access";
+import { can, canOpen, pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
-import { placementStateLabel } from "@/components/saas/placement-timeline";
+import { placementBadge } from "@/lib/saas/status";
+
+export const metadata = pageMetadata("/dashboard/ops/placements");
 
 export const dynamic = "force-dynamic";
 
@@ -95,19 +99,7 @@ export default async function OpsPlacementsPage({
           body="Place a coach from the Directory or from a hiring card. Change the filters to see ended placements."
         />
       ) : (
-        <div className="overflow-x-auto rounded-3xl border border-line bg-white">
-          <table className="min-w-full text-left text-sm">
-            <caption className="sr-only">Placements</caption>
-            <thead className="border-b border-line bg-canvas text-ink-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Club</th>
-                <th scope="col" className="px-4 py-3 font-medium">Coach</th>
-                <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                <th scope="col" className="px-4 py-3 font-medium">Dates</th>
-                {canEnd ? <th scope="col" className="px-4 py-3 font-medium">Actions</th> : null}
-              </tr>
-            </thead>
-            <tbody>
+        <DataTable label="Placements" columns={[{ label: "Club" }, { label: "Coach" }, { label: "Status" }, { label: "Dates" }, ...(canEnd ? [{ label: "Actions" }] : [])]}>
               {placements.content.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-3 font-medium text-ink">
@@ -127,9 +119,7 @@ export default async function OpsPlacementsPage({
                     {row.coachEmail ? <span className="block text-xs text-ink-muted">{row.coachEmail}</span> : null}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex rounded-full bg-brand/20 px-2.5 py-1 text-xs font-semibold text-ink">
-                      {placementStateLabel(row.state, row.status)}
-                    </span>
+                    <StatusBadge {...placementBadge(row.state, row.status)} />
                   </td>
                   <td className="px-4 py-3 text-ink-muted">
                     {row.startsOn ?? "—"} → {row.endsOn ?? "open"}
@@ -141,9 +131,7 @@ export default async function OpsPlacementsPage({
                   ) : null}
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </DataTable>
       )}
       <Pages page={placements.page} size={placements.size} total={placements.totalElements} href={href} />
     </DashboardPage>

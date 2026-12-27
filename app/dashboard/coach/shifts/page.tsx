@@ -3,8 +3,11 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Shift } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
 import { statusLabel } from "@/lib/saas/labels";
 import { formatInZone, formatTimeInZone } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/coach/shifts");
 
 /** Only for clubs that set no time zone; the club's own shifts page uses the same one. */
 const FALLBACK_ZONE = "America/New_York";

@@ -6,6 +6,9 @@ import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
 import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
+import { pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/club/timesheets");
 
 const PAGE_SIZE = 25;
 const STATUSES = ["SUBMITTED", "APPROVED", "REJECTED", "DISPUTED", "LOCKED", "DRAFT", "WITHDRAWN"] as const;

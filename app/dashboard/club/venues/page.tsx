@@ -5,9 +5,11 @@ import { VenueForm } from "@/components/saas/venue-form";
 import { VenueList } from "@/components/saas/venue-list";
 import { LoadError } from "@/components/saas/load-error";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
-import { canInClub } from "@/lib/auth/access";
+import { canInClub, pageMetadata } from "@/lib/auth/access";
 import type { Organization, Venue } from "@/lib/api/types";
 import { timeZoneOptions } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/club/venues");
 
 export default async function ClubVenuesPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const me = await requirePage("/dashboard/club/venues");

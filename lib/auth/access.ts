@@ -81,12 +81,16 @@ export type Area = "coach" | "club" | "athlete" | "ops" | "finance" | "admin" | 
 
 type Page = Rule & {
   area: Area;
-  /** Its name in the menu. Pages without one are reached from another page. */
+  /** Its name in the menu, the breadcrumb and the browser tab. */
   menu?: string;
+  /** Name and parent of a page that is not in the menu but reached from another page. */
+  detail?: { name: string; of: string };
   /** Heading it sits under in the menu. */
   group?: string;
   /** Shown in the menu only while one of these features is on. The page itself explains when it is off. */
   feature?: readonly (keyof MeFeatures)[];
+  /** Opened with a full page load: the browser grants location per page load (next.config.ts). */
+  fullLoad?: boolean;
 };
 
 /** Every page under /dashboard except the index and /dashboard/security, which any signed-in person may open. */
@@ -94,14 +98,14 @@ const PAGES = {
   "/dashboard/athlete": { area: "athlete", roles: ["ATHLETE", "CANDIDATE"], menu: "Home" },
 
   "/dashboard/coach": { area: "coach", roles: ["COACH"], menu: "Home" },
-  "/dashboard/coach/timesheets": { area: "coach", roles: ["COACH"], menu: "Hours" },
+  "/dashboard/coach/timesheets": { area: "coach", roles: ["COACH"], menu: "Hours", fullLoad: true },
   "/dashboard/coach/shifts": { area: "coach", roles: ["COACH"], menu: "Shifts" },
   "/dashboard/coach/pay": { area: "coach", roles: ["COACH"], menu: "Pay" },
   "/dashboard/coach/compliance": { area: "coach", roles: ["COACH"], menu: "Work authorization" },
 
   "/dashboard/club": { area: "club", roles: CLUB, menu: "Home" },
   "/dashboard/club/shifts": { area: "club", roles: CLUB, menu: "Shifts", group: "Schedule" },
-  "/dashboard/club/venues": { area: "club", roles: CLUB, menu: "Venues", group: "Schedule" },
+  "/dashboard/club/venues": { area: "club", roles: CLUB, menu: "Venues", group: "Schedule", fullLoad: true },
   "/dashboard/club/timesheets": { area: "club", roles: CLUB_RUNNERS, club: "manage", menu: "Hours" },
   "/dashboard/club/coaches": { area: "club", roles: CLUB, menu: "Coaches", group: "Team", feature: ["placementWorkflow"] },
   "/dashboard/club/compliance": { area: "club", roles: CLUB, club: "admin", menu: "Work authorization", group: "Team" },
@@ -115,7 +119,10 @@ const PAGES = {
   },
   "/dashboard/club/hiring": { area: "club", roles: CLUB_RUNNERS, club: "manage", menu: "Hiring" },
   "/dashboard/club/invoices": { area: "club", roles: CLUB, club: "billing", menu: "Invoices", group: "Billing" },
-  "/dashboard/club/invoices/test-checkout": { area: "club", roles: CLUB, club: "billing" },
+  "/dashboard/club/invoices/test-checkout": {
+    area: "club", roles: CLUB, club: "billing",
+    detail: { name: "Test payment", of: "/dashboard/club/invoices" },
+  },
 
   "/dashboard/ops": { area: "ops", roles: OPS, menu: "Home" },
   "/dashboard/ops/time": { area: "ops", roles: HOURS_DECIDERS, menu: "Hours review", group: "Daily work" },
@@ -128,7 +135,10 @@ const PAGES = {
   },
   "/dashboard/ops/pay": { area: "ops", roles: HOURS_DECIDERS, menu: "Pay corrections", group: "Daily work" },
   "/dashboard/ops/placements": { area: "ops", roles: OPS, menu: "Placements", group: "Placements" },
-  "/dashboard/ops/placements/[id]": { area: "ops", roles: PLACERS },
+  "/dashboard/ops/placements/[id]": {
+    area: "ops", roles: PLACERS,
+    detail: { name: "Placement", of: "/dashboard/ops/placements" },
+  },
   "/dashboard/ops/talent-pool": {
     area: "ops",
     roles: PLACERS,
@@ -138,12 +148,21 @@ const PAGES = {
   },
   "/dashboard/ops/hiring": { area: "ops", roles: OPS, menu: "Pipeline", group: "Hiring" },
   "/dashboard/ops/jobs": { area: "ops", roles: OPS, menu: "Jobs", group: "Hiring" },
-  "/dashboard/ops/jobs/new": { area: "ops", roles: OPS },
+  "/dashboard/ops/jobs/new": {
+    area: "ops", roles: OPS,
+    detail: { name: "New job", of: "/dashboard/ops/jobs" },
+  },
   "/dashboard/ops/leads": { area: "ops", roles: OPS, menu: "Leads", group: "Hiring" },
   "/dashboard/ops/players": { area: "ops", roles: OPS, menu: "Players", group: "Hiring" },
   "/dashboard/ops/directory": { area: "ops", roles: OPS, menu: "Coaches and clubs", group: "Directory" },
-  "/dashboard/ops/clubs/[id]": { area: "ops", roles: OPS },
-  "/dashboard/ops/coaches/[id]/records": { area: "ops", roles: PLACERS },
+  "/dashboard/ops/clubs/[id]": {
+    area: "ops", roles: OPS,
+    detail: { name: "Club", of: "/dashboard/ops/directory" },
+  },
+  "/dashboard/ops/coaches/[id]/records": {
+    area: "ops", roles: PLACERS,
+    detail: { name: "Compliance records", of: "/dashboard/ops/placements" },
+  },
   "/dashboard/ops/invitations": {
     area: "ops",
     roles: OPS,
@@ -153,7 +172,6 @@ const PAGES = {
   },
   "/dashboard/ops/compliance": { area: "ops", roles: OPS, menu: "Work authorization", group: "Directory" },
 
-  "/dashboard/finance": { area: "finance", roles: FINANCE, menu: "Remittance" },
   "/dashboard/finance/approvals": {
     area: "finance",
     roles: FINANCE,
@@ -176,7 +194,10 @@ const PAGES = {
     group: "Coach pay",
     feature: ["payLedger"],
   },
-  "/dashboard/finance/periods/[periodId]": { area: "finance", roles: FINANCE },
+  "/dashboard/finance/periods/[periodId]": {
+    area: "finance", roles: FINANCE,
+    detail: { name: "Pay period", of: "/dashboard/finance/periods" },
+  },
   "/dashboard/finance/adjustments": {
     area: "finance",
     roles: FINANCE,
@@ -191,7 +212,11 @@ const PAGES = {
     group: "Coach pay",
     feature: ["payPayouts"],
   },
-  "/dashboard/finance/payouts/[batchId]": { area: "finance", roles: FINANCE },
+  "/dashboard/finance": { area: "finance", roles: FINANCE, menu: "Remittance history", group: "Coach pay" },
+  "/dashboard/finance/payouts/[batchId]": {
+    area: "finance", roles: FINANCE,
+    detail: { name: "Payout batch", of: "/dashboard/finance/payouts" },
+  },
   "/dashboard/finance/rates": {
     area: "finance",
     roles: FINANCE,
@@ -211,17 +236,26 @@ const PAGES = {
   "/dashboard/admin/staff": { area: "admin", roles: SUPER, menu: "Staff", group: "Administration" },
   "/dashboard/admin/forms": { area: "admin", roles: SUPER, menu: "Forms", group: "Administration" },
 
-  "/dashboard/blog": { area: "blog", roles: ROLES, right: "blogWrite", menu: "Posts" },
-  "/dashboard/blog/posts/new": { area: "blog", roles: ROLES, right: "blogWrite" },
-  "/dashboard/blog/posts/[id]": { area: "blog", roles: ROLES, right: "blogWrite" },
-  "/dashboard/blog/posts/[id]/revisions": { area: "blog", roles: ROLES, right: "blogWrite" },
-  "/dashboard/blog/comments": { area: "blog", roles: ROLES, right: "blogModerate", menu: "Comments" },
-  "/dashboard/blog/categories": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Categories" },
-  "/dashboard/blog/tags": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Tags" },
-  "/dashboard/blog/authors": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Authors" },
-  "/dashboard/blog/media": { area: "blog", roles: ROLES, right: "blogWrite", menu: "Pictures" },
-  "/dashboard/blog/gallery": { area: "blog", roles: ROLES, right: "blogAdmin", menu: "Gallery" },
-  "/dashboard/blog/access": { area: "blog", roles: ROLES, right: "blogAdmin", menu: "Access" },
+  "/dashboard/blog": { area: "blog", roles: ROLES, right: "blogWrite", menu: "Posts", group: "Blog" },
+  "/dashboard/blog/posts/new": {
+    area: "blog", roles: ROLES, right: "blogWrite",
+    detail: { name: "New post", of: "/dashboard/blog" },
+  },
+  "/dashboard/blog/posts/[id]": {
+    area: "blog", roles: ROLES, right: "blogWrite",
+    detail: { name: "Post", of: "/dashboard/blog" },
+  },
+  "/dashboard/blog/posts/[id]/revisions": {
+    area: "blog", roles: ROLES, right: "blogWrite",
+    detail: { name: "Versions", of: "/dashboard/blog" },
+  },
+  "/dashboard/blog/comments": { area: "blog", roles: ROLES, right: "blogModerate", menu: "Comments", group: "Blog" },
+  "/dashboard/blog/categories": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Categories", group: "Blog" },
+  "/dashboard/blog/tags": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Tags", group: "Blog" },
+  "/dashboard/blog/authors": { area: "blog", roles: ROLES, right: "blogEdit", menu: "Authors", group: "Blog" },
+  "/dashboard/blog/media": { area: "blog", roles: ROLES, right: "blogWrite", menu: "Pictures", group: "Blog" },
+  "/dashboard/blog/gallery": { area: "blog", roles: ROLES, right: "blogAdmin", menu: "Gallery", group: "Blog" },
+  "/dashboard/blog/access": { area: "blog", roles: ROLES, right: "blogAdmin", menu: "Access", group: "Blog" },
 } as const satisfies Record<string, Page>;
 
 export type PageRoute = keyof typeof PAGES;
@@ -277,15 +311,17 @@ export function areaOf(page: PageRoute): Area {
   return PAGES[page].area;
 }
 
-export type MenuItem = { href: string; label: string };
+export type MenuItem = { href: string; label: string; fullLoad?: boolean };
 export type MenuGroup = { label: string | null; items: MenuItem[] };
+/** A page reached from another one. `route` may hold `[id]` parts. */
+export type DetailPage = { route: string; label: string; parent: string };
 
-/** The pages of one area that this person can use now, grouped and in order. */
-export function menuFor(viewer: Viewer, area: Area): MenuGroup[] {
+/** Every page the person can use now, grouped and in order. The areas they have follow one another. */
+export function mainMenu(viewer: Viewer): MenuGroup[] {
   const groups: MenuGroup[] = [];
   for (const href of PAGE_ROUTES) {
     const page: Page = PAGES[href];
-    if (page.area !== area || !page.menu || !canOpen(viewer, href)) continue;
+    if (!page.menu || !canOpen(viewer, href)) continue;
     if (page.feature && !page.feature.some((name) => viewer.features?.[name] === true)) continue;
     const label = page.group ?? null;
     let group = groups.at(-1);
@@ -293,20 +329,25 @@ export function menuFor(viewer: Viewer, area: Area): MenuGroup[] {
       group = { label, items: [] };
       groups.push(group);
     }
-    group.items.push({ href, label: page.menu });
+    group.items.push(page.fullLoad ? { href, label: page.menu, fullLoad: true } : { href, label: page.menu });
   }
   return groups;
 }
 
-/**
- * The person's main menu: their own pages, then a way into the finance and blog sections, which have tabs of their own.
- * Security is listed for Trivium staff only, who need two-step sign-in.
- */
-export function mainMenu(viewer: Viewer): MenuGroup[] {
-  const groups = (["athlete", "coach", "club", "ops", "admin"] as const).flatMap((area) => menuFor(viewer, area));
-  const more: MenuItem[] = [];
-  if (canEnter(viewer, "finance")) more.push({ href: "/dashboard/finance", label: "Finance" });
-  if (canEnter(viewer, "blog")) more.push({ href: fallbackFor(viewer, "blog"), label: "Blog" });
-  if (canEnter(viewer, "ops") || canEnter(viewer, "finance")) more.push({ href: "/dashboard/security", label: "Security" });
-  return more.length > 0 ? [...groups, { label: "More", items: more }] : groups;
+export function detailPages(viewer: Viewer): DetailPage[] {
+  return PAGE_ROUTES.flatMap((route) => {
+    const { detail }: Page = PAGES[route];
+    return detail && canOpen(viewer, route) ? [{ route, label: detail.name, parent: detail.of }] : [];
+  });
+}
+
+/** For a page's `metadata`, so the browser tab says the same as the menu. */
+export function pageMetadata(route: PageRoute): { title: string } {
+  const page: Page = PAGES[route];
+  return { title: page.menu ?? page.detail?.name ?? "Dashboard" };
+}
+
+/** Trivium staff need two-step sign-in, so they get the security page in their account menu. */
+export function managesOwnSecurity(viewer: Viewer): boolean {
+  return canEnter(viewer, "ops") || canEnter(viewer, "finance");
 }

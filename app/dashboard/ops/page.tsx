@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { StatCard } from "@/components/saas/stat-card";
 import { TalentPoolBanner } from "@/components/saas/talent-pool-banner";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsSummary } from "@/lib/api/types";
-import { canOpen } from "@/lib/auth/access";
+import { canOpen, pageMetadata } from "@/lib/auth/access";
+
+export const metadata = pageMetadata("/dashboard/ops");
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +20,15 @@ export default async function OpsHomePage() {
         Post roles for clubs, assign coaches, and watch work-authorization dates. This workspace is not the public site.
       </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card label="Active jobs" value={String(summary.activeJobs)} href="/dashboard/ops/jobs" />
-        <Card label="Placements" value={String(summary.totalPlacements)} href="/dashboard/ops/hiring" />
-        <Card
+        <StatCard label="Active jobs" value={summary.activeJobs} href="/dashboard/ops/jobs" />
+        <StatCard label="Placements" value={summary.totalPlacements} href="/dashboard/ops/hiring" />
+        <StatCard
           label="Hours waiting for approval"
-          value={String(summary.pendingTimesheets)}
+          value={summary.pendingTimesheets}
           href={canOpen(me, "/dashboard/ops/time") ? "/dashboard/ops/time" : undefined}
         />
-        <Card label="New leads" value={String(summary.newLeads ?? 0)} href="/dashboard/ops/leads" />
-        <Card label="Compliance alerts" value={String(summary.complianceAlerts)} href="/dashboard/ops/compliance" />
+        <StatCard label="New leads" value={summary.newLeads ?? 0} href="/dashboard/ops/leads" />
+        <StatCard label="Compliance alerts" value={summary.complianceAlerts} href="/dashboard/ops/compliance" />
       </div>
       <p className="text-xs text-ink-muted">{summary.disclaimer}</p>
       <div className="flex flex-wrap gap-3">
@@ -43,20 +46,5 @@ export default async function OpsHomePage() {
         </Link>
       </div>
     </DashboardPage>
-  );
-}
-
-function Card({ label, value, href }: { label: string; value: string; href?: string }) {
-  const content = (
-    <>
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </>
-  );
-  if (!href) return <div className="rounded-2xl border border-line bg-white p-4">{content}</div>;
-  return (
-    <Link href={href} className="rounded-2xl border border-line bg-white p-4 hover:border-brand-deep">
-      {content}
-    </Link>
   );
 }

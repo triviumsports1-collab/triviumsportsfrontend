@@ -147,7 +147,7 @@ function RecordLine({ record }: { record: ReadinessRecord }) {
               }
               window.open(result.value, "_blank", "noopener,noreferrer");
             }}
-            className="min-h-11 text-sm font-medium text-brand-deep underline disabled:opacity-60"
+            className="min-h-11 text-sm font-medium text-brand-ink underline disabled:opacity-60"
           >
             {opening ? "Opening…" : "Open the evidence file"}
           </button>

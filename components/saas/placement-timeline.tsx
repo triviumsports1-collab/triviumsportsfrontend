@@ -1,4 +1,4 @@
-import type { PlacementState, PlacementTimelineEntry } from "@/lib/api/types";
+import type { PlacementTimelineEntry } from "@/lib/api/types";
 
 const ACTIONS: Record<PlacementTimelineEntry["action"], string> = {
   CREATED: "Placed",
@@ -12,19 +12,6 @@ const ACTIONS: Record<PlacementTimelineEntry["action"], string> = {
   RATE_CHANGED: "Rate changed",
   BACKFILLED: "Recorded",
 };
-
-const STATES: Record<PlacementState, string> = {
-  SCHEDULED: "Starts soon",
-  ACTIVE: "Active",
-  PAUSED: "Paused",
-  ENDING: "Ending",
-  ENDED: "Ended",
-};
-
-export function placementStateLabel(state: PlacementState | null | undefined, status?: string | null): string {
-  if (state) return STATES[state];
-  return status === "ENDED" ? "Ended" : "Active";
-}
 
 /** The placement's history, oldest first. Staff see who made each change and why; others see "Trivium Sports". */
 export function PlacementTimeline({ entries }: { entries: PlacementTimelineEntry[] }) {

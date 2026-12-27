@@ -143,7 +143,7 @@ export function AssignPlacementDialog({
         aria-labelledby={titleId}
         className="relative z-10 w-full max-w-lg rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-6"
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-deep">Post-hire</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-ink">Post-hire</p>
         <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">
           Assign to a club
         </h2>

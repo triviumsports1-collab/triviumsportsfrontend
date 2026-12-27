@@ -3,9 +3,12 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
 import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
 import { LoadError } from "@/components/saas/load-error";
+import { StatCard } from "@/components/saas/stat-card";
 import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
-import { can, canInClub } from "@/lib/auth/access";
+import { can, canInClub, pageMetadata } from "@/lib/auth/access";
 import type { Invoice, Organization, PageResponse, Shift, Timesheet } from "@/lib/api/types";
+
+export const metadata = pageMetadata("/dashboard/club");
 
 export default async function ClubHomePage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   const me = await requirePage("/dashboard/club");
@@ -62,19 +65,10 @@ export default async function ClubHomePage({ searchParams }: { searchParams: Pro
           />
         ))}
       <div className="grid gap-4 sm:grid-cols-3">
-        {seesHours ? <Card label="Hour entries" value={String(hours.length)} /> : null}
-        <Card label="Shifts" value={String(shifts.length)} />
-        {seesInvoices ? <Card label="Invoices" value={String(invoices.length)} /> : null}
+        {seesHours ? <StatCard label="Hour entries" value={hours.length} /> : null}
+        <StatCard label="Shifts" value={shifts.length} />
+        {seesInvoices ? <StatCard label="Invoices" value={invoices.length} /> : null}
       </div>
     </DashboardPage>
-  );
-}
-
-function Card({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-white p-4">
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
   );
 }

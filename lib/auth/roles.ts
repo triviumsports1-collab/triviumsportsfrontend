@@ -40,3 +40,22 @@ export function homeForRole(role: Role): string {
 export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
+
+const ACCOUNT_LABEL: Record<Role, string> = {
+  ATHLETE: "Player",
+  CANDIDATE: "Player",
+  COACH: "Coach",
+  EMPLOYER: "Club",
+  CLUB_DIRECTOR: "Club",
+  CLUB_BILLING: "Club billing",
+  TRIVIUM_OPS: "Operations",
+  TRIVIUM_FINANCE: "Finance",
+  ADMIN: "Admin",
+  PLATFORM_ADMIN: "Platform admin",
+  SUPER_ADMIN: "Super admin",
+};
+
+/** What kind of account this is, in words. */
+export function accountLabel(role: Role): string {
+  return ACCOUNT_LABEL[role];
+}

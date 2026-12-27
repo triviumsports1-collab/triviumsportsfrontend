@@ -2,14 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { VenueForm } from "@/components/saas/venue-form";
 import { VenueList } from "@/components/saas/venue-list";
-import { placementStateLabel } from "@/components/saas/placement-timeline";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse, Venue } from "@/lib/api/types";
-import { canOpen, canUsePlacementWorkflow } from "@/lib/auth/access";
+import { canOpen, canUsePlacementWorkflow, pageMetadata } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
+import { placementBadge } from "@/lib/saas/status";
 import { timeZoneOptions } from "@/lib/saas/time-format";
+
+export const metadata = pageMetadata("/dashboard/ops/clubs/[id]");
 
 export const dynamic = "force-dynamic";
 
@@ -84,9 +87,7 @@ export default async function OpsClubPage({ params }: { params: Promise<{ id: st
                     {row.startsOn ?? "—"} → {row.endsOn ?? "no end date"}
                   </span>
                 </span>
-                <span className="inline-flex rounded-full bg-brand/20 px-2.5 py-1 text-xs font-semibold text-ink">
-                  {placementStateLabel(row.state, row.status)}
-                </span>
+                <StatusBadge {...placementBadge(row.state, row.status)} />
               </li>
             ))}
           </ul>
