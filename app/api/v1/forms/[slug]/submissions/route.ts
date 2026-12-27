@@ -1,27 +1,7 @@
 /**
- * Public form submission proxy — POST /api/v1/forms/[slug]/submissions
- *
- * ## Why this Route Handler exists (belt-and-suspenders approach)
- *
- * Next.js rewrites in next.config.ts are transparent HTTP proxies: they forward
- * the browser's Origin header verbatim to Spring.  If the site runs at
- * https://www.triviumsports.com but CORS_ALLOWED_ORIGINS only lists
- * https://triviumsports.com, Spring's CORS filter returns 403 Forbidden for
- * every rewrite-proxied POST — even though the endpoint is marked permitAll()
- * in SecurityConfig.
- *
- * By handling this path as a Route Handler (which has higher priority than
- * rewrites in Next.js), the request to Spring becomes a server-to-server fetch
- * with NO Origin header.  Spring's CORS filter does not fire, so the request
- * succeeds regardless of the CORS_ALLOWED_ORIGINS value.
- *
- * The primary fix is in CorsConfig.java (setAllowedOriginPatterns) and the
- * CORS_ALLOWED_ORIGINS env var must still include both www and non-www for the
- * remaining rewrite-proxied endpoints (GET /api/v1/jobs, etc.).
- *
- * ## Security
- * No authentication is required — coach, player, and club intake forms are public.
- * The Spring endpoint validates the payload and stores it encrypted (AES-256-GCM).
+ * Sends a public form (coach, club, player, contact) to Spring from this server. There is no Origin header then, so it
+ * does not depend on CORS_ALLOWED_ORIGINS, unlike the addresses that the "/api" rewrite in next.config.ts passes on.
+ * Spring checks the answers and stores them encrypted.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { resolveSpringBase } from "@/lib/api/spring-base";
@@ -67,14 +47,11 @@ export async function POST(
       },
     );
   } catch (err) {
-    // Network error — Spring is unreachable (cold start, deploy in progress, etc.).
-    // Return a problem+json body so the browser client can show a useful message.
-    const message =
-      err instanceof Error ? err.message : "Could not reach the Trivium Sports API";
+    console.error("Form submission: the API cannot be reached", err instanceof Error ? err.message : err);
     return NextResponse.json(
       {
         title: "Service Unavailable",
-        detail: message,
+        detail: "We could not send that just now. Please try again in a minute.",
         status: 503,
         type: "https://triviumsports.example/problems/service-unavailable",
       },

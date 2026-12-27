@@ -11,8 +11,7 @@ function problem(status: number, title: string, detail: string) {
 }
 
 /**
- * Sends a reader's POST on to Spring. Its address must have no [brackets]: the "/api/:path*" rewrite in next.config.ts
- * comes before dynamic routes, so a dynamic handler would never run.
+ * Sends a reader's POST on to Spring.
  *
  * Sends it from this server, like the form route in app/api/v1/forms: no Origin header, so
  * CORS never applies, and the reader's address goes along so the API's limits count people, not this server.

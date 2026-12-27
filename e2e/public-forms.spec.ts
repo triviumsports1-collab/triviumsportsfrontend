@@ -4,8 +4,7 @@ import { axe, signIn } from "./helpers";
 
 /**
  * The public forms ask what is published on the Forms page. E2E_DASHBOARD_FIXTURE=... npx playwright test public-forms
- * Build the site with NEXT_PUBLIC_TURNSTILE_SITE_KEY= (empty), as the spam check does not pass on localhost, and start
- * the API with the address of the site in cors.allowed-origins.
+ * Build the site with NEXT_PUBLIC_TURNSTILE_SITE_KEY= (empty): the spam check does not pass on localhost.
  */
 type Definition = { title?: string; required?: string[]; properties: Record<string, Record<string, unknown>> };
 
@@ -100,6 +99,15 @@ test.describe("public forms", () => {
     }
     await visitor.goto("/contact");
     await expect(visitor.getByLabel(question)).toHaveCount(0);
+  });
+
+  test("a form does not depend on the addresses the API allows", async ({ request }) => {
+    const answer = await request.post("/api/v1/forms/contact/submissions", {
+      headers: { Origin: "https://not-allowed.example" },
+      data: { payload: { message: "No email." } },
+    });
+    // The API read the answers. It answers 403 to a browser from an address it does not allow.
+    expect(answer.status()).toBe(422);
   });
 
   test("the editor refuses a public form that nobody could send", async ({ page }) => {

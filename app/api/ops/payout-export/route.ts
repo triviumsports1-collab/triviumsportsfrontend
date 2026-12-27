@@ -5,8 +5,7 @@ import { actionFetch } from "@/lib/api/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Adds the session to the CSV download (`?batchId=`). Spring checks the role and the batch. Keep this
- * path static: the /api/* rewrite in next.config.ts runs before dynamic route handlers.
+ * Adds the session to the CSV download (`?batchId=`). Spring checks the role and the batch.
  */
 export async function GET(request: Request) {
   const batchId = new URL(request.url).searchParams.get("batchId") ?? "";

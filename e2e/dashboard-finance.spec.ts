@@ -68,16 +68,16 @@ test.describe("finance", () => {
     await dialog(page).getByRole("button", { name: "Ask for approval" }).click();
     await expect(said(page, "Credit asked for.")).toBeVisible();
     await expect(page.getByText("You asked for this credit, so another finance person has to approve it.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Approve \$25\.00/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Approve $25.00: ${seed.northClub}` })).toHaveCount(0);
     await page.goto("/dashboard/finance");
     await expect(page.getByRole("region", { name: "Waiting for another finance person" }).getByText("1 credit you asked for")).toBeVisible();
     await signOut(page);
 
     await signIn(page, seed.financeSecond, seed.password);
-    await expect(attention(page).getByText("1 credit to decide")).toBeVisible();
+    await expect(attention(page).getByText(/^\d+ credits? to decide/)).toBeVisible();
     await page.goto(`/dashboard/finance/invoices?q=${encodeURIComponent(seed.northClub)}`);
     await expect(page.getByText(`by ${seed.finance}`).first()).toBeVisible();
-    await page.getByRole("button", { name: /^Approve \$25\.00/ }).click();
+    await page.getByRole("button", { name: `Approve $25.00: ${seed.northClub}` }).click();
     await expect(dialog(page).getByText("Two lessons were rained off")).toBeVisible();
     await dialog(page).getByRole("button", { name: "Approve credit" }).click();
     await expect(said(page, "Credit approved.")).toBeVisible();

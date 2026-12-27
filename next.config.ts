@@ -64,22 +64,14 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    // Rewrites run AFTER Route Handlers in the Next.js request pipeline, so
-    // `/api/session/login` and `/api/session/logout` are handled by their
-    // Route Handlers (app/api/session/…/route.ts) and never reach this rule.
-    // All other /api/* paths (e.g. /api/v1/jobs, /api/v1/auth/refresh) are
-    // proxied directly to Spring.
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${springBase}/api/:path*`,
-      },
+    return {
+      beforeFiles: [],
       // Pictures from the media library. Their address stays the same wherever the files are kept.
-      {
-        source: "/media/:file",
-        destination: `${springBase}/api/v1/media/files/:file`,
-      },
-    ];
+      afterFiles: [{ source: "/media/:file", destination: `${springBase}/api/v1/media/files/:file` }],
+      // Every /api address without a route of its own under app/api goes to Spring. This has to be a fallback: rewrites
+      // in the other two lists run before routes with a variable part, such as app/api/v1/forms/[slug]/submissions.
+      fallback: [{ source: "/api/:path*", destination: `${springBase}/api/:path*` }],
+    };
   },
 };
 
