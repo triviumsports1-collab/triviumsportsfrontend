@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ReadinessBadge } from "@/components/saas/readiness-panel";
+import { useToast } from "@/components/saas/toast";
 import type { CoachReadinessRecords, ReadinessRecord } from "@/lib/api/types";
 import { statusLabel } from "@/lib/saas/labels";
 import {
@@ -11,12 +12,13 @@ import {
   revokeReadinessRecordAction,
   startEvidenceUploadAction,
 } from "@/lib/saas/readiness-record-actions";
+import { formatDate } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 type Check = CoachReadinessRecords["checks"][number];
 
 const field = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink";
 const labelClass = "block text-sm font-medium text-ink";
-const button = "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60";
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -79,7 +81,7 @@ function CheckCard({ coachUserId, check }: { coachUserId: string; check: Check }
       {check.detail ? <p className="text-ink-muted">{check.detail}</p> : null}
       {check.flaggedUntil ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-          Lapsed while placed. New shifts and clock-ins are held after {check.flaggedUntil} unless a new record passes.
+          Lapsed while placed. New shifts and clock-ins are held after {formatDate(check.flaggedUntil)} unless a new record passes.
         </p>
       ) : null}
       {current ? <RecordLine record={current} /> : <p className="text-ink-muted">No record yet.</p>}
@@ -103,11 +105,11 @@ function CheckCard({ coachUserId, check }: { coachUserId: string; check: Check }
         <RevokeForm coachUserId={coachUserId} check={check} onDone={() => setMode(null)} />
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setMode("add")} className={`${button} bg-brand text-ink`}>
+          <button type="button" onClick={() => setMode("add")} className={primaryButton}>
             {current && current.status !== "REVOKED" ? "Add a new record" : "Add a record"}
           </button>
           {current && current.status !== "REVOKED" ? (
-            <button type="button" onClick={() => setMode("revoke")} className={`${button} border border-line`}>
+            <button type="button" onClick={() => setMode("revoke")} className={outlineButton}>
               Withdraw
             </button>
           ) : null}
@@ -124,11 +126,11 @@ function RecordLine({ record }: { record: ReadinessRecord }) {
     <div className="grid gap-1">
       <p>
         <span className="font-medium">{statusLabel(record.status)}</span>
-        {record.completedOn ? ` · completed ${record.completedOn}` : ""}
-        {record.expiresOn ? ` · expires ${record.expiresOn}` : record.status === "VERIFIED" ? " · does not expire" : ""}
+        {record.completedOn ? ` · completed ${formatDate(record.completedOn)}` : ""}
+        {record.expiresOn ? ` · expires ${formatDate(record.expiresOn)}` : record.status === "VERIFIED" ? " · does not expire" : ""}
       </p>
       <p className="text-xs text-ink-muted">
-        Recorded {record.recordedAt.slice(0, 10)}
+        Recorded {formatDate(record.recordedAt.slice(0, 10))}
         {record.recordedBy ? ` by ${record.recordedBy}` : ""}
         {record.notes ? ` · ${record.notes}` : ""}
       </p>
@@ -160,6 +162,7 @@ function RecordLine({ record }: { record: ReadinessRecord }) {
 
 function AddRecordForm({ coachUserId, check, onDone }: { coachUserId: string; check: Check; onDone: () => void }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<"VERIFIED" | "PENDING" | "FAILED">("VERIFIED");
@@ -217,6 +220,7 @@ function AddRecordForm({ coachUserId, check, onDone }: { coachUserId: string; ch
           setError(result.detail);
           return;
         }
+        toast("Record saved.");
         onDone();
         router.refresh();
       }}
@@ -254,10 +258,10 @@ function AddRecordForm({ coachUserId, check, onDone }: { coachUserId: string; ch
         <input name="notes" maxLength={1000} className={field} />
       </label>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onDone} className={`${button} border border-line`}>
+        <button type="button" onClick={onDone} className={outlineButton}>
           Cancel
         </button>
-        <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+        <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Saving…" : "Save record"}
         </button>
       </div>
@@ -267,6 +271,7 @@ function AddRecordForm({ coachUserId, check, onDone }: { coachUserId: string; ch
 
 function RevokeForm({ coachUserId, check, onDone }: { coachUserId: string; check: Check; onDone: () => void }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -286,6 +291,7 @@ function RevokeForm({ coachUserId, check, onDone }: { coachUserId: string; check
           setError(result.detail);
           return;
         }
+        toast("Record withdrawn.");
         onDone();
         router.refresh();
       }}
@@ -300,10 +306,10 @@ function RevokeForm({ coachUserId, check, onDone }: { coachUserId: string; check
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={512} className={field} />
       </label>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onDone} className={`${button} border border-line`}>
+        <button type="button" onClick={onDone} className={outlineButton}>
           Cancel
         </button>
-        <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+        <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Saving…" : "Withdraw the record"}
         </button>
       </div>

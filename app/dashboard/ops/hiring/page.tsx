@@ -2,67 +2,56 @@ import Link from "next/link";
 import { AtsWorkspace } from "@/components/saas/ats-workspace";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { HiringExcelExportButton } from "@/components/saas/hiring-excel-export-button";
-import { readJson, requirePage, springFetch } from "@/lib/api/server";
-import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
+import { LoadError } from "@/components/saas/load-error";
+import { loadJson, requirePage } from "@/lib/api/server";
+import type { Organization } from "@/lib/api/types";
 import { can, pageMetadata } from "@/lib/auth/access";
+import { readHiringQuery, type HiringParams } from "@/lib/saas/hiring";
+import { loadHiring } from "@/lib/saas/hiring-page";
+import { textLink } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/ops/hiring");
 
 export const dynamic = "force-dynamic";
 
-export default async function OpsHiringPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    applicationId?: string;
-    view?: string;
-    q?: string;
-    stage?: string;
-    jobId?: string;
-    organizationId?: string;
-  }>;
-}) {
+export default async function OpsHiringPage({ searchParams }: { searchParams: Promise<HiringParams> }) {
   const me = await requirePage("/dashboard/ops/hiring");
-  const defaults = await searchParams;
-  const view = defaults.view === "list" ? "list" : "board";
-  const [orgsRes, appsRes] = await Promise.all([
-    springFetch("/api/v1/organizations"),
-    springFetch("/api/v1/applications"),
+  const params = await searchParams;
+  const [clubs, { result, query, detail, openId }] = await Promise.all([
+    loadJson<Organization[]>("/api/v1/organizations"),
+    loadHiring(readHiringQuery(params), params.applicationId),
   ]);
-  const orgs = await readJson<Organization[]>(orgsRes);
-  const applications = await readJson<PipelineApplication[]>(appsRes);
-  let detail: PipelineApplicationDetail | null = null;
-  if (defaults.applicationId) {
-    const detailRes = await springFetch(`/api/v1/applications/${defaults.applicationId}`);
-    if (detailRes.ok) {
-      detail = await readJson<PipelineApplicationDetail>(detailRes);
-    }
-  }
   return (
-    <DashboardPage title="Hiring" wide>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Move tennis coaches through Applied, Phone screen, Interview, Background check, Offer, Hired, and Rejected.
-        After an offer or hire, assign the coach to a club from their card. Live assignments live in{" "}
-        <Link href="/dashboard/ops/placements" className="font-medium text-ink underline decoration-brand underline-offset-4">
-          Placements
-        </Link>
-        .
-      </p>
-      <AtsWorkspace
-        applications={applications}
-        initialDetail={detail}
-        organizations={orgs}
-        view={view}
-        selectedId={defaults.applicationId}
-        path="/dashboard/ops/hiring"
-        showPlacement={can(me, "placements.change")}
-        canInvite={me.features?.invitations === true}
-        initialQuery={defaults.q ?? ""}
-        initialStage={defaults.stage ?? ""}
-        initialJobId={defaults.jobId ?? ""}
-        initialOrgId={defaults.organizationId ?? ""}
-        toolbar={<HiringExcelExportButton />}
-      />
+    <DashboardPage
+      title="Hiring"
+      description={
+        <>
+          Everyone who applied for a club&apos;s job. After an offer or hire, assign the coach to a club from their card;
+          they then appear under{" "}
+          <Link href="/dashboard/ops/placements" className={textLink}>
+            Placements
+          </Link>
+          .
+        </>
+      }
+      wide
+    >
+      {!clubs.ok ? <LoadError what="the clubs" status={clubs.status} /> : null}
+      {result.ok ? (
+        <AtsWorkspace
+          result={result.data}
+          query={query}
+          initialDetail={detail}
+          organizations={clubs.ok ? clubs.data : []}
+          selectedId={openId}
+          path="/dashboard/ops/hiring"
+          showPlacement={can(me, "placements.change")}
+          canInvite={me.features?.invitations === true}
+          toolbar={<HiringExcelExportButton />}
+        />
+      ) : (
+        <LoadError what="the applicants" status={result.status} />
+      )}
     </DashboardPage>
   );
 }

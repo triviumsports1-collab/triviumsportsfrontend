@@ -21,8 +21,10 @@ const LABELS: Record<string, string> = {
   WITHDRAWN: "Withdrawn",
 };
 
+export type PresetId = "all" | "review" | "interview" | "offer" | "hired" | "out";
+
 export const PIPELINE_PRESETS: ReadonlyArray<{
-  id: "all" | "review" | "interview" | "offer" | "hired" | "out";
+  id: PresetId;
   label: string;
   stages: readonly string[] | null;
 }> = [
@@ -33,6 +35,11 @@ export const PIPELINE_PRESETS: ReadonlyArray<{
   { id: "hired", label: "Hired", stages: ["HIRED"] },
   { id: "out", label: "Closed", stages: ["REJECTED", "WITHDRAWN"] },
 ];
+
+/** The stages of a group; null when it is not narrowed. */
+export function stagesOfPreset(id: PresetId): readonly string[] | null {
+  return PIPELINE_PRESETS.find((preset) => preset.id === id)?.stages ?? null;
+}
 
 export function isBoardStage(value: string): value is BoardStage {
   return (BOARD_STAGES as readonly string[]).includes(value);
@@ -90,7 +97,7 @@ export function formatDay(iso: string | null | undefined): string {
   if (Number.isNaN(parsed)) {
     return iso;
   }
-  return new Date(parsed).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(parsed).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export function columnTone(stage: BoardStage): string {

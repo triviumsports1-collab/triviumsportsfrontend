@@ -10,7 +10,8 @@ import type { OpsPlacement, Organization, PageResponse, Venue } from "@/lib/api/
 import { canOpen, canUsePlacementWorkflow, pageMetadata } from "@/lib/auth/access";
 import { personLabel, statusLabel } from "@/lib/saas/labels";
 import { placementBadge } from "@/lib/saas/status";
-import { timeZoneOptions } from "@/lib/saas/time-format";
+import { placementDates, timeZoneOptions } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton, textLink } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/ops/clubs/[id]");
 
@@ -38,45 +39,47 @@ export default async function OpsClubPage({ params }: { params: Promise<{ id: st
     springFetch(`/api/v1/placements/search?organizationId=${id}&current=true&size=50`),
     springFetch(`/api/v1/organizations/${id}/locations`),
   ]);
-  const coaches = coachesRes.ok ? (await readJson<PageResponse<OpsPlacement>>(coachesRes)).content : [];
+  const placed = coachesRes.ok ? await readJson<PageResponse<OpsPlacement>>(coachesRes) : null;
+  const coaches = placed?.content ?? [];
+  const coachTotal = placed?.totalElements ?? 0;
   const venues = venuesRes.ok ? await readJson<Venue[]>(venuesRes) : [];
 
   return (
-    <DashboardPage title={club.name} wide>
-      <p className="text-sm text-ink-muted">
-        {[club.city, club.state].filter(Boolean).join(", ") || "Location not set"} · {statusLabel(club.verificationStatus)}
-      </p>
-      {canPlace ? (
-        <div className="flex flex-wrap gap-2">
+    <DashboardPage
+      title={club.name}
+      description={`${[club.city, club.state].filter(Boolean).join(", ") || "Location not set"} · ${statusLabel(club.verificationStatus)}`}
+      actions={canPlace ? (
+        <>
           <Link
             href={`/dashboard/ops/talent-pool?club=${club.id}`}
-            className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
+            className={primaryButton}
           >
-            Place coaches from the Talent Pool
+            Place coaches
           </Link>
           <Link
             href="/dashboard/ops/directory"
-            className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink hover:border-brand"
+            className={outlineButton}
           >
-            Find a coach in the Directory
+            Find a coach
           </Link>
-        </div>
+        </>
       ) : null}
+      wide
+    >
 
       <section aria-labelledby="club-coaches" className="grid gap-3">
-        <h2 id="club-coaches" className="text-base font-semibold text-ink">
-          Coaches ({coaches.length})
+        <h2 id="club-coaches" className="text-lg font-semibold">
+          Coaches placed now{coachesRes.ok ? ` (${coachTotal})` : ""}
         </h2>
         {!coachesRes.ok ? <LoadError what="the coaches" status={coachesRes.status} /> : null}
-        {coaches.length === 0 ? (
-          <p className="text-sm text-ink-muted">No coach is placed here now.</p>
-        ) : (
+        {coachesRes.ok && coaches.length === 0 ? <p className="text-sm text-ink-muted">No coach is placed here now.</p> : null}
+        {coaches.length === 0 ? null : (
           <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
             {coaches.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
                   {canOpenPlacement ? (
-                    <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
+                    <Link href={`/dashboard/ops/placements/${row.id}`} className={`inline-flex min-h-11 items-center ${textLink}`}>
                       {personLabel(row.coachDisplayName, row.coachEmail)}
                     </Link>
                   ) : (
@@ -84,7 +87,7 @@ export default async function OpsClubPage({ params }: { params: Promise<{ id: st
                   )}
                   <span className="block text-ink-muted">
                     {row.roleLabel ? `${row.roleLabel} · ` : ""}
-                    {row.startsOn ?? "—"} → {row.endsOn ?? "no end date"}
+                    {placementDates(row)}
                   </span>
                 </span>
                 <StatusBadge {...placementBadge(row.state, row.status)} />
@@ -92,10 +95,17 @@ export default async function OpsClubPage({ params }: { params: Promise<{ id: st
             ))}
           </ul>
         )}
+        {coachTotal > coaches.length ? (
+          <p>
+            <Link href={`/dashboard/ops/placements?org=${id}`} className={`inline-flex min-h-11 items-center text-sm ${textLink}`}>
+              All {coachTotal} placements
+            </Link>
+          </p>
+        ) : null}
       </section>
 
       <section aria-labelledby="club-venues" className="grid gap-3">
-        <h2 id="club-venues" className="text-base font-semibold text-ink">
+        <h2 id="club-venues" className="text-lg font-semibold">
           Venues
         </h2>
         {venuesRes.ok ? (

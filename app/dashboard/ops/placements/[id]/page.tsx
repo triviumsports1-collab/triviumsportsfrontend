@@ -10,6 +10,8 @@ import type { OpsPlacement, Organization, PageResponse, PlacementTimelineEntry }
 import { canUsePlacementWorkflow, pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
 import { placementBadge } from "@/lib/saas/status";
+import { formatDate, formatDateRange, placementDates } from "@/lib/saas/time-format";
+import { textLink } from "@/lib/ui-classes";
 import type { ReactNode } from "react";
 
 export const metadata = pageMetadata("/dashboard/ops/placements/[id]");
@@ -41,6 +43,7 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
       ? springFetch(`/api/v1/placements/search?organizationId=${placement.organizationId}&current=true&size=50`)
       : null,
   ]);
+  const partFailed = [rolesRes, orgsRes, colleaguesRes].find((response) => response && !response.ok);
   const timeline = timelineRes?.ok ? await readJson<PlacementTimelineEntry[]>(timelineRes) : [];
   const roles = rolesRes?.ok ? await readJson<{ code: string; label: string }[]>(rolesRes) : [];
   const orgs = orgsRes?.ok ? await readJson<Organization[]>(orgsRes) : [];
@@ -57,22 +60,20 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
 
   return (
     <DashboardPage title={`${coach} at ${placement.organizationName ?? "club"}`} wide>
-      <Link href="/dashboard/ops/placements" className="text-sm font-medium text-ink underline decoration-brand underline-offset-4">
-        All placements
-      </Link>
-      <dl className="grid gap-3 rounded-3xl border border-line bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      {partFailed ? <LoadError what="part of this page" status={partFailed.status} /> : null}
+      <dl className="grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <Detail label="Status" value={<StatusBadge {...placementBadge(placement.state, placement.status)} />} />
-        <Detail label="Dates" value={`${placement.startsOn ?? "—"} → ${placement.endsOn ?? "no end date"}`} />
+        <Detail label="Dates" value={placementDates(placement)} />
         <Detail label="Role" value={placement.roleLabel ?? "Not set"} />
         <Detail label="Venues" value={venues.length === 0 ? "Every venue of the club" : venues.map((venue) => venue.name).join(", ")} />
         {placement.pausedFrom ? (
-          <Detail label="Paused" value={`${placement.pausedFrom} → ${placement.pausedUntil ?? "until further notice"}`} />
+          <Detail label="Paused" value={placement.pausedUntil ? formatDateRange(placement.pausedFrom, placement.pausedUntil) : `From ${formatDate(placement.pausedFrom)}, until further notice`} />
         ) : null}
         {placement.replacesPlacementId ? (
           <div>
             <dt className="text-ink-muted">Moved from</dt>
             <dd>
-              <Link href={`/dashboard/ops/placements/${placement.replacesPlacementId}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
+              <Link href={`/dashboard/ops/placements/${placement.replacesPlacementId}`} className={textLink}>
                 Earlier placement
               </Link>
             </dd>
@@ -85,7 +86,7 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
             <dd>
               <Link
                 href={`/dashboard/ops/coaches/${placement.coachUserId}/records`}
-                className="font-medium text-ink underline decoration-brand underline-offset-4"
+                className={textLink}
               >
                 Coach&apos;s compliance records
               </Link>
@@ -112,8 +113,8 @@ export default async function OpsPlacementDetailPage({ params }: { params: Promi
         />
       ) : null}
       {workflow ? (
-        <section aria-labelledby="placement-history" className="grid gap-3 rounded-3xl border border-line bg-white p-4">
-          <h2 id="placement-history" className="text-base font-semibold text-ink">
+        <section aria-labelledby="placement-history" className="grid gap-3 rounded-2xl border border-line bg-white p-4">
+          <h2 id="placement-history" className="text-lg font-semibold">
             History
           </h2>
           {timelineRes && !timelineRes.ok ? <LoadError what="the history" status={timelineRes.status} /> : <PlacementTimeline entries={timeline} />}

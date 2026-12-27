@@ -13,9 +13,14 @@ import {
   opsSendBackAction,
   opsTakeBackAction,
 } from "@/lib/saas/actions";
+import { StatusBadge } from "@/components/saas/status-badge";
+import { useToast } from "@/components/saas/toast";
 import type { QueryCategory, TimeException, VerificationCheckResult } from "@/lib/api/types";
-import { QUERY_CATEGORIES, answeredBy } from "@/lib/saas/review-thread";
-import { describeHours } from "@/lib/saas/time-format";
+import { answeredSide } from "@/lib/saas/ops-hours";
+import { QUERY_CATEGORIES } from "@/lib/saas/review-thread";
+import type { Tone } from "@/lib/saas/status";
+import { describeHours, formatInZone } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 const KIND_TEXT: Record<TimeException["kind"], string> = {
   DISPUTED: "Disputed by the coach",
@@ -25,6 +30,16 @@ const KIND_TEXT: Record<TimeException["kind"], string> = {
   WAITING: "Waiting for the club",
   AWAITING_ANSWER: "Waiting for the club's answer",
   APPROVED: "Approved",
+};
+
+const KIND_TONE: Record<TimeException["kind"], Tone> = {
+  DISPUTED: "problem",
+  OVERDUE: "waiting",
+  FLAGGED: "waiting",
+  OPEN_CLOCK: "waiting",
+  WAITING: "active",
+  AWAITING_ANSWER: "active",
+  APPROVED: "good",
 };
 
 const DECIDE_TEXT: Record<TimeException["kind"], string> = {
@@ -50,13 +65,8 @@ function kindText(item: TimeException): string {
 }
 
 function AnsweredBadge({ item }: { item: TimeException }) {
-  const side = item.entry ? answeredBy(item.entry) : null;
-  if (!side) return null;
-  return (
-    <span className="ml-2 inline-flex rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-ink">
-      {side === "CLUB" ? "Answered by club" : "Answered by coach"}
-    </span>
-  );
+  const side = answeredSide(item);
+  return side ? <StatusBadge label={side === "CLUB" ? "Answered by club" : "Answered by coach"} tone="waiting" /> : null;
 }
 
 const CHECK_TEXT: Record<VerificationCheckResult["kind"], string> = {
@@ -67,11 +77,10 @@ const CHECK_TEXT: Record<VerificationCheckResult["kind"], string> = {
   DEVICE_TIME: "Time from the phone",
 };
 
-function since(iso: string | null): string {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+/** "since Dec 24, 9:00 AM CST": in the venue's time zone when the entry has one. */
+function since(item: TimeException): string {
+  if (!item.since) return "";
+  return `${item.kind === "APPROVED" ? "" : "since "}${formatInZone(item.since, item.entry?.timeZone ?? "UTC")}`;
 }
 
 /** The ops time queue. Every decision needs a written reason; nothing is decided automatically. */
@@ -89,16 +98,16 @@ export function OpsTimeQueue({
   return (
     <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
       {items.map((item) => (
-        <li key={`${item.kind}-${item.timesheetId ?? item.clockSessionId}`} className="grid gap-2 px-4 py-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <li key={`${item.kind}-${item.timesheetId ?? item.clockSessionId}`} className="grid gap-2 px-4 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="font-medium">
               {item.coachDisplayName ?? "Coach without a profile name"}
               <span className="font-normal text-ink-muted"> · {item.organizationName ?? "Club"}</span>
-              <AnsweredBadge item={item} />
             </p>
-            <p className="text-sm text-ink-muted">
-              {kindText(item)} · {item.kind === "APPROVED" ? "" : "since "}
-              {since(item.since)}
+            <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+              <AnsweredBadge item={item} />
+              <StatusBadge label={kindText(item)} tone={KIND_TONE[item.kind]} />
+              {since(item)}
             </p>
           </div>
           {item.entry ? <p className="text-sm">{describeHours(item.entry)}</p> : null}
@@ -128,13 +137,15 @@ export function OpsTimeQueue({
 }
 
 function ItemActions({ item, queries }: { item: TimeException; queries: boolean }) {
+  const toast = useToast();
   const [mode, setMode] = useState<"none" | "decide" | "sendBack" | "checks">("none");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  /** Saved: the entry moves to its new place once the list is loaded again. */
+  const [done, setDone] = useState(false);
   const [checks, setChecks] = useState<VerificationCheckResult[] | null>(null);
 
-  if (done) return <p role="status" className="text-sm">{done}</p>;
+  if (done) return null;
 
   async function showChecks() {
     if (!item.timesheetId) return;
@@ -194,7 +205,8 @@ function ItemActions({ item, queries }: { item: TimeException; queries: boolean 
       setError(result?.problem?.detail ?? "Could not save");
       return;
     }
-    setDone(saved);
+    setDone(true);
+    toast(saved);
   }
 
   return (
@@ -203,16 +215,18 @@ function ItemActions({ item, queries }: { item: TimeException; queries: boolean 
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          aria-expanded={mode === "decide"}
           onClick={() => setMode(mode === "decide" ? "none" : "decide")}
-          className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+          className={outlineButton}
         >
           {DECIDE_TEXT[item.kind]}
         </button>
         {isSubmitted(item) ? (
           <button
             type="button"
+            aria-expanded={mode === "sendBack"}
             onClick={() => setMode(mode === "sendBack" ? "none" : "sendBack")}
-            className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+            className={outlineButton}
           >
             Send back
           </button>
@@ -221,7 +235,7 @@ function ItemActions({ item, queries }: { item: TimeException; queries: boolean 
           <button
             type="button"
             onClick={showChecks}
-            className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+            className={outlineButton}
           >
             Verification details
           </button>
@@ -276,9 +290,9 @@ function ItemActions({ item, queries }: { item: TimeException; queries: boolean 
           <button
             type="submit"
             disabled={pending}
-            className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60 sm:justify-self-start"
+            className={`${primaryButton} justify-self-start`}
           >
-            {pending ? "Saving…" : "Confirm send back"}
+            {pending ? "Saving…" : "Send back"}
           </button>
         </form>
       ) : null}
@@ -351,9 +365,9 @@ function ItemActions({ item, queries }: { item: TimeException; queries: boolean 
           <button
             type="submit"
             disabled={pending}
-            className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60 sm:justify-self-start"
+            className={`${primaryButton} justify-self-start`}
           >
-            {pending ? "Saving…" : "Confirm"}
+            {pending ? "Saving…" : DECIDE_TEXT[item.kind]}
           </button>
         </form>
       ) : null}

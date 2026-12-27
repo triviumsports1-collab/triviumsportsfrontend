@@ -3,24 +3,29 @@ import { DashboardPage } from "@/components/saas/dashboard-page";
 import { DataTable } from "@/components/saas/data-table";
 import { EmptyState } from "@/components/saas/empty-state";
 import { EndPlacementButton } from "@/components/saas/end-placement-button";
-import { Pages } from "@/components/saas/invitation-list";
+import { FilterLinks } from "@/components/saas/filter-links";
 import { LoadError } from "@/components/saas/load-error";
+import { Pager } from "@/components/saas/pager";
 import { StatusBadge } from "@/components/saas/status-badge";
-import { readJson, requirePage, springFetch } from "@/lib/api/server";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { OpsPlacement, Organization, PageResponse } from "@/lib/api/types";
 import { can, canOpen, pageMetadata } from "@/lib/auth/access";
 import { personLabel } from "@/lib/saas/labels";
+import { apiPage, serverSlice, withQuery } from "@/lib/saas/paging";
 import { placementBadge } from "@/lib/saas/status";
+import { placementDates } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton, textLink } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/ops/placements");
 
 export const dynamic = "force-dynamic";
 
-type Show = "current" | "ended" | "all";
-
-function showFilter(value: string | undefined): Show {
-  return value === "ended" || value === "all" ? value : "current";
-}
+const PATH = "/dashboard/ops/placements";
+const SHOW = [
+  { value: undefined, label: "Current and upcoming" },
+  { value: "ended", label: "Ended" },
+  { value: "all", label: "All" },
+] as const;
 
 export default async function OpsPlacementsPage({
   searchParams,
@@ -31,109 +36,121 @@ export default async function OpsPlacementsPage({
   const canEnd = can(me, "placements.change");
   const canOpenOne = canOpen(me, "/dashboard/ops/placements/[id]");
   const params = await searchParams;
-  const page = Math.max(0, Number.parseInt(params.page ?? "0", 10) || 0);
-  const show = showFilter(params.show);
-  const org = params.org && /^[0-9a-f-]{36}$/i.test(params.org) ? params.org : "";
-
-  const query = new URLSearchParams({ page: String(page), size: "20" });
-  if (org) query.set("organizationId", org);
-  if (show === "current") query.set("current", "true");
-  if (show === "ended") query.set("status", "ENDED");
-
-  const [orgsRes, placementsRes] = await Promise.all([
-    springFetch("/api/v1/organizations"),
-    springFetch(`/api/v1/placements/search?${query.toString()}`),
+  const show = params.show === "ended" || params.show === "all" ? params.show : undefined;
+  const org = params.org && /^[0-9a-f-]{36}$/i.test(params.org) ? params.org : undefined;
+  const [clubs, placements] = await Promise.all([
+    loadJson<Organization[]>("/api/v1/organizations"),
+    loadJson<PageResponse<OpsPlacement>>(
+      withQuery("/api/v1/placements/search", {
+        page: apiPage(params.page),
+        size: 25,
+        organizationId: org,
+        current: show ? undefined : "true",
+        status: show === "ended" ? "ENDED" : undefined,
+      }),
+    ),
   ]);
-  if (!orgsRes.ok || !placementsRes.ok) {
-    return (
-      <DashboardPage title="Placements" wide>
-        <LoadError what="placements" status={!placementsRes.ok ? placementsRes.status : orgsRes.status} />
-      </DashboardPage>
-    );
-  }
-  const orgs = await readJson<Organization[]>(orgsRes);
-  const placements = await readJson<PageResponse<OpsPlacement>>(placementsRes);
-  const names = new Map(orgs.map((club) => [club.id, club.name]));
-  const href = (next: number) => {
-    const link = new URLSearchParams({ page: String(next), show });
-    if (org) link.set("org", org);
-    return `/dashboard/ops/placements?${link.toString()}`;
-  };
+  const clubList = clubs.ok ? clubs.data : [];
+  const slice = placements.ok ? serverSlice(placements.data) : null;
 
   return (
-    <DashboardPage title="Placements" wide>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Where each coach works. Screening and stage changes stay on{" "}
-        <Link href="/dashboard/ops/hiring" className="font-medium text-ink underline decoration-brand underline-offset-4">
-          Hiring
-        </Link>
-        .
-      </p>
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-3">
-        <label className="text-sm font-medium text-ink">
-          Club
-          <select name="org" defaultValue={org} className="mt-1 block min-h-11 rounded-xl border border-line bg-white px-3 text-sm">
-            <option value="">All clubs</option>
-            {orgs.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-ink">
-          Show
-          <select name="show" defaultValue={show} className="mt-1 block min-h-11 rounded-xl border border-line bg-white px-3 text-sm">
-            <option value="current">Current and upcoming</option>
-            <option value="ended">Ended</option>
-            <option value="all">All</option>
-          </select>
-        </label>
-        <button type="submit" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:border-brand">
-          Apply
-        </button>
-      </form>
-      {placements.content.length === 0 ? (
+    <DashboardPage
+      title="Placements"
+      description="Which coach works at which club, and from when."
+      actions={
+        canOpen(me, "/dashboard/ops/talent-pool") ? (
+          <Link href="/dashboard/ops/talent-pool" className={primaryButton}>
+            Place coaches
+          </Link>
+        ) : null
+      }
+      wide
+    >
+      {!clubs.ok ? <LoadError what="the clubs" status={clubs.status} /> : null}
+      <FilterLinks
+        label="Which placements"
+        links={SHOW.map(({ value, label }) => ({ href: withQuery(PATH, { org, show: value }), label, active: show === value }))}
+      />
+      {clubList.length > 0 ? (
+        <form method="get" className="flex flex-wrap items-end gap-3">
+          {show ? <input type="hidden" name="show" value={show} /> : null}
+          <label className="min-w-0 max-w-full text-sm font-medium">
+            Club
+            <select name="org" key={org} defaultValue={org} className="mt-1 block min-h-11 w-full max-w-full rounded-xl border border-line bg-white px-3">
+              <option value="">All clubs</option>
+              {clubList.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={outlineButton}>
+            Show
+          </button>
+        </form>
+      ) : null}
+      {!placements.ok ? <LoadError what="the placements" status={placements.status} /> : null}
+      {slice && slice.items.length === 0 ? (
         <EmptyState
           title="No placements match"
-          body="Place a coach from the Directory or from a hiring card. Change the filters to see ended placements."
+          body={
+            show || org
+              ? "Try another club, or show all placements."
+              : "Place a coach from the talent pool, the directory or their hiring card."
+          }
         />
-      ) : (
-        <DataTable label="Placements" columns={[{ label: "Club" }, { label: "Coach" }, { label: "Status" }, { label: "Dates" }, ...(canEnd ? [{ label: "Actions" }] : [])]}>
-              {placements.content.map((row) => (
-                <tr key={row.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 font-medium text-ink">
-                    <Link href={`/dashboard/ops/clubs/${row.organizationId}`} className="underline decoration-brand underline-offset-4">
-                      {row.organizationName ?? names.get(row.organizationId) ?? "Club"}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
+      ) : null}
+      {slice && slice.items.length > 0 ? (
+        <>
+          <DataTable
+            label="Placements"
+            columns={[
+              { label: "Coach" },
+              { label: "Club" },
+              { label: "Status" },
+              { label: "Dates" },
+              ...(canEnd ? [{ label: "Actions", hidden: true }] : []),
+            ]}
+          >
+            {slice.items.map((row) => {
+              const name = personLabel(row.coachDisplayName, row.coachEmail, "Coach without a profile name");
+              const club = row.organizationName ?? "Club";
+              return (
+                <tr key={row.id} className="border-b border-line last:border-0 hover:bg-canvas">
+                  <td className="px-4 py-2">
                     {canOpenOne ? (
-                      <Link href={`/dashboard/ops/placements/${row.id}`} className="font-medium text-ink underline decoration-brand underline-offset-4">
-                        {personLabel(row.coachDisplayName, null, "No profile name")}
+                      <Link href={`${PATH}/${row.id}`} className={`inline-flex min-h-11 items-center ${textLink}`}>
+                        {name}
                       </Link>
                     ) : (
-                      <span className="font-medium text-ink">{personLabel(row.coachDisplayName, null, "No profile name")}</span>
+                      <span className="font-medium">{name}</span>
                     )}
-                    {row.roleLabel ? <span className="block text-xs text-ink-muted">{row.roleLabel}</span> : null}
-                    {row.coachEmail ? <span className="block text-xs text-ink-muted">{row.coachEmail}</span> : null}
+                    {row.roleLabel ? <span className="block text-ink-muted">{row.roleLabel}</span> : null}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
+                    <Link href={`/dashboard/ops/clubs/${row.organizationId}`} className={`inline-flex min-h-11 items-center ${textLink}`}>
+                      {club}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2">
                     <StatusBadge {...placementBadge(row.state, row.status)} />
                   </td>
-                  <td className="px-4 py-3 text-ink-muted">
-                    {row.startsOn ?? "—"} → {row.endsOn ?? "open"}
-                  </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-ink-muted">{placementDates(row)}</td>
                   {canEnd ? (
-                    <td className="px-4 py-3">
-                      {row.status === "ACTIVE" ? <EndPlacementButton placementId={row.id} startsOn={row.startsOn} /> : null}
+                    <td className="px-4 py-2 text-right">
+                      {row.status === "ACTIVE" ? (
+                        <EndPlacementButton placementId={row.id} startsOn={row.startsOn} about={`${name} at ${club}`} />
+                      ) : null}
                     </td>
                   ) : null}
                 </tr>
-              ))}
-            </DataTable>
-      )}
-      <Pages page={placements.page} size={placements.size} total={placements.totalElements} href={href} />
+              );
+            })}
+          </DataTable>
+          <Pager slice={slice} label="Pages of placements" href={(page) => withQuery(PATH, { org, show, page: page > 1 ? page : undefined })} />
+        </>
+      ) : null}
     </DashboardPage>
   );
 }

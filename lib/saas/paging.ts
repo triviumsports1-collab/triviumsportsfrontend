@@ -21,13 +21,21 @@ export function withQuery(path: string, query: Record<string, string | number | 
   return text ? `${path}?${text}` : path;
 }
 
+/** The page in the address (from 1) as the API counts it (from 0). */
+export function apiPage(wanted: string | string[] | undefined): number {
+  const asked = typeof wanted === "string" ? Number.parseInt(wanted, 10) : 1;
+  return Number.isFinite(asked) && asked > 1 ? asked - 1 : 0;
+}
+
 /** One page as the API returns it (its pages count from 0), for `Pager`. */
 export function serverSlice<T>({ content, page, size, totalElements }: { content: T[]; page: number; size: number; totalElements: number }): Slice<T> {
   const start = page * size;
+  const pages = Math.max(1, Math.ceil(totalElements / size));
   return {
     items: content,
-    page: page + 1,
-    pages: Math.max(1, Math.ceil(totalElements / size)),
+    // Past the end (an old link): "Previous" then leads to the last page.
+    page: Math.min(page + 1, pages + 1),
+    pages,
     from: content.length === 0 ? 0 : start + 1,
     to: start + content.length,
     total: totalElements,

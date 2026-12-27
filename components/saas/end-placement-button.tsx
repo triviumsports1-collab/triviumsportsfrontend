@@ -1,88 +1,73 @@
 "use client";
 
 import { useState } from "react";
+import { areaClass, Field, focusFirstError, formProblem, inputClass, NO_PROBLEM } from "@/components/saas/field";
+import { Modal } from "@/components/saas/modal";
+import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { endPlacementAction } from "@/lib/saas/actions";
+import { formatDate } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 /** Ends a placement: the coach can log hours up to and including the end date, never after. */
-export function EndPlacementButton({ placementId, startsOn }: { placementId: string; startsOn: string | null }) {
+export function EndPlacementButton({ placementId, startsOn, about }: { placementId: string; startsOn: string | null; about: string }) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const dateId = `end-date-${placementId}`;
-  const reasonId = `end-reason-${placementId}`;
+  const [problem, setProblem] = useState(NO_PROBLEM);
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
-      >
-        End placement
-      </button>
-    );
+  function close() {
+    setOpen(false);
+    setProblem(NO_PROBLEM);
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const endsOn = String(data.get("endsOn"));
+    setPending(true);
+    const result = await endPlacementAction(placementId, endsOn, String(data.get("reason") ?? "").trim());
+    setPending(false);
+    if (!result.ok) {
+      setProblem(formProblem(result, ["endsOn", "reason"], "Could not end the placement"));
+      focusFirstError(form);
+      return;
+    }
+    close();
+    toast(`Placement ends on ${formatDate(endsOn)}.`);
   }
 
   return (
-    <form
-      className="grid min-w-64 gap-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        setPending(true);
-        const result = await endPlacementAction(
-          placementId,
-          String(data.get("endsOn")),
-          String(data.get("reason") ?? "").trim(),
-        );
-        setPending(false);
-        if (!result.ok) {
-          setError(result.problem?.detail ?? "Could not end the placement");
-          return;
-        }
-        setOpen(false);
-        setError(null);
-      }}
-    >
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-      <label htmlFor={dateId} className="text-sm font-medium">
-        Last working day
-      </label>
-      <input
-        id={dateId}
-        name="endsOn"
-        type="date"
-        required
-        min={startsOn ?? undefined}
-        className="min-h-11 rounded-xl border border-line px-3"
-      />
-      <label htmlFor={reasonId} className="text-sm font-medium">
-        Reason
-      </label>
-      <input
-        id={reasonId}
-        name="reason"
-        required
-        minLength={3}
-        maxLength={255}
-        className="min-h-11 rounded-xl border border-line px-3"
-      />
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-ink disabled:opacity-60"
-        >
-          {pending ? "Ending…" : "Confirm end"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    <>
+      <button type="button" aria-label={`End placement: ${about}`} onClick={() => setOpen(true)} className={outlineButton}>
+        End placement
+      </button>
+      {open ? (
+        <Modal eyebrow={about} title="End this placement?" onClose={close}>
+          <form onSubmit={submit} className="mt-3 grid gap-3">
+            <p className="text-sm leading-6 text-ink-muted">
+              The coach can log hours up to and including the last working day, not after. Approved hours are still
+              invoiced and paid. To see which shifts this touches first, open the placement.
+            </p>
+            <ProblemAlert detail={problem.detail} />
+            <Field label="Last working day" error={problem.fields.endsOn}>
+              {(control) => <input {...control} name="endsOn" type="date" required min={startsOn ?? undefined} className={inputClass} />}
+            </Field>
+            <Field label="Reason" error={problem.fields.reason}>
+              {(control) => <textarea {...control} name="reason" required minLength={3} maxLength={255} className={areaClass} />}
+            </Field>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={close} className={outlineButton}>
+                Go back
+              </button>
+              <button type="submit" disabled={pending} className={primaryButton}>
+                {pending ? "Ending…" : "End placement"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </>
   );
 }

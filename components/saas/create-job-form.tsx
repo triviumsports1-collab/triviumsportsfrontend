@@ -2,110 +2,114 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { areaClass, Field, focusFirstError, formProblem, inputClass, NO_PROBLEM } from "@/components/saas/field";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import type { Organization } from "@/lib/api/types";
 import { createOpsJobAction } from "@/lib/saas/actions";
+import { primaryButton } from "@/lib/ui-classes";
+
+const SHOWN = ["organizationId", "title", "description", "requirements", "city", "state", "roleType"] as const;
+const ROLE_TYPES = [
+  { value: "COACH_STAFF", label: "Coach or staff" },
+  { value: "PLAYER_TRIAL", label: "Player trial" },
+  { value: "PLAYER_SEASON", label: "Player season" },
+  { value: "OTHER", label: "Other" },
+] as const;
 
 export function CreateJobForm({ organizations }: { organizations: Organization[] }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-  const [fields, setFields] = useState<Record<string, string>>({});
+  const [published, setPublished] = useState(false);
+  const [problem, setProblem] = useState(NO_PROBLEM);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "");
     setPending(true);
     const result = await createOpsJobAction({
-      organizationId: String(data.get("organizationId") ?? ""),
-      title: String(data.get("title") ?? ""),
-      description: String(data.get("description") ?? ""),
-      requirements: String(data.get("requirements") ?? ""),
-      city: String(data.get("city") ?? ""),
-      state: String(data.get("state") ?? ""),
+      organizationId: text("organizationId"),
+      title: text("title"),
+      description: text("description"),
+      requirements: text("requirements"),
+      city: text("city"),
+      state: text("state"),
       remoteFlag: data.get("remoteFlag") === "on",
-      roleType: String(data.get("roleType") ?? "COACH_STAFF") as
-        | "PLAYER_TRIAL"
-        | "PLAYER_SEASON"
-        | "COACH_STAFF"
-        | "OTHER",
-      published: data.get("published") === "on",
+      roleType: ROLE_TYPES.find((type) => type.value === text("roleType"))?.value ?? "COACH_STAFF",
+      published,
     });
     setPending(false);
     if (!result.ok) {
-      setDetail(result.problem?.detail ?? result.problem?.title ?? "Could not create job");
-      setFields(result.fieldErrors ?? {});
+      setProblem(formProblem(result, SHOWN, "Could not create the job"));
+      focusFirstError(form);
       return;
     }
+    toast(published ? "Job created and published." : "Job saved. It is not published yet.");
     router.push("/dashboard/ops/jobs");
     router.refresh();
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
-      <div className="sm:col-span-2">
-        <ProblemAlert detail={detail} fieldErrors={fields} />
+    <form onSubmit={onSubmit} className="grid gap-4 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 sm:p-6">
+      <div className="empty:hidden sm:col-span-2">
+        <ProblemAlert detail={problem.detail} />
       </div>
-      <label className="text-sm font-medium sm:col-span-2">
-        Club
-        <select
-          name="organizationId"
-          required
-          className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
-        >
-          <option value="">Select a club</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-              {org.city ? ` · ${org.city}` : ""}
-              {org.state ? `, ${org.state}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm font-medium sm:col-span-2">
-        Title
-        <input name="title" required maxLength={255} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
-      </label>
-      <label className="text-sm font-medium sm:col-span-2">
-        Description
-        <textarea name="description" required className="mt-1 min-h-32 w-full rounded-xl border border-line px-3 py-2" />
-      </label>
-      <label className="text-sm font-medium sm:col-span-2">
-        Requirements
-        <textarea name="requirements" className="mt-1 min-h-24 w-full rounded-xl border border-line px-3 py-2" />
-      </label>
-      <label className="text-sm font-medium">
-        City
-        <input name="city" maxLength={128} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
-      </label>
-      <label className="text-sm font-medium">
-        State
-        <input name="state" maxLength={128} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
-      </label>
-      <label className="text-sm font-medium">
-        Role type
-        <select name="roleType" defaultValue="COACH_STAFF" className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3">
-          <option value="COACH_STAFF">Coach / staff</option>
-          <option value="PLAYER_TRIAL">Player trial</option>
-          <option value="PLAYER_SEASON">Player season</option>
-          <option value="OTHER">Other</option>
-        </select>
-      </label>
-      <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-        <input name="remoteFlag" type="checkbox" className="h-5 w-5 accent-[#3e8f58]" />
-        Remote possible
+      <Field label="Club" wide error={problem.fields.organizationId}>
+        {(control) => (
+          <select {...control} name="organizationId" required defaultValue="" className={inputClass}>
+            <option value="">Choose a club</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {[org.name, [org.city, org.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Job title" wide error={problem.fields.title}>
+        {(control) => <input {...control} name="title" required maxLength={255} className={inputClass} />}
+      </Field>
+      <Field label="Description" wide error={problem.fields.description}>
+        {(control) => <textarea {...control} name="description" required rows={6} className={areaClass} />}
+      </Field>
+      <Field label="Requirements (optional)" wide error={problem.fields.requirements}>
+        {(control) => <textarea {...control} name="requirements" rows={4} className={areaClass} />}
+      </Field>
+      <Field label="City (optional)" error={problem.fields.city}>
+        {(control) => <input {...control} name="city" maxLength={128} className={inputClass} />}
+      </Field>
+      <Field label="State (optional)" error={problem.fields.state}>
+        {(control) => <input {...control} name="state" maxLength={128} className={inputClass} />}
+      </Field>
+      <Field label="Kind of job" error={problem.fields.roleType}>
+        {(control) => (
+          <select {...control} name="roleType" defaultValue="COACH_STAFF" className={inputClass}>
+            {ROLE_TYPES.map((type) => (
+              <option key={type.value} value={type.value}>
+                {type.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <label className="flex min-h-11 items-center gap-2 self-end text-sm font-medium">
+        <input name="remoteFlag" type="checkbox" className="size-5 accent-brand-deep" />
+        Can be done remotely
       </label>
       <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:col-span-2">
-        <input name="published" type="checkbox" className="h-5 w-5 accent-[#3e8f58]" />
-        Publish on the public job board
+        <input
+          type="checkbox"
+          checked={published}
+          onChange={(event) => setPublished(event.target.checked)}
+          className="size-5 accent-brand-deep"
+        />
+        Publish now, so that anyone can read it and apply
       </label>
-      <button
-        type="submit"
-        disabled={pending || organizations.length === 0}
-        className="min-h-12 rounded-full bg-brand px-5 font-semibold text-ink sm:col-span-2"
-      >
-        {pending ? "Saving…" : "Create job"}
+      <button type="submit" disabled={pending} className={`${primaryButton} justify-self-start sm:col-span-2`}>
+        {pending ? "Saving…" : published ? "Create and publish" : "Save without publishing"}
       </button>
     </form>
   );

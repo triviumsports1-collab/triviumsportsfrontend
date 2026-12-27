@@ -13,6 +13,7 @@ import {
   stageLabel,
   stagePillClass,
 } from "@/lib/saas/ats-stages";
+import { useFocusInside } from "@/lib/saas/use-focus-inside";
 
 type DrawerTab = "profile" | "evaluate" | "activity";
 
@@ -46,6 +47,7 @@ export function AtsCandidateDrawer({
   onAssign: () => void;
 }) {
   const titleId = useId();
+  const panel = useFocusInside<HTMLDivElement>();
   const [tab, setTab] = useState<DrawerTab>("profile");
   const [note, setNote] = useState("");
   // Another applicant opens on their profile, with an empty note.
@@ -80,7 +82,7 @@ export function AtsCandidateDrawer({
   async function submitNote(event: React.FormEvent) {
     event.preventDefault();
     if (!detail || note.trim().length < 8) {
-      setDetailText("Notes need at least 8 characters.");
+      setDetailText("A note needs at least 8 characters.");
       return;
     }
     setBusy(true);
@@ -112,8 +114,10 @@ export function AtsCandidateDrawer({
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink/40" role="presentation">
-      <button type="button" className="h-full flex-1 cursor-default" aria-label="Close candidate" onClick={onClose} />
+      <button type="button" className="h-full flex-1 cursor-default" tabIndex={-1} aria-label="Close applicant" onClick={onClose} />
       <div
+        ref={panel}
+        tabIndex={-1}
         className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
         role="dialog"
         aria-modal="true"
@@ -126,7 +130,7 @@ export function AtsCandidateDrawer({
             </span>
             <div className="min-w-0 flex-1">
               <p id={titleId} className="truncate text-lg font-semibold tracking-tight text-ink">
-                {detail?.displayName || "Candidate"}
+                {detail?.displayName || "Applicant"}
               </p>
               <p className="truncate text-sm text-ink-muted">{detail?.jobTitle ?? "Loading…"}</p>
               <p className="mt-2">
@@ -143,7 +147,7 @@ export function AtsCandidateDrawer({
               Close
             </button>
           </div>
-          <div className="mt-4 flex gap-1 rounded-full bg-canvas p-1" role="tablist" aria-label="Candidate sections">
+          <div className="mt-4 flex gap-1 rounded-full bg-canvas p-1" role="tablist" aria-label="Applicant sections">
             {(
               [
                 ["profile", "Profile"],
@@ -168,20 +172,20 @@ export function AtsCandidateDrawer({
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <ProblemAlert detail={detailText} />
-          {loading && !detail ? <p className="text-sm text-ink-muted">Loading candidate…</p> : null}
+          {loading && !detail ? <p className="text-sm text-ink-muted">Loading…</p> : null}
           {detail && tab === "profile" ? (
             <>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">Email</dt>
-                  <dd className="mt-1 break-all">{detail.email ?? "—"}</dd>
+                  <dt className="text-xs font-medium text-ink-muted">Email</dt>
+                  <dd className="mt-1 break-all">{detail.email ?? "Not given"}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">Phone</dt>
-                  <dd className="mt-1">{detail.phone ?? "—"}</dd>
+                  <dt className="text-xs font-medium text-ink-muted">Phone</dt>
+                  <dd className="mt-1">{detail.phone ?? "Not given"}</dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">Club</dt>
+                  <dt className="text-xs font-medium text-ink-muted">Club</dt>
                   <dd className="mt-1">{orgName || "—"}</dd>
                 </div>
               </dl>
@@ -229,7 +233,7 @@ export function AtsCandidateDrawer({
               <div>
                 <h3 className="text-sm font-semibold">Score</h3>
                 <p className="text-xs text-ink-muted">
-                  Average {detail.averageScore != null ? detail.averageScore.toFixed(1) : "—"} · {detail.ratings.length}{" "}
+                  {detail.averageScore != null ? `Average ${detail.averageScore.toFixed(1)}` : "Not scored"} · {detail.ratings.length}{" "}
                   rating{detail.ratings.length === 1 ? "" : "s"}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1">
@@ -238,6 +242,7 @@ export function AtsCandidateDrawer({
                       key={score}
                       type="button"
                       disabled={busy}
+                      aria-label={`Score ${score} of 5`}
                       className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line text-sm font-medium hover:border-brand"
                       onClick={() => void submitScore(score)}
                     >
@@ -247,13 +252,16 @@ export function AtsCandidateDrawer({
                 </div>
               </div>
               <form onSubmit={(event) => void submitNote(event)} className="space-y-2">
-                <h3 className="text-sm font-semibold">Internal notes</h3>
+                <label htmlFor={`${titleId}-note`} className="block text-sm font-semibold">
+                  Internal note
+                </label>
                 <textarea
+                  id={`${titleId}-note`}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   rows={4}
                   className="w-full rounded-xl border border-line px-3 py-2 text-sm"
-                  placeholder="Recruiter evaluation (not visible to the candidate)"
+                  placeholder="Not shown to the applicant"
                 />
                 <button
                   type="submit"
@@ -331,7 +339,7 @@ export function AtsCandidateDrawer({
             {showPlacement && (detail.status === "HIRED" || detail.status === "OFFER") && !detail.applicantUserId ? (
               <>
                 <p className="w-full text-xs text-ink-muted">
-                  Guest applicant — they need a coach account before you can place them.
+                  This person has no account yet. Invite them as a coach before you place them.
                 </p>
                 {canInvite ? (
                   <InviteButton

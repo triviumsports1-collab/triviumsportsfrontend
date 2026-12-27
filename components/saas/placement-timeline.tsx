@@ -1,4 +1,5 @@
 import type { PlacementTimelineEntry } from "@/lib/api/types";
+import { formatDate, formatInZone } from "@/lib/saas/time-format";
 
 const ACTIONS: Record<PlacementTimelineEntry["action"], string> = {
   CREATED: "Placed",
@@ -24,10 +25,10 @@ export function PlacementTimeline({ entries }: { entries: PlacementTimelineEntry
         <li key={entry.id} className="text-sm">
           <p className="font-semibold text-ink">
             {ACTIONS[entry.action] ?? entry.action}
-            {entry.effectiveOn ? <span className="font-normal text-ink-muted"> · from {entry.effectiveOn}</span> : null}
+            {entry.effectiveOn ? <span className="font-normal text-ink-muted"> · from {formatDate(entry.effectiveOn)}</span> : null}
           </p>
           <p className="text-xs text-ink-muted">
-            {new Date(entry.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+            {formatInZone(entry.at, "UTC")}
             {entry.actor ? ` · ${entry.actor}` : ""}
           </p>
           {entry.reason ? <p className="mt-1 text-ink">{entry.reason}</p> : null}

@@ -32,6 +32,12 @@ export function formatDateRange(from: string, to: string): string {
   return `${formatDate(from).replace(/, \d+$/, "")} – ${formatDate(to)}`;
 }
 
+/** "From Dec 1, 2026, no end date" or "Dec 1, 2026 – Mar 3, 2027", for a placement. */
+export function placementDates(row: { startsOn?: string | null; endsOn?: string | null }): string {
+  if (!row.startsOn) return row.endsOn ? `Until ${formatDate(row.endsOn)}` : "No dates set";
+  return row.endsOn ? formatDateRange(row.startsOn, row.endsOn) : `From ${formatDate(row.startsOn)}, no end date`;
+}
+
 /** "Mon": the weekday an instant falls on at the venue. */
 export function formatWeekdayInZone(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(iso));

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ReadinessBadge, ReadinessPanel, readGateOverride } from "@/components/saas/readiness-panel";
 import { StatusBadge } from "@/components/saas/status-badge";
+import { useToast } from "@/components/saas/toast";
 import type { PlacementRequest, ReadinessFlag } from "@/lib/api/types";
 import {
   approvePlacementRequestAction,
@@ -11,8 +12,9 @@ import {
   overrideReadinessFlagAction,
   type PlacementResult,
 } from "@/lib/saas/placement-actions";
+import { formatDate, placementDates } from "@/lib/saas/time-format";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
-const button = "min-h-11 rounded-full px-4 text-sm font-semibold disabled:opacity-60";
 const field = "mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink";
 
 function useAction() {
@@ -55,28 +57,28 @@ export function NeedsReviewList({ requests, canDecide }: { requests: PlacementRe
 
 function RequestCard({ request, canDecide }: { request: PlacementRequest; canDecide: boolean }) {
   const { pending, error, run, router } = useAction();
+  const toast = useToast();
   const [mode, setMode] = useState<"approve" | "cancel" | null>(null);
   const name = request.coachName || request.coachEmail || "Coach";
   return (
-    <li className="grid gap-3 rounded-3xl border border-line bg-white p-4">
+    <li className="grid gap-3 rounded-2xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-ink">
             {name} <span className="font-normal text-ink-muted">at</span> {request.clubName}
           </p>
           <p className="text-sm text-ink-muted">
-            {request.roleLabel ? `${request.roleLabel} · ` : ""}from {request.startsOn}
-            {request.endsOn ? ` to ${request.endsOn}` : ""}
+            {request.roleLabel ? `${request.roleLabel} · ` : ""}{placementDates(request)}
           </p>
         </div>
         {request.readiness ? <ReadinessBadge status={request.readiness.status} /> : null}
       </div>
       {canDecide && mode === null ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setMode("approve")} className={`${button} bg-brand text-ink`}>
+          <button type="button" onClick={() => setMode("approve")} className={primaryButton}>
             Approve
           </button>
-          <button type="button" onClick={() => setMode("cancel")} className={`${button} border border-line bg-white text-ink`}>
+          <button type="button" onClick={() => setMode("cancel")} className={outlineButton}>
             Cancel request
           </button>
         </div>
@@ -90,6 +92,7 @@ function RequestCard({ request, canDecide }: { request: PlacementRequest; canDec
             void run(
               () => approvePlacementRequestAction(request.id, override),
               (result) => {
+                toast(`${name} is placed at ${request.clubName}.`);
                 if (result.createdId) router.push(`/dashboard/ops/placements/${result.createdId}`);
                 else router.refresh();
               },
@@ -102,10 +105,10 @@ function RequestCard({ request, canDecide }: { request: PlacementRequest; canDec
             The placement is made on the invitation&apos;s terms. The coach and the club are emailed.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+            <button type="submit" disabled={pending} className={primaryButton}>
               {pending ? "Placing…" : "Approve and place"}
             </button>
-            <button type="button" onClick={() => setMode(null)} className={`${button} border border-line bg-white text-ink`}>
+            <button type="button" onClick={() => setMode(null)} className={outlineButton}>
               Back
             </button>
           </div>
@@ -117,7 +120,13 @@ function RequestCard({ request, canDecide }: { request: PlacementRequest; canDec
           onSubmit={(event) => {
             event.preventDefault();
             const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-            void run(() => cancelPlacementRequestAction(request.id, reason));
+            void run(
+              () => cancelPlacementRequestAction(request.id, reason),
+              () => {
+                toast("Request cancelled.");
+                router.refresh();
+              },
+            );
           }}
         >
           <Problem error={error} />
@@ -125,12 +134,12 @@ function RequestCard({ request, canDecide }: { request: PlacementRequest; canDec
             Reason
             <textarea name="reason" required minLength={3} maxLength={512} rows={2} className={field} />
           </label>
-          <p className="text-sm text-ink-muted">No placement is made. The coach stays in the Talent Pool.</p>
+          <p className="text-sm text-ink-muted">No placement is made. The coach stays in the talent pool.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className={`${button} border border-red-200 bg-red-50 text-red-800`}>
+            <button type="submit" disabled={pending} className={outlineButton}>
               {pending ? "Cancelling…" : "Cancel request"}
             </button>
-            <button type="button" onClick={() => setMode(null)} className={`${button} border border-line bg-white text-ink`}>
+            <button type="button" onClick={() => setMode(null)} className={outlineButton}>
               Back
             </button>
           </div>
@@ -158,25 +167,26 @@ const PROBLEM: Record<string, string> = {
 };
 
 function FlagCard({ flag, canDecide }: { flag: ReadinessFlag; canDecide: boolean }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run, router } = useAction();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   return (
-    <li className="grid gap-3 rounded-3xl border border-line bg-white p-4">
+    <li className="grid gap-3 rounded-2xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-ink">{flag.coachName || "Coach"}</p>
           <p className="text-sm text-ink-muted">
-            {flag.checkLabel}: {PROBLEM[flag.problem] ?? flag.problem} · flagged {flag.flaggedOn}
+            {flag.checkLabel}: {PROBLEM[flag.problem] ?? flag.problem} · since {formatDate(flag.flaggedOn)}
           </p>
         </div>
         <StatusBadge
-          label={flag.held ? "New shifts on hold" : `Grace until ${flag.graceUntil}`}
+          label={flag.held ? "New shifts on hold" : `Shifts allowed until ${formatDate(flag.graceUntil)}`}
           tone={flag.held ? "problem" : "waiting"}
         />
       </div>
       {canDecide && !open ? (
         <div>
-          <button type="button" onClick={() => setOpen(true)} className={`${button} border border-line bg-white text-ink`}>
+          <button type="button" onClick={() => setOpen(true)} className={outlineButton}>
             Override
           </button>
         </div>
@@ -187,7 +197,13 @@ function FlagCard({ flag, canDecide }: { flag: ReadinessFlag; canDecide: boolean
           onSubmit={(event) => {
             event.preventDefault();
             const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-            void run(() => overrideReadinessFlagAction(flag.id, reason));
+            void run(
+              () => overrideReadinessFlagAction(flag.id, reason),
+              () => {
+                toast("Check overridden.");
+                router.refresh();
+              },
+            );
           }}
         >
           <Problem error={error} />
@@ -199,10 +215,10 @@ function FlagCard({ flag, canDecide }: { flag: ReadinessFlag; canDecide: boolean
             </span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className={`${button} bg-brand text-ink`}>
+            <button type="submit" disabled={pending} className={primaryButton}>
               {pending ? "Saving…" : "Override"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className={`${button} border border-line bg-white text-ink`}>
+            <button type="button" onClick={() => setOpen(false)} className={outlineButton}>
               Back
             </button>
           </div>

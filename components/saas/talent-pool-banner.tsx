@@ -2,6 +2,7 @@ import Link from "next/link";
 import { readJson, springFetch } from "@/lib/api/server";
 import type { Me, PageResponse, TalentPoolEntry } from "@/lib/api/types";
 import { canUsePlacementWorkflow } from "@/lib/auth/access";
+import { primaryButton } from "@/lib/ui-classes";
 
 /** "N coaches are waiting for a club", for Trivium placement staff. Nothing when none are, or the workflow is off. */
 export async function TalentPoolBanner({ me }: { me: Me }) {
@@ -27,9 +28,9 @@ export async function TalentPoolBanner({ me }: { me: Me }) {
       </p>
       <Link
         href="/dashboard/ops/talent-pool"
-        className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
+        className={primaryButton}
       >
-        Open Talent Pool
+        Open talent pool
       </Link>
     </div>
   );

@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/saas/status-badge";
 import type { Invitation, InvitationAccess, PlacementDefaultSummary } from "@/lib/api/types";
 import { CLUB_ACCESS_LABEL } from "@/lib/saas/invite-message";
 import { invitationBadge } from "@/lib/saas/status";
+import { formatDate } from "@/lib/saas/time-format";
 
 export const ACCESS_LABEL: Record<InvitationAccess, string> = CLUB_ACCESS_LABEL;
 
@@ -24,12 +25,12 @@ const DROPPED: Record<NonNullable<PlacementDefaultSummary["droppedReason"]>, str
   EXPIRED: "not made: the invitation expired",
   REVOKED: "not made: the invitation was revoked",
   CLEARED: "removed",
-  NOT_APPLIED: "could not be made when they accepted; place them from the Talent Pool",
-  NEEDS_REVIEW: "waiting in Needs review: a readiness check blocked it",
+  NOT_APPLIED: "could not be made when they accepted; place them from the talent pool",
+  NEEDS_REVIEW: "waiting under Placement review: a readiness check blocked it",
 };
 
 function defaultLine(value: PlacementDefaultSummary): string {
-  const where = [value.organizationName ?? "Club", value.roleLabel, value.startsOn ? `from ${value.startsOn}` : null]
+  const where = [value.organizationName ?? "Club", value.roleLabel, value.startsOn ? `from ${formatDate(value.startsOn)}` : null]
     .filter(Boolean)
     .join(" · ");
   if (value.state === "APPLIED") return `Placed on accept: ${where}`;

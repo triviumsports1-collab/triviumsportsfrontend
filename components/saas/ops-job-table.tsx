@@ -4,13 +4,14 @@ import { JobPublishToggle } from "@/components/saas/job-publish-toggle";
 import { StatusBadge } from "@/components/saas/status-badge";
 import type { JobPosting, Organization } from "@/lib/api/types";
 import { statusBadge } from "@/lib/saas/status";
+import { textLink } from "@/lib/ui-classes";
 
 function location(job: JobPosting) {
   const parts = [job.city, job.state].filter(Boolean);
   if (job.remoteFlag) {
     parts.push("Remote");
   }
-  return parts.length > 0 ? parts.join(", ") : "—";
+  return parts.length > 0 ? parts.join(", ") : "Not set";
 }
 
 export function OpsJobTable({
@@ -22,7 +23,7 @@ export function OpsJobTable({
 }) {
   const names = new Map(organizations.map((org) => [org.id, org.name]));
   return (
-    <DataTable label="Jobs" columns={[{ label: "Title" }, { label: "Club" }, { label: "Location" }, { label: "Status" }, { label: "Listing" }]}>
+    <DataTable label="Jobs" columns={[{ label: "Job" }, { label: "Club" }, { label: "Location" }, { label: "Status" }, { label: "Actions", hidden: true }]}>
           {jobs.map((job) => (
             <tr key={job.id} className="border-b border-line last:border-0">
               <td className="px-4 py-3 font-medium text-ink">{job.title}</td>
@@ -30,10 +31,10 @@ export function OpsJobTable({
               <td className="px-4 py-3 text-ink-muted">{location(job)}</td>
               <td className="px-4 py-3 tabular-nums"><StatusBadge {...statusBadge(job.status)} /></td>
               <td className="px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <JobPublishToggle jobId={job.id} published={job.status === "PUBLISHED"} />
+                <div className="flex items-center gap-3 whitespace-nowrap">
+                  <JobPublishToggle jobId={job.id} title={job.title} published={job.status === "PUBLISHED"} />
                   {job.status === "PUBLISHED" ? (
-                    <Link href={`/jobs/${job.slug}`} className="text-sm font-medium text-brand-ink underline">
+                    <Link href={`/jobs/${job.slug}`} aria-label={`Public page: ${job.title}`} className={`inline-flex min-h-11 items-center ${textLink}`}>
                       Public page
                     </Link>
                   ) : null}

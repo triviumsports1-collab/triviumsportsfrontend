@@ -1,20 +1,38 @@
-import Link from "next/link";
 import { ClubDigestDraft } from "@/components/saas/club-digest-draft";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { OpsTimeQueue } from "@/components/saas/ops-time-queue";
+import { FilterLinks } from "@/components/saas/filter-links";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
+import { OpsTimeQueue } from "@/components/saas/ops-time-queue";
+import { Pager } from "@/components/saas/pager";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { PageResponse, TimeException } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
-import { answeredBy } from "@/lib/saas/review-thread";
+import { answeredSide, splitQueue } from "@/lib/saas/ops-hours";
+import { apiPage, serverSlice, slicePage, withQuery } from "@/lib/saas/paging";
 
 export const metadata = pageMetadata("/dashboard/ops/time");
 
 export const dynamic = "force-dynamic";
 
-const HREF = "/dashboard/ops/time";
+const PATH = "/dashboard/ops/time";
 const PAGE_SIZE = 20;
+
+type View = "attention" | "asked" | "club" | "approved";
+
+const EMPTY: Record<View, { title: string; body: string }> = {
+  attention: { title: "Nothing needs Trivium", body: "Disputes, flagged or overdue entries and clocks left running appear here." },
+  asked: { title: "No open questions", body: "Entries sent back with a question stay here until they are answered." },
+  club: { title: "Nothing waits for a club", body: "Hours appear here as soon as a coach submits them." },
+  approved: { title: "No approved hours", body: "Approved hours stay here until they are invoiced." },
+};
+
+const ABOUT: Record<View, string> = {
+  attention: "Every decision needs a reason and is recorded.",
+  asked: "Take one back if you no longer need the answer.",
+  club: "The club decides these. Step in only when it asks you to.",
+  approved: "Approved, and not on a club invoice yet. Reopen one if it was approved by mistake.",
+};
 
 export default async function OpsTimePage({
   searchParams,
@@ -25,156 +43,83 @@ export default async function OpsTimePage({
   const canDecide = me.features?.timeReviewWorkflow === true;
   const aiDrafts = me.features?.aiDrafts === true;
   const queries = me.features?.timeQueries === true;
-  const filters = await searchParams;
-  const showApproved = canDecide && filters.view === "approved";
-  return (
-    <DashboardPage title="Time" wide>
-      {canDecide ? (
-        <nav aria-label="Hours" className="flex flex-wrap gap-2">
-          <Tab href={HREF} label="To review" active={!showApproved} />
-          <Tab href={`${HREF}?view=approved`} label="Approved" active={showApproved} />
-        </nav>
-      ) : null}
-      {showApproved ? (
-        <ApprovedHours page={Math.max(0, Number.parseInt(filters.page ?? "0", 10) || 0)} />
-      ) : (
-        <HoursToReview
-          canDecide={canDecide}
-          aiDrafts={aiDrafts}
-          queries={queries}
-          answered={filters.answered === "CLUB" || filters.answered === "COACH" ? filters.answered : null}
-        />
-      )}
-    </DashboardPage>
-  );
-}
+  const params = await searchParams;
+  const view: View =
+    params.view === "asked" || params.view === "club" || (params.view === "approved" && canDecide) ? params.view : "attention";
+  const answered = params.answered === "CLUB" || params.answered === "COACH" ? params.answered : undefined;
+  const [loaded, approved] = await Promise.all([
+    loadJson<TimeException[]>("/api/v1/ops/time/exceptions"),
+    view === "approved"
+      ? loadJson<PageResponse<TimeException>>(`/api/v1/ops/time/approved?page=${apiPage(params.page)}&size=${PAGE_SIZE}`)
+      : null,
+  ]);
+  const all = loaded.ok ? loaded.data : [];
+  const queue = splitQueue(all);
+  const byClub = queue.attention.filter((item) => answeredSide(item) === "CLUB").length;
+  const byCoach = queue.attention.filter((item) => answeredSide(item) === "COACH").length;
+  const rows =
+    view === "asked"
+      ? queue.asked
+      : view === "club"
+        ? queue.waiting
+        : queue.attention.filter((item) => !answered || answeredSide(item) === answered);
+  const slice = approved ? (approved.ok ? serverSlice(approved.data) : null) : loaded.ok ? slicePage(rows, params.page, PAGE_SIZE) : null;
+  const failed = approved ? (approved.ok ? null : approved.status) : loaded.ok ? null : loaded.status;
+  const to = (next: View) => withQuery(PATH, { view: next === "attention" ? undefined : next });
+  const clubs = [...new Map(all.map((item) => [item.organizationId, item.organizationName ?? "Club"]))].map(([id, name]) => ({ id, name }));
 
-function Tab({ href, label, active }: { href: string; label: string; active: boolean }) {
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${
-        active ? "border-brand bg-brand text-ink" : "border-line bg-white"
-      }`}
+    <DashboardPage
+      title="Hours review"
+      description="Clubs approve their own hours. Trivium steps in for disputes, flagged or overdue entries, and clocks left running."
+      wide
     >
-      {label}
-    </Link>
-  );
-}
-
-async function HoursToReview({
-  canDecide,
-  aiDrafts,
-  queries,
-  answered,
-}: {
-  canDecide: boolean;
-  aiDrafts: boolean;
-  queries: boolean;
-  answered: "CLUB" | "COACH" | null;
-}) {
-  const response = await springFetch("/api/v1/ops/time/exceptions");
-  const loadFailed = failedStatus(response);
-  const items = response.ok ? await readJson<TimeException[]>(response) : [];
-  const answerer = (item: TimeException) => (item.entry ? answeredBy(item.entry) : null);
-  const byClub = items.filter((item) => answerer(item) === "CLUB").length;
-  const byCoach = items.filter((item) => answerer(item) === "COACH").length;
-  const shown = answered ? items.filter((item) => answerer(item) === answered) : items;
-  // An entry the club answered, or Trivium took back, waits for Trivium and not for the club.
-  const isWaiting = (item: TimeException) => item.kind === "WAITING" && item.entry?.turn !== "TRIVIUM";
-  const isAsked = (item: TimeException) => item.kind === "AWAITING_ANSWER";
-  const asked = shown.filter(isAsked);
-  const waiting = shown.filter(isWaiting);
-  const attention = shown.filter((item) => !isWaiting(item) && !isAsked(item));
-  const clubs = [...new Map(items.map((item) => [item.organizationId, item.organizationName ?? "Club"]))].map(
-    ([id, name]) => ({ id, name }),
-  );
-  return (
-    <>
-      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Clubs review their own hours. Step in for disputes, flagged or overdue entries and clocks left running, or when a
-        club asks you to. Every decision needs a reason and is recorded.
-      </p>
+      <FilterLinks
+        label="Which hours"
+        links={[
+          { href: to("attention"), label: "Needs Trivium", count: loaded.ok ? queue.attention.length : undefined, active: view === "attention" },
+          ...(queries || queue.asked.length > 0
+            ? [{ href: to("asked"), label: "Waiting for an answer", count: loaded.ok ? queue.asked.length : undefined, active: view === "asked" }]
+            : []),
+          { href: to("club"), label: "Waiting for the club", count: loaded.ok ? queue.waiting.length : undefined, active: view === "club" },
+          ...(canDecide ? [{ href: to("approved"), label: "Approved", active: view === "approved" }] : []),
+        ]}
+      />
+      {view === "attention" && queries && (byClub + byCoach > 0 || answered) ? (
+        <FilterLinks
+          label="Answers"
+          prefix="Show"
+          links={[
+            { href: PATH, label: "All", active: !answered },
+            { href: `${PATH}?answered=CLUB`, label: "Answered by club", count: byClub, active: answered === "CLUB" },
+            { href: `${PATH}?answered=COACH`, label: "Answered by coach", count: byCoach, active: answered === "COACH" },
+          ]}
+        />
+      ) : null}
       {!canDecide ? (
-        <p className="max-w-2xl rounded-xl border border-line bg-white px-4 py-3 text-sm">
+        <p className="max-w-2xl rounded-2xl border border-line bg-white px-4 py-3 text-sm">
           The review workflow is not switched on yet, so this list is read-only.
         </p>
       ) : null}
-      {queries && (byClub + byCoach > 0 || answered) ? (
-        <nav aria-label="Answers" className="flex flex-wrap gap-2">
-          <Tab href={HREF} label={`All (${items.length})`} active={!answered} />
-          <Tab href={`${HREF}?answered=CLUB`} label={`Answered by club (${byClub})`} active={answered === "CLUB"} />
-          <Tab href={`${HREF}?answered=COACH`} label={`Answered by coach (${byCoach})`} active={answered === "COACH"} />
-        </nav>
-      ) : null}
-      {answered && shown.length === 0 && items.length > 0 ? (
-        <EmptyState title="No answers here" body="Answered entries appear here until someone decides them." />
-      ) : null}
-      {items.length === 0 && !loadFailed ? (
+      {failed ? <LoadError what={view === "approved" ? "the approved hours" : "the hours to review"} status={failed} /> : null}
+      {slice && slice.items.length === 0 ? (
         <EmptyState
-          title="Nothing waiting"
-          body={
-            canDecide
-              ? "Hours appear here as soon as a coach submits them."
-              : "No disputes, overdue entries, flagged entries or open clocks."
-          }
+          title={answered ? "No answers here" : EMPTY[view].title}
+          body={answered ? "Answered entries appear here until someone decides them." : EMPTY[view].body}
         />
       ) : null}
-      {attention.length > 0 ? (
-        <section aria-labelledby="needs-attention" className="grid gap-3">
-          <h2 id="needs-attention" className="text-base font-semibold text-ink">
-            Needs attention ({attention.length})
-          </h2>
-          <OpsTimeQueue items={attention} canDecide={canDecide} aiDrafts={aiDrafts} queries={queries} />
-        </section>
+      {slice && slice.items.length > 0 ? (
+        <>
+          <p className="max-w-2xl text-sm leading-6 text-ink-muted">{ABOUT[view]}</p>
+          <OpsTimeQueue items={slice.items} canDecide={canDecide} aiDrafts={aiDrafts && view !== "approved"} queries={queries} />
+          <Pager
+            slice={slice}
+            label="Pages of hours"
+            href={(page) => withQuery(PATH, { view: view === "attention" ? undefined : view, answered, page: page > 1 ? page : undefined })}
+          />
+        </>
       ) : null}
-      {asked.length > 0 ? (
-        <section aria-labelledby="waiting-for-answer" className="grid gap-3">
-          <h2 id="waiting-for-answer" className="text-base font-semibold text-ink">
-            Waiting for an answer ({asked.length})
-          </h2>
-          <OpsTimeQueue items={asked} canDecide={canDecide} aiDrafts={aiDrafts} queries={queries} />
-        </section>
-      ) : null}
-      {waiting.length > 0 ? (
-        <section aria-labelledby="waiting-for-club" className="grid gap-3">
-          <h2 id="waiting-for-club" className="text-base font-semibold text-ink">
-            Waiting for the club ({waiting.length})
-          </h2>
-          <OpsTimeQueue items={waiting} canDecide={canDecide} aiDrafts={aiDrafts} queries={queries} />
-        </section>
-      ) : null}
-      {aiDrafts ? <ClubDigestDraft clubs={clubs} /> : null}
-    </>
-  );
-}
-
-async function ApprovedHours({ page }: { page: number }) {
-  const response = await springFetch(`/api/v1/ops/time/approved?page=${page}&size=${PAGE_SIZE}`);
-  if (!response.ok) return <LoadError what="the approved hours" status={response.status} />;
-  const result = await readJson<PageResponse<TimeException>>(response);
-  const lastPage = Math.max(0, Math.ceil(result.totalElements / PAGE_SIZE) - 1);
-  return (
-    <>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Approved hours that are not on a club invoice yet. Reopen one if it was approved by mistake.
-      </p>
-      {result.content.length === 0 ? (
-        <EmptyState title="No approved hours" body="Approved hours stay here until they are invoiced." />
-      ) : (
-        <OpsTimeQueue items={result.content} canDecide aiDrafts={false} />
-      )}
-      {lastPage > 0 ? (
-        <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 text-sm">
-          {page > 0 ? <Tab href={`${HREF}?view=approved&page=${page - 1}`} label="Previous" active={false} /> : null}
-          <span className="text-ink-muted">
-            Page {page + 1} of {lastPage + 1}
-          </span>
-          {page < lastPage ? <Tab href={`${HREF}?view=approved&page=${page + 1}`} label="Next" active={false} /> : null}
-        </nav>
-      ) : null}
-    </>
+      {aiDrafts && view !== "approved" ? <ClubDigestDraft clubs={clubs} /> : null}
+    </DashboardPage>
   );
 }

@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { PayAdjustment } from "@/lib/api/types";
 import { decideAdjustmentAction } from "@/lib/saas/actions";
 import { clubWarning } from "@/lib/saas/margin-text";
 import { formatRate, formatSignedMinor } from "@/lib/saas/money";
+import type { Badge } from "@/lib/saas/status";
+import { formatDate } from "@/lib/saas/time-format";
 
-const STATUS_TEXT: Record<PayAdjustment["status"], string> = {
-  PROPOSED: "Waiting for approval",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
+const ADJUSTMENT_BADGE: Record<PayAdjustment["status"], Badge> = {
+  PROPOSED: { label: "Waiting for approval", tone: "waiting" },
+  APPROVED: { label: "Approved", tone: "good" },
+  REJECTED: { label: "Rejected", tone: "quiet" },
 };
 
 function describe(row: PayAdjustment): string {
@@ -32,14 +35,15 @@ export function AdjustmentList({ rows, canDecide }: { rows: PayAdjustment[]; can
             {row.amountMinor !== null ? (
               <span className="tabular-nums font-semibold">{formatSignedMinor(row.amountMinor, row.currency)}</span>
             ) : (
-              <span className="text-xs text-ink-muted">Amount visible to finance</span>
+              <span className="text-ink-muted">Amount visible to finance</span>
             )}
           </div>
-          <p className="text-ink-muted">{row.reason}</p>
-          <p className="text-xs text-ink-muted">
-            <span className="font-semibold text-ink">{STATUS_TEXT[row.status]}</span>
-            {" · proposed "}
-            {new Date(row.proposedAt).toLocaleDateString("en-US")}
+          <div>
+            <StatusBadge {...ADJUSTMENT_BADGE[row.status]} />
+          </div>
+          <p>{row.reason}</p>
+          <p className="text-ink-muted">
+            Proposed {formatDate(row.proposedAt.slice(0, 10))}
             {row.proposedByMe ? " by you" : ""}
             {row.timesheetId ? " · for one hours entry" : ""}
             {row.decisionNote ? ` · note: ${row.decisionNote}` : ""}

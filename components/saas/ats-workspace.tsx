@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AssignPlacementDialog } from "@/components/saas/assign-placement-dialog";
 import { AtsCandidateDrawer } from "@/components/saas/ats-candidate-drawer";
 import { DataTable } from "@/components/saas/data-table";
+import { EmptyState } from "@/components/saas/empty-state";
+import { Pager } from "@/components/saas/pager";
 import { ProblemAlert } from "@/components/saas/problem-alert";
-import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
+import { useToast } from "@/components/saas/toast";
+import type { Organization, PipelineApplication, PipelineApplicationDetail, PipelineSearch } from "@/lib/api/types";
 import { loadPipelineApplicationAction, updateApplicationStageAction } from "@/lib/saas/actions";
 import {
   BOARD_STAGES,
@@ -14,202 +18,97 @@ import {
   columnTone,
   formatDay,
   initials,
-  isBoardStage,
   stageLabel,
   stagePillClass,
   type BoardStage,
 } from "@/lib/saas/ats-stages";
+import { hiringHref, shownStages, withMoved, type HiringQuery } from "@/lib/saas/hiring";
+import { serverSlice } from "@/lib/saas/paging";
+import { textLink } from "@/lib/ui-classes";
 
+const control = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base sm:text-sm";
+const TYPING_PAUSE_MS = 350;
+
+/** The hiring board and list. The filters live in the address and the API answers them, for every applicant. */
 export function AtsWorkspace({
-  applications,
+  result,
+  query,
   initialDetail,
   organizations,
-  view,
   selectedId,
   path,
   showPlacement,
   canInvite = false,
   toolbar,
-  initialQuery = "",
-  initialStage = "",
-  initialJobId = "",
-  initialOrgId = "",
 }: {
-  applications: PipelineApplication[];
+  result: PipelineSearch;
+  query: HiringQuery;
   initialDetail: PipelineApplicationDetail | null;
   organizations: Organization[];
-  view: "board" | "list";
   selectedId?: string;
   path: string;
   showPlacement: boolean;
   canInvite?: boolean;
   toolbar?: ReactNode;
-  initialQuery?: string;
-  initialStage?: string;
-  initialJobId?: string;
-  initialOrgId?: string;
 }) {
   const router = useRouter();
-  const [rows, setRows] = useState(applications);
+  const toast = useToast();
+  const [loading, startLoading] = useTransition();
+  const [shown, setShown] = useState(result);
   const [detail, setDetail] = useState<PipelineApplicationDetail | null>(initialDetail);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [detailText, setDetailText] = useState<string | null>(null);
   const [boardText, setBoardText] = useState<string | null>(null);
-  const [query, setQuery] = useState(initialQuery);
-  const [stageFilter, setStageFilter] = useState(initialStage);
-  const [presetId, setPresetId] = useState<(typeof PIPELINE_PRESETS)[number]["id"]>("all");
-  const [jobFilter, setJobFilter] = useState(initialJobId);
-  const [orgFilter, setOrgFilter] = useState(initialOrgId);
+  const [typed, setTyped] = useState(query.q);
   const [assignOpen, setAssignOpen] = useState(false);
-  const [currentView, setCurrentView] = useState<"board" | "list">(view);
+  const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
   // New data from the server replaces what is on screen.
-  const [given, setGiven] = useState({ applications, initialDetail, view });
-  if (given.applications !== applications || given.initialDetail !== initialDetail || given.view !== view) {
-    setGiven({ applications, initialDetail, view });
-    if (given.applications !== applications) {
-      setRows(applications);
-    }
-    if (given.initialDetail !== initialDetail) {
-      setDetail(initialDetail);
-    }
-    if (given.view !== view) {
-      setCurrentView(view);
-    }
+  const [given, setGiven] = useState({ result, initialDetail });
+  if (given.result !== result || given.initialDetail !== initialDetail) {
+    setGiven({ result, initialDetail });
+    if (given.result !== result) setShown(result);
+    if (given.initialDetail !== initialDetail) setDetail(initialDetail);
   }
 
-  const jobs = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const row of rows) {
-      map.set(row.jobId, row.jobTitle);
-    }
-    return [...map.entries()].sort((left, right) => left[1].localeCompare(right[1]));
-  }, [rows]);
+  useEffect(
+    () => () => {
+      if (typing.current) clearTimeout(typing.current);
+    },
+    [],
+  );
 
-  const clubs = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const row of rows) {
-      if (row.organizationId) {
-        map.set(row.organizationId, row.organizationName);
-      }
-    }
-    for (const org of organizations) {
-      map.set(org.id, org.name);
-    }
-    return [...map.entries()].sort((left, right) => left[1].localeCompare(right[1]));
-  }, [organizations, rows]);
-
-  const scoped = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (jobFilter && row.jobId !== jobFilter) {
-        return false;
-      }
-      if (orgFilter && row.organizationId !== orgFilter) {
-        return false;
-      }
-      if (!needle) {
-        return true;
-      }
-      const haystack = [row.displayName, row.email, row.jobTitle, row.organizationName, row.phone]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(needle);
-    });
-  }, [jobFilter, orgFilter, query, rows]);
-
-  const filtered = useMemo(() => {
-    const preset = PIPELINE_PRESETS.find((item) => item.id === presetId);
-    return scoped.filter((row) => {
-      if (stageFilter && row.status !== stageFilter) {
-        return false;
-      }
-      if (!stageFilter && preset?.stages && !preset.stages.includes(row.status)) {
-        return false;
-      }
-      return true;
-    });
-  }, [presetId, scoped, stageFilter]);
-
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const row of scoped) {
-      map.set(row.status, (map.get(row.status) ?? 0) + 1);
-    }
-    return map;
-  }, [scoped]);
-
-  const visibleStages = useMemo(() => {
-    if (stageFilter && isBoardStage(stageFilter)) {
-      return [stageFilter];
-    }
-    const preset = PIPELINE_PRESETS.find((item) => item.id === presetId);
-    if (preset?.stages) {
-      return BOARD_STAGES.filter((stage) => preset.stages?.includes(stage));
-    }
-    return BOARD_STAGES;
-  }, [presetId, stageFilter]);
-
-  function hrefFor(next: {
-    view?: "board" | "list";
-    applicationId?: string | null;
-    q?: string;
-    stage?: string;
-    jobId?: string;
-    organizationId?: string;
-  }): string {
-    const params = new URLSearchParams();
-    const nextView = next.view ?? currentView;
-    if (nextView === "list") {
-      params.set("view", "list");
-    }
-    const id = next.applicationId === undefined ? selectedId : next.applicationId;
-    if (id) {
-      params.set("applicationId", id);
-    }
-    const nextQuery = next.q === undefined ? query : next.q;
-    if (nextQuery.trim()) {
-      params.set("q", nextQuery.trim());
-    }
-    const nextStage = next.stage === undefined ? stageFilter : next.stage;
-    if (nextStage) {
-      params.set("stage", nextStage);
-    }
-    const nextJob = next.jobId === undefined ? jobFilter : next.jobId;
-    if (nextJob) {
-      params.set("jobId", nextJob);
-    }
-    const nextOrg = next.organizationId === undefined ? orgFilter : next.organizationId;
-    if (nextOrg) {
-      params.set("organizationId", nextOrg);
-    }
-    const qs = params.toString();
-    return qs ? `${path}?${qs}` : path;
+  /** Another view starts on its first page, and keeps what is typed but not searched yet. */
+  function show(next: Partial<HiringQuery>) {
+    if (typing.current) clearTimeout(typing.current);
+    const address = hiringHref(path, { ...query, q: typed, page: 1, ...next }, selectedId);
+    startLoading(() => router.replace(address, { scroll: false }));
   }
 
-  function syncUrl(next: Parameters<typeof hrefFor>[0]) {
-    router.replace(hrefFor(next), { scroll: false });
+  function search(value: string) {
+    setTyped(value);
+    if (typing.current) clearTimeout(typing.current);
+    typing.current = setTimeout(() => show({ q: value }), TYPING_PAUSE_MS);
   }
 
   async function openCard(id: string) {
     setLoadingId(id);
     setDetailText(null);
-    syncUrl({ applicationId: id });
-    const result = await loadPipelineApplicationAction(id);
+    router.replace(hiringHref(path, query, id), { scroll: false });
+    const answer = await loadPipelineApplicationAction(id);
     setLoadingId(null);
-    if (!result.ok || !result.detail) {
+    if (!answer.ok || !answer.detail) {
       setDetail(null);
-      setDetailText(result.problem?.detail ?? "Could not load candidate");
+      setDetailText(answer.problem?.detail ?? "Could not load this applicant");
       return;
     }
-    setDetail(result.detail);
+    setDetail(answer.detail);
   }
 
   function closeDrawer() {
     setDetail(null);
     setDetailText(null);
-    syncUrl({ applicationId: null });
+    router.replace(hiringHref(path, query), { scroll: false });
   }
 
   async function moveTo(id: string, stage: string, previous: string) {
@@ -217,13 +116,15 @@ export function AtsWorkspace({
       return;
     }
     setBoardText(null);
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, status: stage } : row)));
-    const result = await updateApplicationStageAction(id, stage);
-    if (!result.ok) {
-      setRows((current) => current.map((row) => (row.id === id ? { ...row, status: previous } : row)));
-      setBoardText(result.problem?.detail ?? "Could not update stage");
+    const name = shown.content.find((row) => row.id === id)?.displayName || detail?.displayName || "Applicant";
+    setShown((current) => withMoved(current, id, stage));
+    const answer = await updateApplicationStageAction(id, stage);
+    if (!answer.ok) {
+      setShown((current) => withMoved(current, id, previous));
+      setBoardText(`${name} is still in ${stageLabel(previous)}. ${answer.problem?.detail ?? "The stage could not be changed."}`);
       return;
     }
+    toast(`${name} moved to ${stageLabel(stage)}.`);
     let nextDetail = detail;
     if (detail?.id === id || (showPlacement && (stage === "HIRED" || stage === "OFFER"))) {
       const refreshed = await loadPipelineApplicationAction(id);
@@ -238,126 +139,102 @@ export function AtsWorkspace({
     router.refresh();
   }
 
-  const assignTarget = detail ?? rows.find((row) => row.id === selectedId) ?? null;
+  const stages = shownStages(query);
+  const count = (stage: string) => shown.stageCounts[stage as BoardStage] ?? 0;
+  const total = stages.reduce((sum, stage) => sum + count(stage), 0);
+  const narrowed = Boolean(query.q || query.stage || query.jobId || query.organizationId) || query.show !== "all";
+  const jobs = shown.jobs.filter((job) => !query.organizationId || job.organizationId === query.organizationId);
+  const clubNames = new Map(organizations.map((club) => [club.id, club.name]));
+  const listOf = (stage: string) => hiringHref(path, { ...query, view: "list", stage, show: "all", page: 1 });
+  const assignTarget = detail ?? shown.content.find((row) => row.id === selectedId) ?? null;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-3xl border border-line bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-ink">Recruiting</p>
-            <p className="mt-1 text-sm text-ink-muted">
-              {filtered.length} of {rows.length} candidate{rows.length === 1 ? "" : "s"} · screening through hire
-            </p>
-          </div>
+      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="text-sm text-ink-muted">
+            {loading ? "Looking…" : `${total} ${total === 1 ? "applicant" : "applicants"}${narrowed ? " match" + (total === 1 ? "es" : "") : ""}`}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             {toolbar}
-            <div className="inline-flex rounded-full border border-line bg-canvas p-1 text-sm">
-              <button
-                type="button"
-                className={`inline-flex min-h-11 items-center rounded-full px-4 font-medium ${
-                  currentView === "board" ? "bg-brand text-ink" : "text-ink-muted"
-                }`}
-                aria-pressed={currentView === "board"}
-                onClick={() => {
-                  setCurrentView("board");
-                  syncUrl({ view: "board" });
-                }}
-              >
-                Board
-              </button>
-              <button
-                type="button"
-                className={`inline-flex min-h-11 items-center rounded-full px-4 font-medium ${
-                  currentView === "list" ? "bg-brand text-ink" : "text-ink-muted"
-                }`}
-                aria-pressed={currentView === "list"}
-                onClick={() => {
-                  setCurrentView("list");
-                  syncUrl({ view: "list" });
-                }}
-              >
-                List
-              </button>
+            <div role="group" aria-label="Show as" className="inline-flex rounded-full border border-line bg-canvas p-1 text-sm">
+              {(["board", "list"] as const).map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={query.view === view}
+                  className={`inline-flex min-h-11 items-center rounded-full px-4 font-medium ${
+                    query.view === view ? "bg-brand text-ink" : "text-ink-muted"
+                  }`}
+                  onClick={() => show({ view, stage: view === "board" && query.stage === "WITHDRAWN" ? "" : query.stage })}
+                >
+                  {view === "board" ? "Board" : "List"}
+                </button>
+              ))}
             </div>
           </div>
         </div>
-        <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Pipeline snapshot">
+        <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Applicants per stage">
           {BOARD_STAGES.map((stage, index) => {
-            const active = stageFilter === stage;
+            const active = query.stage === stage;
             return (
               <li key={stage} className="shrink-0">
-              <button
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  const next = active ? "" : stage;
-                  setStageFilter(next);
-                  setPresetId("all");
-                  syncUrl({ stage: next });
-                }}
-                className={`h-full min-w-[7.5rem] rounded-2xl border px-3 py-3 text-left ${
-                  active ? "border-brand bg-brand/15" : "border-line bg-canvas"
-                }`}
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                  {index + 1}. {stageLabel(stage)}
-                </p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-ink">{counts.get(stage) ?? 0}</p>
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => show({ stage: active ? "" : stage, show: "all" })}
+                  className={`h-full min-w-[7.5rem] rounded-2xl border px-3 py-3 text-left ${
+                    active ? "border-brand bg-brand/15" : "border-line bg-canvas hover:border-brand"
+                  }`}
+                >
+                  <span className="block text-xs font-medium text-ink-muted">
+                    {index + 1}. {stageLabel(stage)}
+                  </span>
+                  <span className="mt-1 block text-xl font-semibold tabular-nums text-ink">{count(stage)}</span>
+                </button>
               </li>
             );
           })}
         </ul>
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Which applicants" className="flex flex-wrap gap-2">
           {PIPELINE_PRESETS.map((preset) => {
-            const selected = presetId === preset.id && !stageFilter;
+            const active = query.show === preset.id && !query.stage;
             return (
               <button
                 key={preset.id}
                 type="button"
-                className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium ${
-                  selected ? "bg-ink text-white" : "bg-canvas text-ink-muted"
+                aria-pressed={active}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
+                  active ? "border-brand bg-brand/20 font-semibold" : "border-line bg-white font-medium hover:border-brand"
                 }`}
-                onClick={() => {
-                  setPresetId(preset.id);
-                  setStageFilter("");
-                  syncUrl({ stage: "" });
-                }}
+                onClick={() => show({ show: preset.id, stage: "" })}
               >
                 {preset.label}
               </button>
             );
           })}
         </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className="text-sm font-medium sm:col-span-1">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-sm font-medium">
             Search
             <input
-              value={query}
-              onChange={(event) => {
-                const value = event.target.value;
-                setQuery(value);
-                syncUrl({ q: value });
-              }}
-              placeholder="Name, email, job, club"
-              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm"
+              type="search"
+              value={typed}
+              maxLength={100}
+              onChange={(event) => search(event.target.value)}
+              placeholder="Name, email, job or club"
+              className={control}
             />
           </label>
           <label className="text-sm font-medium">
-            Role
-            <select
-              value={jobFilter}
-              onChange={(event) => {
-                setJobFilter(event.target.value);
-                syncUrl({ jobId: event.target.value });
-              }}
-              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm"
-            >
+            Job
+            <select value={query.jobId} onChange={(event) => show({ jobId: event.target.value })} className={control}>
               <option value="">All jobs</option>
-              {jobs.map(([id, title]) => (
-                <option key={id} value={id}>
-                  {title}
+              {jobs.map((job) => (
+                <option key={job.id} value={job.id}>
+                  {organizations.length > 1 && clubNames.has(job.organizationId)
+                    ? `${job.title} · ${clubNames.get(job.organizationId)}`
+                    : job.title}
                 </option>
               ))}
             </select>
@@ -365,17 +242,14 @@ export function AtsWorkspace({
           <label className="text-sm font-medium">
             Club
             <select
-              value={orgFilter}
-              onChange={(event) => {
-                setOrgFilter(event.target.value);
-                syncUrl({ organizationId: event.target.value });
-              }}
-              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm"
+              value={query.organizationId}
+              onChange={(event) => show({ organizationId: event.target.value, jobId: "" })}
+              className={control}
             >
               <option value="">All clubs</option>
-              {clubs.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+              {organizations.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
                 </option>
               ))}
             </select>
@@ -383,23 +257,37 @@ export function AtsWorkspace({
         </div>
       </div>
       <ProblemAlert detail={boardText} />
-      {currentView === "list" ? (
-        <ListView rows={filtered} selectedId={selectedId} onOpen={(id) => void openCard(id)} onMove={moveTo} />
-      ) : (
-        <div className="flex gap-3 overflow-x-auto pb-3">
-          {visibleStages.map((stage) => (
-            <KanbanColumn
-              key={stage}
-              stage={stage}
-              count={counts.get(stage) ?? 0}
-              cards={filtered.filter((row) => row.status === stage)}
-              selectedId={selectedId}
-              onOpen={(id) => void openCard(id)}
-              onDrop={(id, previous) => void moveTo(id, stage, previous)}
-            />
-          ))}
-        </div>
-      )}
+      <div aria-busy={loading} className={loading ? "opacity-60" : undefined}>
+        {query.view === "list" ? (
+          <div className="grid gap-4">
+            <ListView rows={shown.content} narrowed={narrowed} selectedId={selectedId} onOpen={(id) => void openCard(id)} onMove={moveTo} />
+            <Pager slice={serverSlice(shown)} label="Pages of applicants" href={(page) => hiringHref(path, { ...query, page })} />
+          </div>
+        ) : (
+          <div className="flex gap-3 overflow-x-auto pb-3">
+            {BOARD_STAGES.filter((stage) => stages.includes(stage)).map((stage) => (
+              <KanbanColumn
+                key={stage}
+                stage={stage}
+                count={count(stage)}
+                cards={shown.content.filter((row) => row.status === stage)}
+                listHref={listOf(stage)}
+                selectedId={selectedId}
+                onOpen={(id) => void openCard(id)}
+                onDrop={(id, previous) => void moveTo(id, stage, previous)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      {query.view === "board" && stages.includes("WITHDRAWN") && count("WITHDRAWN") > 0 ? (
+        <p className="text-sm text-ink-muted">
+          The board leaves out {count("WITHDRAWN")} withdrawn.{" "}
+          <Link href={listOf("WITHDRAWN")} className={textLink}>
+            Show them in the list
+          </Link>
+        </p>
+      ) : null}
       {selectedId || detail || detailText ? (
         <AtsCandidateDrawer
           loading={loadingId !== null}
@@ -444,6 +332,7 @@ function KanbanColumn({
   stage,
   count,
   cards,
+  listHref,
   selectedId,
   onOpen,
   onDrop,
@@ -451,6 +340,8 @@ function KanbanColumn({
   stage: BoardStage;
   count: number;
   cards: PipelineApplication[];
+  /** The list with everybody in this stage: the column holds only the newest. */
+  listHref: string;
   selectedId?: string;
   onOpen: (id: string) => void;
   onDrop: (id: string, previous: string) => void;
@@ -479,7 +370,7 @@ function KanbanColumn({
     >
       <header className="flex items-start justify-between gap-2 px-3 py-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Stage {index}</p>
+          <p className="text-xs font-medium text-ink-muted">Stage {index}</p>
           <h2 className="text-sm font-semibold text-ink">{stageLabel(stage)}</h2>
         </div>
         <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums text-ink-muted">{count}</span>
@@ -487,7 +378,7 @@ function KanbanColumn({
       <div className="flex max-h-[68vh] flex-col gap-2 overflow-y-auto p-2">
         {cards.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line px-3 py-8 text-center text-xs text-ink-muted">
-            Drop a candidate here
+            Nobody here. Drag an applicant in, or open one to change their stage.
           </p>
         ) : null}
         {cards.map((card) => (
@@ -524,6 +415,11 @@ function KanbanColumn({
             </button>
           </article>
         ))}
+        {count > cards.length ? (
+          <Link href={listHref} className={`inline-flex min-h-11 items-center justify-center text-sm ${textLink}`}>
+            Show all {count}
+          </Link>
+        ) : null}
       </div>
     </section>
   );
@@ -531,24 +427,30 @@ function KanbanColumn({
 
 function ListView({
   rows,
+  narrowed,
   selectedId,
   onOpen,
   onMove,
 }: {
   rows: PipelineApplication[];
+  narrowed: boolean;
   selectedId?: string;
   onOpen: (id: string) => void;
   onMove: (id: string, stage: string, previous: string) => void;
 }) {
   if (rows.length === 0) {
     return (
-      <p className="rounded-3xl border border-dashed border-line bg-white px-4 py-16 text-center text-sm text-ink-muted">
-        No candidates match these filters. When people apply to published tennis jobs, they land here.
-      </p>
+      <EmptyState
+        title={narrowed ? "No applicants match" : "No applicants yet"}
+        body={narrowed ? "Try another search, or fewer filters." : "People who apply for published jobs appear here."}
+      />
     );
   }
   return (
-    <DataTable label="Candidates" columns={[{ label: "Candidate" }, { label: "Job" }, { label: "Club" }, { label: "Applied" }, { label: "Score" }, { label: "Stage" }]}>
+    <DataTable
+      label="Applicants"
+      columns={[{ label: "Applicant" }, { label: "Job" }, { label: "Club" }, { label: "Applied" }, { label: "Score", right: true }, { label: "Stage" }]}
+    >
           {rows.map((row) => (
             <tr
               key={row.id}
@@ -568,7 +470,7 @@ function ListView({
               <td className="px-4 py-3">{row.jobTitle}</td>
               <td className="px-4 py-3 text-ink-muted">{row.organizationName}</td>
               <td className="px-4 py-3 text-ink-muted">{formatDay(row.createdAt)}</td>
-              <td className="px-4 py-3 tabular-nums">{row.averageScore != null ? row.averageScore.toFixed(1) : "—"}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{row.averageScore != null ? row.averageScore.toFixed(1) : "—"}</td>
               <td className="px-4 py-3">
                 <label className="sr-only" htmlFor={`stage-${row.id}`}>
                   Stage for {row.displayName || "applicant"}
@@ -576,7 +478,7 @@ function ListView({
                 <select
                   id={`stage-${row.id}`}
                   className={`min-h-11 rounded-full border border-line bg-white px-3 ${stagePillClass(row.status)}`}
-                  value={isBoardStage(row.status) ? row.status : row.status}
+                  value={row.status}
                   onChange={(event) => onMove(row.id, event.target.value, row.status)}
                 >
                   {BOARD_STAGES.map((stage) => (

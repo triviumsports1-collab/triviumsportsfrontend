@@ -1,37 +1,26 @@
 import { AtsWorkspace } from "@/components/saas/ats-workspace";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
-import { loadJson, requirePage } from "@/lib/api/server";
-import type { PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
+import { requirePage } from "@/lib/api/server";
 import { pageMetadata } from "@/lib/auth/access";
 import { chooseClub } from "@/lib/saas/club-page";
+import { readHiringQuery, type HiringParams } from "@/lib/saas/hiring";
+import { loadHiring } from "@/lib/saas/hiring-page";
 
 export const metadata = pageMetadata("/dashboard/club/hiring");
 
 export const dynamic = "force-dynamic";
 
-type Query = {
-  applicationId?: string;
-  view?: string;
-  q?: string;
-  stage?: string;
-  jobId?: string;
-  /** The board's own club filter. `org` is the club chosen on the other pages. */
-  organizationId?: string;
-  org?: string;
-};
+/** `organizationId` is the board's own club filter; `org` is the club chosen on the other pages. */
+type Query = HiringParams & { org?: string | string[] };
 
 export default async function ClubHiringPage({ searchParams }: { searchParams: Promise<Query> }) {
   const me = await requirePage("/dashboard/club/hiring");
   const params = await searchParams;
-  const [{ clubs, failed }, applications, detail] = await Promise.all([
+  const [{ clubs, failed }, { result, query, detail, openId }] = await Promise.all([
     chooseClub(me, "/dashboard/club/hiring", undefined),
-    loadJson<PipelineApplication[]>("/api/v1/applications"),
-    params.applicationId
-      ? loadJson<PipelineApplicationDetail>(`/api/v1/applications/${encodeURIComponent(params.applicationId)}`)
-      : null,
+    loadHiring(readHiringQuery({ ...params, organizationId: params.organizationId ?? params.org }), params.applicationId),
   ]);
-  const chosen = clubs.find((club) => club.id === (params.organizationId ?? params.org));
   return (
     <DashboardPage
       title="Hiring"
@@ -39,22 +28,18 @@ export default async function ClubHiringPage({ searchParams }: { searchParams: P
       wide
     >
       {failed ? <LoadError what="part of this page" status={failed} /> : null}
-      {applications.ok ? (
+      {result.ok ? (
         <AtsWorkspace
-          applications={applications.data}
-          initialDetail={detail?.ok ? detail.data : null}
+          result={result.data}
+          query={query}
+          initialDetail={detail}
           organizations={clubs}
-          view={params.view === "list" ? "list" : "board"}
-          selectedId={params.applicationId}
+          selectedId={openId}
           path="/dashboard/club/hiring"
           showPlacement={false}
-          initialQuery={params.q ?? ""}
-          initialStage={params.stage ?? ""}
-          initialJobId={params.jobId ?? ""}
-          initialOrgId={chosen?.id ?? ""}
         />
       ) : (
-        <LoadError what="applicants" status={applications.status} />
+        <LoadError what="applicants" status={result.status} />
       )}
     </DashboardPage>
   );

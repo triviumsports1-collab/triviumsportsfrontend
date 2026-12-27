@@ -1,15 +1,19 @@
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { Pages } from "@/components/saas/invitation-list";
 import { LoadError } from "@/components/saas/load-error";
+import { Pager } from "@/components/saas/pager";
 import { TalentPoolTable } from "@/components/saas/talent-pool-table";
-import { readJson, requirePage, springFetch } from "@/lib/api/server";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { Organization, PageResponse, RoleOption, TalentPoolEntry } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { apiPage, serverSlice, withQuery } from "@/lib/saas/paging";
+import { outlineButton } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/ops/talent-pool");
 
 export const dynamic = "force-dynamic";
+
+const PATH = "/dashboard/ops/talent-pool";
 
 /** Coaches with an account and no current or upcoming placement, longest waiting first. */
 export default async function TalentPoolPage({
@@ -20,73 +24,72 @@ export default async function TalentPoolPage({
   const me = await requirePage("/dashboard/ops/talent-pool");
   if (me.features?.placementWorkflow !== true) {
     return (
-      <DashboardPage title="Talent Pool">
-        <EmptyState title="Not switched on yet" body="The Talent Pool comes with the placement workflow." />
+      <DashboardPage title="Talent pool">
+        <EmptyState title="Not switched on yet" body="The talent pool comes with the placement workflow." />
       </DashboardPage>
     );
   }
   const params = await searchParams;
-  const page = Math.max(0, Number.parseInt(params.page ?? "0", 10) || 0);
-  const q = (params.q ?? "").trim().slice(0, 100);
+  const q = (params.q ?? "").trim().slice(0, 100) || undefined;
   const club = params.club && /^[0-9a-f-]{36}$/i.test(params.club) ? params.club : undefined;
-  const query = new URLSearchParams({ page: String(page), size: "20" });
-  if (q.length >= 2) query.set("q", q);
-  const [poolRes, orgsRes, rolesRes] = await Promise.all([
-    springFetch(`/api/v1/placements/talent-pool?${query.toString()}`),
-    springFetch("/api/v1/organizations"),
-    springFetch("/api/v1/lookups/placement-roles"),
+  const [pool, clubs, roles] = await Promise.all([
+    loadJson<PageResponse<TalentPoolEntry>>(
+      // The API wants at least two letters.
+      withQuery("/api/v1/placements/talent-pool", { page: apiPage(params.page), size: 20, q: q && q.length >= 2 ? q : undefined }),
+    ),
+    loadJson<Organization[]>("/api/v1/organizations"),
+    loadJson<RoleOption[]>("/api/v1/lookups/placement-roles"),
   ]);
-  if (!poolRes.ok) {
-    return (
-      <DashboardPage title="Talent Pool" wide>
-        <LoadError what="the Talent Pool" status={poolRes.status} />
-      </DashboardPage>
-    );
-  }
-  const pool = await readJson<PageResponse<TalentPoolEntry>>(poolRes);
-  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  const roles = rolesRes.ok ? await readJson<RoleOption[]>(rolesRes) : [];
-  const href = (next: number) => {
-    const link = new URLSearchParams({ page: String(next) });
-    if (q) link.set("q", q);
-    if (club) link.set("club", club);
-    return `/dashboard/ops/talent-pool?${link.toString()}`;
-  };
+  const partFailed = [clubs, roles].find((part) => !part.ok);
+  const clubList = clubs.ok ? clubs.data : [];
+  const goal = clubList.find((item) => item.id === club);
+  const slice = pool.ok ? serverSlice(pool.data) : null;
   return (
-    <DashboardPage title="Talent Pool" wide>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Coaches with an account and no current or upcoming club, longest waiting first. Club members who were never
-        placed show here too; they are not placed until you place them.
-      </p>
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-3">
-        <label className="text-sm font-medium text-ink">
+    <DashboardPage
+      title="Talent pool"
+      description={
+        goal
+          ? `Coaches without a club, the longest waiting first. Select who you want to place at ${goal.name}.`
+          : "Coaches with an account and no current or upcoming club, the longest waiting first."
+      }
+      wide
+    >
+      {partFailed && !partFailed.ok ? <LoadError what="part of this page" status={partFailed.status} /> : null}
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="min-w-0 flex-1 basis-64 text-sm font-medium sm:max-w-md">
           Name or email
           <input
+            key={q}
+            type="search"
             name="q"
             defaultValue={q}
             minLength={2}
             maxLength={100}
-            className="mt-1 block min-h-11 rounded-xl border border-line bg-white px-3 text-sm"
+            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
           />
         </label>
         {club ? <input type="hidden" name="club" value={club} /> : null}
-        <button type="submit" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:border-brand">
+        <button type="submit" className={outlineButton}>
           Search
         </button>
       </form>
-      {pool.content.length === 0 ? (
+      {!pool.ok ? <LoadError what="the talent pool" status={pool.status} /> : null}
+      {slice && slice.items.length === 0 ? (
         <EmptyState title="Nobody is waiting" body={q ? "No waiting coach matches that search." : "Every active coach has a club."} />
-      ) : (
-        <TalentPoolTable
-          rows={pool.content}
-          organizations={orgs}
-          roles={roles}
-          initialClub={club}
-          cardRates={me.features?.rateCards === true}
-          records={me.features?.readinessRecords === true}
-        />
-      )}
-      <Pages page={pool.page} size={pool.size} total={pool.totalElements} href={href} />
+      ) : null}
+      {slice && slice.items.length > 0 ? (
+        <>
+          <TalentPoolTable
+            rows={slice.items}
+            organizations={clubList}
+            roles={roles.ok ? roles.data : []}
+            initialClub={club}
+            cardRates={me.features?.rateCards === true}
+            records={me.features?.readinessRecords === true}
+          />
+          <Pager slice={slice} label="Pages of coaches" href={(page) => withQuery(PATH, { q, club, page: page > 1 ? page : undefined })} />
+        </>
+      ) : null}
     </DashboardPage>
   );
 }

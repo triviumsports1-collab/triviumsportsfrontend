@@ -9,6 +9,7 @@ import { PlacementTermsFields, readPlacementTerms } from "@/components/saas/plac
 import { ReadinessBadge } from "@/components/saas/readiness-panel";
 import type { BulkPlacementResult, Organization, RoleOption, TalentPoolEntry } from "@/lib/api/types";
 import { bulkPlacementAction } from "@/lib/saas/placement-actions";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 const SOURCES: Record<TalentPoolEntry["sources"][number], string> = {
   INVITATION: "Invited",
@@ -96,7 +97,7 @@ export function TalentPoolTable({
 
   return (
     <div className="grid gap-4">
-      <DataTable label="Coaches waiting for a club" columns={[{ label: "Select", hidden: true }, { label: "Coach" }, { label: "Waiting" }, { label: "Why they are here" }, { label: "Place" }]}>
+      <DataTable label="Coaches waiting for a club" columns={[{ label: "Select", hidden: true }, { label: "Coach" }, { label: "Waiting" }, { label: "Why they are here" }, { label: "Actions", hidden: true }]}>
             {rows.map((row) => {
               const name = row.displayName || row.email;
               return (
@@ -148,7 +149,7 @@ export function TalentPoolTable({
                     ) : null}
                     {row.needsReview ? (
                       <Link href="/dashboard/ops/placements/review" className="block font-medium text-amber-900 underline">
-                        Placement waiting in Needs review
+                        Blocked placement waiting for review
                       </Link>
                     ) : null}
                   </td>
@@ -167,10 +168,10 @@ export function TalentPoolTable({
         }}
         // A check is for the terms as they were: changing anything asks for a new one.
         onChange={() => setResult((current) => (current?.dryRun ? null : current))}
-        className="grid gap-4 rounded-3xl border border-line bg-white p-4"
+        className="grid gap-4 rounded-2xl border border-line bg-white p-4"
         aria-labelledby="bulk-place"
       >
-        <h2 id="bulk-place" className="text-base font-semibold text-ink">
+        <h2 id="bulk-place" className="text-lg font-semibold">
           Place selected coaches ({selected.size})
         </h2>
         <p className="text-sm text-ink-muted">
@@ -229,14 +230,14 @@ export function TalentPoolTable({
               const form = event.currentTarget.form;
               if (form) void run(form, true);
             }}
-            className="min-h-11 rounded-full border border-line bg-white px-5 text-sm font-semibold text-ink disabled:opacity-60"
+            className={outlineButton}
           >
             {pending ? "Checking…" : "Check"}
           </button>
           <button
             type="submit"
             disabled={pending || selected.size === 0 || !result?.dryRun}
-            className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60"
+            className={primaryButton}
           >
             {pending ? "Placing…" : `Place ${selected.size} coach${selected.size === 1 ? "" : "es"}`}
           </button>

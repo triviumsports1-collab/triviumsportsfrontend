@@ -1,34 +1,46 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/saas/confirm-dialog";
+import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { updateOpsJobAction } from "@/lib/saas/actions";
+import { outlineButton } from "@/lib/ui-classes";
 
-export function JobPublishToggle({ jobId, published }: { jobId: string; published: boolean }) {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+/** Puts a job on the public job board or takes it off, after saying which of the two it is. */
+export function JobPublishToggle({ jobId, title, published }: { jobId: string; title: string; published: boolean }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const label = published ? "Unpublish" : "Publish";
+
+  async function run() {
+    const result = await updateOpsJobAction(jobId, { published: !published });
+    if (!result.ok) return <ProblemAlert detail={result.problem?.detail ?? "Could not change this job"} />;
+    setOpen(false);
+    toast(published ? "Job taken off the public board." : "Job published.");
+    return null;
+  }
 
   return (
-    <div>
-      {error ? (
-        <p className="mb-1 text-xs text-red-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        disabled={pending}
-        className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm font-medium text-ink"
-        onClick={async () => {
-          setPending(true);
-          const result = await updateOpsJobAction(jobId, { published: !published });
-          setPending(false);
-          if (!result.ok) {
-            setError(result.problem?.detail ?? "Could not update listing");
-          }
-        }}
-      >
-        {published ? "Unpublish" : "Publish"}
+    <>
+      <button type="button" aria-label={`${label}: ${title}`} className={outlineButton} onClick={() => setOpen(true)}>
+        {label}
       </button>
-    </div>
+      {open ? (
+        <ConfirmDialog
+          eyebrow={title}
+          title={published ? "Take this job off the public board?" : "Publish this job?"}
+          confirm={label}
+          run={run}
+          onClose={() => setOpen(false)}
+        >
+          <p>
+            {published
+              ? "Its public page closes and nobody new can apply. People who already applied stay in hiring. You can publish it again."
+              : "Anyone can read it on the public job board and apply."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }

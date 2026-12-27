@@ -36,13 +36,16 @@ export default async function CoachRecordsPage({ params }: { params: Promise<{ i
   }
   const records = await readJson<CoachReadinessRecords>(response);
   return (
-    <DashboardPage title={`Compliance records · ${records.coachName || "Coach"}`} wide>
-      <p className="max-w-3xl text-sm leading-6 text-ink-muted">
-        Records decide the readiness checks when placing this coach. A check set to block stops a placement until a
-        verified record is on file. When a record expires while the coach is placed, they get 14 days&apos; grace,
-        then new shifts and clock-ins are held. Records are never edited: a correction or renewal is a new record.
-        Clubs and coaches never see these records or files.
-      </p>
+    <DashboardPage
+      title={`${records.coachName || "Coach"}: compliance records`}
+      description="These records decide the readiness checks for placing this coach. Clubs and coaches never see them."
+      wide
+    >
+      <ul className="max-w-3xl list-disc space-y-1 pl-5 text-sm leading-6 text-ink-muted">
+        <li>A check that is required to place blocks a placement until a verified record is on file.</li>
+        <li>If a record expires while the coach is placed, new shifts and clock-ins are held after 14 days.</li>
+        <li>Records are never edited: a correction or renewal is a new record.</li>
+      </ul>
       <ReadinessRecordsPanel records={records} />
     </DashboardPage>
   );

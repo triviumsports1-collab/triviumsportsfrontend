@@ -1,39 +1,49 @@
 import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { LoadError } from "@/components/saas/load-error";
 import { OpsJobTable } from "@/components/saas/ops-job-table";
-import { readJson, requirePage, springFetch } from "@/lib/api/server";
+import { Pager } from "@/components/saas/pager";
+import { loadJson, requirePage } from "@/lib/api/server";
 import type { JobPosting, Organization, PageResponse } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { apiPage, serverSlice, withQuery } from "@/lib/saas/paging";
+import { primaryButton } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/ops/jobs");
 
-export default async function OpsJobsPage() {
+const PATH = "/dashboard/ops/jobs";
+
+export default async function OpsJobsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   await requirePage("/dashboard/ops/jobs");
-  const [orgsRes, jobsRes] = await Promise.all([
-    springFetch("/api/v1/organizations"),
-    springFetch("/api/v1/ops/jobs?size=50"),
+  const page = apiPage((await searchParams).page);
+  const [clubs, jobs] = await Promise.all([
+    loadJson<Organization[]>("/api/v1/organizations"),
+    loadJson<PageResponse<JobPosting>>(`/api/v1/ops/jobs?page=${page}&size=25`),
   ]);
-  const orgs = await readJson<Organization[]>(orgsRes);
-  const jobsPage = await readJson<PageResponse<JobPosting>>(jobsRes);
+  const slice = jobs.ok ? serverSlice(jobs.data) : null;
+  const newJob = (
+    <Link href={`${PATH}/new`} className={primaryButton}>
+      New job
+    </Link>
+  );
   return (
-    <DashboardPage title="Job management">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-muted">
-          {jobsPage.totalElements} listing{jobsPage.totalElements === 1 ? "" : "s"} across all clubs.
-        </p>
-        <Link
-          href="/dashboard/ops/jobs/new"
-          className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
-        >
-          Create job
-        </Link>
-      </div>
-      {jobsPage.content.length === 0 ? (
-        <EmptyState title="No jobs yet" body="Create a listing, choose the club, and publish it when it should appear on /jobs." />
-      ) : (
-        <OpsJobTable jobs={jobsPage.content} organizations={orgs} />
-      )}
+    <DashboardPage
+      title="Jobs"
+      description="Jobs of every club, the last changed first. Published jobs are on the public job board."
+      actions={newJob}
+    >
+      {!clubs.ok ? <LoadError what="the club names" status={clubs.status} /> : null}
+      {!jobs.ok ? <LoadError what="the jobs" status={jobs.status} /> : null}
+      {slice && slice.items.length === 0 ? (
+        <EmptyState title="No jobs yet" body="Create a job for a club, and publish it when people may apply." action={newJob} />
+      ) : null}
+      {slice && slice.items.length > 0 ? (
+        <>
+          <OpsJobTable jobs={slice.items} organizations={clubs.ok ? clubs.data : []} />
+          <Pager slice={slice} label="Pages of jobs" href={(next) => withQuery(PATH, { page: next > 1 ? next : undefined })} />
+        </>
+      ) : null}
     </DashboardPage>
   );
 }

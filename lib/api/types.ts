@@ -630,6 +630,12 @@ export type PipelineApplication = {
   createdAt: string;
 };
 
+/** Applicants that match, with the number of matches in every stage and the jobs that have applicants. */
+export type PipelineSearch = PageResponse<PipelineApplication> & {
+  stageCounts: Partial<Record<ApplicationStage, number>>;
+  jobs: { id: string; title: string; organizationId: string }[];
+};
+
 export type PipelineStageEvent = {
   id: string;
   fromStatus: ApplicationStage | string | null;

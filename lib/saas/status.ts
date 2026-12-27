@@ -44,6 +44,17 @@ export function statusBadge(value: string | null | undefined): Badge {
   return { label: statusLabel(value), tone: TONES[value ?? ""] ?? "active" };
 }
 
+const LEAD: Record<string, Badge> = {
+  NEW: { label: "New", tone: "waiting" },
+  REVIEWING: { label: "Reviewing", tone: "active" },
+  CLOSED: { label: "Closed", tone: "quiet" },
+};
+
+/** An enquiry from the public site. "New" is waiting for somebody to read it. */
+export function leadBadge(status: string): Badge {
+  return LEAD[status] ?? statusBadge(status);
+}
+
 const PLACEMENT: Record<PlacementState, Badge> = {
   SCHEDULED: { label: "Starts soon", tone: "active" },
   ACTIVE: { label: "Active", tone: "good" },

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ReadinessPanel, readGateOverride, useReadiness } from "@/components/saas/readiness-panel";
+import { useToast } from "@/components/saas/toast";
 import type { PlacementImpact, PlacementState, ShiftHandling } from "@/lib/api/types";
 import {
   editPlacementAction,
@@ -13,6 +14,7 @@ import {
   transferPlacementAction,
   type PlacementResult,
 } from "@/lib/saas/placement-actions";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 type Mode = "pause" | "resume" | "change" | "move" | "end";
 
@@ -63,8 +65,8 @@ export function PlacementActions({
     { mode: "end", label: "End" },
   ];
   return (
-    <section aria-labelledby="placement-actions" className="grid gap-4 rounded-3xl border border-line bg-white p-4">
-      <h2 id="placement-actions" className="text-base font-semibold text-ink">
+    <section aria-labelledby="placement-actions" className="grid gap-4 rounded-2xl border border-line bg-white p-4">
+      <h2 id="placement-actions" className="text-lg font-semibold">
         Change this placement
       </h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a change">
@@ -116,8 +118,9 @@ export function PlacementActions({
 const input = "min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm";
 const label = "grid gap-1 text-sm font-medium text-ink";
 
-function useSubmit(onDone: () => void) {
+function useSubmit(onDone: () => void, saved: string) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function run(work: () => Promise<PlacementResult>, after?: (result: PlacementResult) => void) {
@@ -129,6 +132,7 @@ function useSubmit(onDone: () => void) {
       setError(result.detail ?? "That did not go through. Try again.");
       return;
     }
+    toast(saved);
     if (after) after(result);
     else {
       onDone();
@@ -152,7 +156,7 @@ function Actions({ pending, verb }: { pending: boolean; verb: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-11 justify-self-start rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60"
+      className={`${primaryButton} justify-self-start`}
     >
       {pending ? "Saving…" : verb}
     </button>
@@ -213,7 +217,7 @@ function ImpactPanel({
         type="button"
         onClick={check}
         disabled={!on || loading}
-        className="min-h-11 justify-self-start rounded-full border border-line bg-white px-4 text-sm font-medium disabled:opacity-60"
+        className={`${outlineButton} justify-self-start`}
       >
         {loading ? "Checking…" : stale ? "Check what this affects" : "Check again"}
       </button>
@@ -300,7 +304,7 @@ function PauseForm({
   colleagues: Option[];
   onDone: () => void;
 }) {
-  const { pending, error, run } = useSubmit(onDone);
+  const { pending, error, run } = useSubmit(onDone, "Placement paused.");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   return (
@@ -339,7 +343,7 @@ function PauseForm({
 }
 
 function ResumeForm({ placementId, onDone }: { placementId: string; onDone: () => void }) {
-  const { pending, error, run } = useSubmit(onDone);
+  const { pending, error, run } = useSubmit(onDone, "Placement resumed.");
   return (
     <form
       className="grid gap-3"
@@ -384,7 +388,7 @@ function ChangeForm({
   roles: { code: string; label: string }[];
   onDone: () => void;
 }) {
-  const { pending, error, run } = useSubmit(onDone);
+  const { pending, error, run } = useSubmit(onDone, "Placement changed.");
   return (
     <form
       className="grid gap-3"
@@ -458,7 +462,7 @@ function MoveForm({
   const [on, setOn] = useState("");
   // The new club's checks apply from the move date.
   const readiness = useReadiness(coachUserId, club, on);
-  const { pending, error, run } = useSubmit(onDone);
+  const { pending, error, run } = useSubmit(onDone, "Coach moved.");
   // One key per open dialog: a retry or double click cannot move the coach twice.
   const [key] = useState(() => `move-${crypto.randomUUID()}`);
   const sameClub = club === organizationId;
@@ -548,7 +552,7 @@ function EndForm({
   colleagues: Option[];
   onDone: () => void;
 }) {
-  const { pending, error, run } = useSubmit(onDone);
+  const { pending, error, run } = useSubmit(onDone, "End date saved.");
   const [on, setOn] = useState("");
   return (
     <form
