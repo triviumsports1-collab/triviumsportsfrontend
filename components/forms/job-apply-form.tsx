@@ -4,6 +4,7 @@ import { FormEvent, useState, type ReactNode } from "react";
 import { fieldClassName, labelClassName } from "@/components/marketing/page-shell";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { fieldErrorMap, parseProblem } from "@/lib/api/problem";
+import { resumeAddress } from "@/lib/jobs/resume";
 
 const MAX_RESUME_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -87,7 +88,7 @@ export function JobApplyForm({ slug, jobTitle }: { slug: string; jobTitle: strin
         setDetail("Could not start the resume upload.");
         return;
       }
-      const put = await fetch(uploadPayload.uploadUrl, {
+      const put = await fetch(resumeAddress(uploadPayload, file.size), {
         method: "PUT",
         headers: { "Content-Type": contentType },
         body: file,

@@ -51,7 +51,7 @@ test.describe("operations", () => {
 
   test("hiring counts, finds and pages through every applicant", async ({ page }) => {
     const stamp = seed.northClub.split(" ").pop();
-    await page.goto(`/dashboard/ops/hiring?q=${stamp}`);
+    await page.goto(`/dashboard/ops/hiring?q=${encodeURIComponent(`Head coach ${stamp}`)}`);
     await expect(page.getByText("61 applicants match")).toBeVisible();
     // The column holds the newest twenty and leads to the rest.
     await page.getByRole("link", { name: "Show all 56" }).click();
