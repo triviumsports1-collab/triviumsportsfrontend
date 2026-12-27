@@ -347,7 +347,4 @@ export function CtaBand({
   );
 }
 
-export const fieldClassName =
-  "mt-1.5 w-full min-h-11 rounded-xl border border-line bg-canvas px-3 text-base text-ink placeholder:text-ink-muted/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-
-export const labelClassName = "block text-sm font-medium text-ink";
+export { fieldClassName, labelClassName } from "@/lib/ui-classes";

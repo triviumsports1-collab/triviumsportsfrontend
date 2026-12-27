@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/saas/status-badge";
 import { failedStatus, readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { FormDefinition } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
-import { formBadge, isBuiltInForm, isInternalForm } from "@/lib/saas/form-definition";
+import { formBadge, isInternalForm } from "@/lib/saas/form-definition";
 import { slicePage, withQuery } from "@/lib/saas/paging";
 import { outlineButton, primaryButton, textLink } from "@/lib/ui-classes";
 
@@ -46,7 +46,7 @@ export default async function AdminFormsPage({
   return (
     <DashboardPage
       title="Forms"
-      description="Which answers each form on the public site accepts, and lists the dashboard uses. Nothing changes until you publish."
+      description="The questions each form on the public site asks, and lists the dashboard uses. Nothing changes until you publish."
       actions={
         <Link href={`${LIST}?form=new`} className={primaryButton}>
           New form
@@ -123,13 +123,6 @@ function OneForm({ forms, wanted }: { forms: FormDefinition[]; wanted: string })
             </Link>
           ) : null}
         </div>
-      ) : null}
-      {form && isBuiltInForm(form.slug) ? (
-        <p className="max-w-3xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-ink">
-          The public page for this form asks fixed questions, and publishing here does not change them. It changes which answers are
-          accepted: answers to a question you remove are no longer saved, and if you require a question the page does not ask, nobody
-          can send the form. A developer has to change the page itself.
-        </p>
       ) : null}
       <FormEditor key={form ? `${form.id}-${form.status}` : "new"} form={form} liveVersion={live?.version ?? null} />
     </DashboardPage>

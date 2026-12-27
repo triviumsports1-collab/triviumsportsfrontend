@@ -13,6 +13,7 @@ const SCAN_DIRS = [
   "components/seo",
   "components/forms",
   "lib/content",
+  "lib/forms",
   "components/blog",
   "lib/blog",
 ];

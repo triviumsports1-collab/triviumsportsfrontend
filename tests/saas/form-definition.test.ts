@@ -18,6 +18,7 @@ describe("form definitions", () => {
     ['{"properties":{"city":null}}', /“city”/],
     ['{"properties":{"city":{"enum":"a"}}}', /“city”/],
     ['{"properties":{},"required":"city"}', /“required”/],
+    ['{"properties":{"city":{}},"required":["town"]}', /“town”.*no such question/],
   ])("explains %s", (text, message) => {
     expect(readDefinition(text)).toEqual({ schema: null, problem: expect.stringMatching(message) });
   });

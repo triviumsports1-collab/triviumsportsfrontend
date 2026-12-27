@@ -938,6 +938,11 @@ export type JsonSchema = {
   required?: string[];
   enum?: Array<string | number>;
   format?: string;
+  default?: string | number | boolean;
+  minimum?: number;
+  maxLength?: number;
+  /** The names of the questions in the order they are asked. See lib/forms/questions.ts. */
+  "x-order"?: string[];
 };
 
 export type FormDefinition = {

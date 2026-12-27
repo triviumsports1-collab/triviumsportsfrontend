@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { ApiProblemError, fieldErrorMap, parseProblem, type ProblemJson } from "@/lib/api/problem";
 import { actionFetch, readJson } from "@/lib/api/server";
 import { clearSession, writeSession } from "@/lib/auth/session";
+import { formTag } from "@/lib/forms/published";
 import type {
   AiDraft,
   AuthSessionBody,
@@ -18,6 +19,7 @@ import type {
   Timesheet,
   VenueScreenLink,
   VerificationCheckResult,
+  JsonSchema,
 } from "@/lib/api/types";
 
 export type ActionResult = {
@@ -266,7 +268,7 @@ export async function generateInvoiceAction(
 export async function saveFormDefinitionAction(input: {
   id?: string;
   slug: string;
-  schemaJson: Record<string, unknown>;
+  schemaJson: JsonSchema;
 }): Promise<ActionResult> {
   try {
     const path = input.id ? `/api/v1/admin/form-definitions/${input.id}` : "/api/v1/admin/form-definitions";
@@ -285,7 +287,8 @@ export async function saveFormDefinitionAction(input: {
 export async function publishFormAction(id: string): Promise<ActionResult> {
   try {
     const response = await actionFetch("forms.edit", `/api/v1/admin/form-definitions/${id}/publish`, { method: "POST" });
-    await readJson(response);
+    const form = await readJson<{ slug: string }>(response);
+    updateTag(formTag(form.slug));
     revalidatePath("/dashboard/admin/forms");
     return { ok: true };
   } catch (error) {

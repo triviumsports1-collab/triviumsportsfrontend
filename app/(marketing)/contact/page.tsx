@@ -1,4 +1,5 @@
 import { ContactForm } from "@/components/forms/contact-form";
+import { publishedQuestions } from "@/lib/forms/published";
 import { RelatedLinks } from "@/components/marketing/related-links";
 import { FramedPhoto, PageHero, Section } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
@@ -7,7 +8,8 @@ import { site, whatsappUrl, routes } from "@/lib/site";
 
 export const metadata = pageMetadata("contact");
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const questions = await publishedQuestions("contact");
   return (
     <main>
       <PageSeo page="contact" crumbName="Contact" type="ContactPage" />
@@ -65,7 +67,7 @@ export default function ContactPage() {
               Send a note about tennis coaching, a player stay, or a club search. We will not ask
               you to attach passports or EADs on this form.
             </p>
-            <ContactForm />
+            <ContactForm questions={questions} />
           </div>
         </div>
       </Section>

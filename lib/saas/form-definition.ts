@@ -16,13 +16,6 @@ export function isInternalForm(slug: string): boolean {
   return slug.startsWith("internal-");
 }
 
-/** The public pages ask fixed questions for these (intake-form, contact-form); the API accepts what the published version lists. */
-const BUILT_IN = ["coach-intake", "club-intake", "player-intake", "contact"];
-
-export function isBuiltInForm(slug: string): boolean {
-  return BUILT_IN.includes(slug);
-}
-
 export const FORM_ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -51,6 +44,10 @@ export function readDefinition(text: string): { schema: JsonSchema; problem: nul
   }
   if (required !== undefined && !Array.isArray(required)) {
     return { schema: null, problem: "“required” has to be a list of question names." };
+  }
+  const unknown = properties && required?.find((name) => !Object.hasOwn(properties, String(name)));
+  if (unknown !== undefined) {
+    return { schema: null, problem: `“${unknown}” is listed under “required”, but there is no such question.` };
   }
   return { schema: value as JsonSchema, problem: null };
 }

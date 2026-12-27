@@ -8,6 +8,7 @@ import { ProblemAlert } from "@/components/saas/problem-alert";
 import { SchemaForm } from "@/components/saas/schema-form";
 import { useToast } from "@/components/saas/toast";
 import type { FormDefinition, JsonSchema } from "@/lib/api/types";
+import { inOrder, isPublicForm, publicFormProblem, withOrder } from "@/lib/forms/questions";
 import { publishFormAction, saveFormDefinitionAction, type ActionResult } from "@/lib/saas/actions";
 import { FORM_ADDRESS, isInternalForm, readDefinition } from "@/lib/saas/form-definition";
 import { useUnsavedChanges } from "@/lib/saas/unsaved";
@@ -30,7 +31,7 @@ const print = (schema: JsonSchema) => JSON.stringify(schema, null, 2);
 export function FormEditor({ form, liveVersion }: { form: FormDefinition | null; liveVersion: number | null }) {
   const router = useRouter();
   const toast = useToast();
-  const first = print(form?.schemaJson ?? STARTER);
+  const first = print(form ? inOrder(form.schemaJson, form.slug) : STARTER);
   const [slug, setSlug] = useState(form?.slug ?? "");
   const [text, setText] = useState(first);
   /** What the API has, so a saved draft can be published without a reload. */
@@ -47,6 +48,8 @@ export function FormEditor({ form, liveVersion }: { form: FormDefinition | null;
     const fields: Record<string, string> = {};
     if (!FORM_ADDRESS.test(address)) fields.slug = "Use lowercase letters and numbers, with a hyphen between words.";
     if (!schema) fields.schemaJson = mistake;
+    const blocked = schema && isPublicForm(address) ? publicFormProblem(address, schema) : null;
+    if (blocked) fields.schemaJson = blocked;
     if (!schema || Object.keys(fields).length > 0) {
       setProblem({ detail: null, fields });
       focusFirstError(target);
@@ -57,7 +60,7 @@ export function FormEditor({ form, liveVersion }: { form: FormDefinition | null;
     const result = await saveFormDefinitionAction({
       id: draft ? form.id : undefined,
       slug: address,
-      schemaJson: schema as Record<string, unknown>,
+      schemaJson: withOrder(schema),
     }).catch((): ActionResult => ({ ok: false }));
     setPending(false);
     if (!result.ok) {
@@ -102,7 +105,7 @@ export function FormEditor({ form, liveVersion }: { form: FormDefinition | null;
         </Field>
         <Field
           label="Form definition"
-          hint="Written as JSON Schema: one entry under “properties” for each question."
+          hint="Written as JSON Schema: one entry under “properties” for each question, in the order they are asked."
           error={problem.fields.schemaJson}
         >
           {(control) => (
@@ -133,7 +136,9 @@ export function FormEditor({ form, liveVersion }: { form: FormDefinition | null;
               <p>
                 {isInternalForm(form.slug)
                   ? `The dashboard uses version ${form.version} from now on.`
-                  : `From now on, answers to this form are checked against version ${form.version}. The questions shown on the site stay as they are.`}
+                  : isPublicForm(form.slug)
+                    ? `The public page asks the questions of version ${form.version} from now on.`
+                    : `Answers to this form are checked against version ${form.version} from now on. No page of the site shows this form.`}
                 {liveVersion ? ` It replaces version ${liveVersion}, which stays in the list as retired.` : ""}
               </p>
               <p>A published version cannot be changed. To change the form later, save a new draft.</p>
