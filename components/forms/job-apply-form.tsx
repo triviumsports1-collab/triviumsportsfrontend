@@ -4,7 +4,7 @@ import { FormEvent, useState, type ReactNode } from "react";
 import { fieldClassName, labelClassName } from "@/components/marketing/page-shell";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { fieldErrorMap, parseProblem } from "@/lib/api/problem";
-import { resumeAddress } from "@/lib/jobs/resume";
+import { resumeAddress, SITE_UPLOAD_BYTES } from "@/lib/jobs/resume";
 
 const MAX_RESUME_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -92,8 +92,19 @@ export function JobApplyForm({ slug, jobTitle }: { slug: string; jobTitle: strin
         method: "PUT",
         headers: { "Content-Type": contentType },
         body: file,
+      }).catch((error: unknown) => {
+        // A large file goes straight to the API, which can fail while the rest of the site works.
+        if (file.size > SITE_UPLOAD_BYTES) {
+          return null;
+        }
+        throw error;
       });
-      if (!put.ok) {
+      if (!put?.ok && file.size > SITE_UPLOAD_BYTES) {
+        setDetail("Your application was not sent.");
+        setFieldErrors({ resume: "We could not upload this file. Please try one under 4 MB." });
+        return;
+      }
+      if (!put?.ok) {
         setDetail("The resume could not be stored. Try a PDF under 10 MB.");
         return;
       }

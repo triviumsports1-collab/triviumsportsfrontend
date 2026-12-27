@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { jobsBoardPublic } from "../lib/site";
 import { fixtureFile, readFixture } from "./dashboard-fixture";
 
@@ -54,15 +54,29 @@ test.describe("job applications", () => {
     expect((await request.post(`/api/v1/jobs/${job.id}/apply`, application)).status()).toBe(409);
   });
 
-  test("a visitor applies with the form", async ({ page }) => {
-    test.skip(!jobsBoardPublic, "The job pages are closed (jobsBoardPublic in lib/site.ts).");
+  async function fillIn(page: Page, resume: Buffer) {
     await page.goto(`/jobs/${job.slug}/apply`);
     await page.getByLabel("First name").fill("Robin");
     await page.getByLabel("Last name").fill("Volley");
     await page.getByLabel("Email").fill(`robin-${Date.now()}@triviumsports.test`);
     await page.getByLabel("Phone").fill("+14045550124");
     await page.getByLabel("Cover letter").fill("I coach juniors and adults.");
-    await page.getByLabel("Resume").setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: PDF });
+    await page.getByLabel("Resume").setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: resume });
+    await page.getByRole("button", { name: "Submit application" }).click();
+  }
+
+  test("a visitor applies with the form", async ({ page }) => {
+    test.skip(!jobsBoardPublic, "The job pages are closed (jobsBoardPublic in lib/site.ts).");
+    await fillIn(page, PDF);
+    await expect(page.getByText(/has your application/)).toBeVisible();
+  });
+
+  test("a large resume that cannot be uploaded asks for a smaller one", async ({ page }) => {
+    test.skip(!jobsBoardPublic, "The job pages are closed (jobsBoardPublic in lib/site.ts).");
+    await fillIn(page, Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024, " ")]));
+    await expect(page.getByLabel("Resume")).toHaveAccessibleDescription("We could not upload this file. Please try one under 4 MB.");
+    // The same form can be sent again with a smaller file.
+    await page.getByLabel("Resume").setInputFiles({ name: "small.pdf", mimeType: "application/pdf", buffer: PDF });
     await page.getByRole("button", { name: "Submit application" }).click();
     await expect(page.getByText(/has your application/)).toBeVisible();
   });
