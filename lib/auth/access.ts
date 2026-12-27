@@ -311,6 +311,12 @@ export function areaOf(page: PageRoute): Area {
   return PAGES[page].area;
 }
 
+/** Whether a dashboard address, with or without its query and hash, has to be opened with a full page load. */
+export function needsFullLoad(address: string): boolean {
+  const page: Page | undefined = PAGES[address.split(/[?#]/)[0] as PageRoute];
+  return page?.fullLoad === true;
+}
+
 export type MenuItem = { href: string; label: string; fullLoad?: boolean };
 export type MenuGroup = { label: string | null; items: MenuItem[] };
 /** A page reached from another one. `route` may hold `[id]` parts. */

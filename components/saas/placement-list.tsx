@@ -1,6 +1,7 @@
 import { StatusBadge } from "@/components/saas/status-badge";
 import type { Placement } from "@/lib/api/types";
 import { placementBadge } from "@/lib/saas/status";
+import { formatDate } from "@/lib/saas/time-format";
 
 type Row = Placement & { title: string };
 
@@ -21,14 +22,16 @@ export function PlacementList({ rows, empty }: { rows: Row[]; empty: string }) {
             </div>
             <p className="text-ink-muted">
               {row.roleLabel ? `${row.roleLabel} · ` : ""}
-              {row.startsOn ?? "—"} → {row.endsOn ?? "no end date"}
+              {row.startsOn ? `From ${formatDate(row.startsOn)}` : "No start date"}
+              {row.endsOn ? ` to ${formatDate(row.endsOn)}` : ", no end date"}
             </p>
             <p className="text-ink-muted">
               {venues.length === 0 ? "Every venue" : venues.map((venue) => venue.name).join(", ")}
             </p>
             {row.pausedFrom ? (
               <p className="text-ink">
-                Paused {row.pausedFrom} → {row.pausedUntil ?? "until further notice"}
+                Paused from {formatDate(row.pausedFrom)}{" "}
+                {row.pausedUntil ? `to ${formatDate(row.pausedUntil)}` : "until further notice"}
               </p>
             ) : null}
           </li>

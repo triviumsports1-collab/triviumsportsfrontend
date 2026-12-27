@@ -1,14 +1,18 @@
-import Link from "next/link";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
+import { FilterLinks } from "@/components/saas/filter-links";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
+import { Pager } from "@/components/saas/pager";
+import { StatusBadge } from "@/components/saas/status-badge";
+import { failedStatus, readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { CoachEarnings, Timesheet } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { coachHoursBadge, newestFirst } from "@/lib/saas/coach-hours";
 import { formatMinor, formatRate, formatSignedMinor } from "@/lib/saas/money";
-import { formatDuration } from "@/lib/saas/time-format";
+import { slicePage, withQuery } from "@/lib/saas/paging";
 import { METHOD_TEXT } from "@/lib/saas/payment-text";
-import { statusLabel } from "@/lib/saas/labels";
+import { payoutBadge } from "@/lib/saas/status";
+import { describeHours, formatDate, formatDateRange, formatDuration } from "@/lib/saas/time-format";
 
 export const metadata = pageMetadata("/dashboard/coach/pay");
 
@@ -16,12 +20,12 @@ export const dynamic = "force-dynamic";
 
 type Line = CoachEarnings["lines"][number];
 
-const PAYOUT_TEXT: Record<CoachEarnings["payouts"][number]["state"], string> = {
-  PROCESSING: "On its way",
-  PAID: "Paid",
-  FAILED: "Could not be paid, still owed to you",
-  RETURNED: "Came back to us, still owed to you",
-};
+type Period = CoachEarnings["periods"][number];
+
+const PATH = "/dashboard/coach/pay";
+const PAGE_SIZE = 25;
+/** Pay periods are two weeks long: about three months in view, the rest folded away. */
+const RECENT_PERIODS = 6;
 
 function lineTitle(line: Line): string {
   if (line.legacy) return "Paid before this statement started";
@@ -35,44 +39,40 @@ function lineTitle(line: Line): string {
 export default async function CoachPayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string | string[] }>;
+  searchParams: Promise<{ period?: string | string[]; page?: string | string[] }>;
 }) {
   const me = await requirePage("/dashboard/coach/pay");
-  // The ledger may cover only some clubs (pilot). Hours it does not hold keep the statement they had.
-  const response = await springFetch("/api/v1/me/timesheets");
-  let loadFailed: number | null = null;
-  const rows = response.ok ? await readJson<Timesheet[]>(response) : [];
-  loadFailed ??= failedStatus(response);
+  const { period, page } = await searchParams;
+  const periodId = typeof period === "string" ? period : undefined;
+  const [response, earningsRes] = await Promise.all([
+    // The ledger may cover only some clubs (pilot). Hours it does not hold keep the statement they had.
+    springFetch("/api/v1/me/timesheets"),
+    me.features?.payLedger === true
+      ? springFetch(`/api/v1/me/earnings${periodId ? `?periodId=${encodeURIComponent(periodId)}` : ""}`)
+      : null,
+  ]);
+  const loadFailed = failedStatus(response);
+  const rows = response.ok ? newestFirst(await readJson<Timesheet[]>(response)) : [];
   const posted = rows.filter((row) => row.status === "APPROVED" || row.status === "LOCKED");
-  if (me.features?.payLedger === true) {
-    const { period } = await searchParams;
-    const periodId = typeof period === "string" ? period : undefined;
-    const earningsRes = await springFetch(
-      `/api/v1/me/earnings${periodId ? `?periodId=${encodeURIComponent(periodId)}` : ""}`,
+  if (earningsRes && !earningsRes.ok) {
+    return (
+      <DashboardPage title="Pay">
+        <LoadError what="your pay" status={earningsRes.status} />
+      </DashboardPage>
     );
-    if (!earningsRes.ok) {
-      return (
-        <DashboardPage title="Pay statements">
-          {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-          <p role="alert" className="text-sm">Your pay statement could not be loaded. Reload the page to try again.</p>
-        </DashboardPage>
-      );
-    }
-    const earnings = await readJson<CoachEarnings>(earningsRes);
-    if (periodId || earnings.lines.length > 0) {
-      const inLedger = new Set(earnings.lines.map((line) => line.timesheetId));
-      const others = periodId ? [] : posted.filter((row) => !inLedger.has(row.id));
-      return <Earnings earnings={earnings} periodId={periodId} others={others} loadFailed={loadFailed} />;
-    }
+  }
+  const earnings = earningsRes ? await readJson<CoachEarnings>(earningsRes) : null;
+  if (earnings && (periodId || earnings.lines.length > 0)) {
+    const inLedger = new Set(earnings.lines.map((line) => line.timesheetId));
+    const others = periodId ? [] : posted.filter((row) => !inLedger.has(row.id));
+    return <Earnings earnings={earnings} periodId={periodId} page={page} others={others} loadFailed={loadFailed} />;
   }
   return (
-    <DashboardPage title="Pay statements">
-      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      <p className="text-sm text-ink-muted">
-        Approved hours become remittance lines after the club invoice is paid. Live payouts stay gated on the API.
-      </p>
-      {posted.length === 0 ? (
-        <EmptyState title="No posted hours yet" body="Statements appear after a club approves your submitted hours." />
+    <DashboardPage title="Pay" description="Hours your clubs approved. Trivium Sports pays you for them after the club has paid its invoice.">
+      {loadFailed ? (
+        <LoadError what="your approved hours" status={loadFailed} />
+      ) : posted.length === 0 ? (
+        <EmptyState title="No approved hours yet" body="Hours show here once a club has approved them." />
       ) : (
         <PostedHours rows={posted} />
       )}
@@ -84,41 +84,70 @@ function PostedHours({ rows }: { rows: Timesheet[] }) {
   return (
     <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
       {rows.map((row) => (
-        <li key={row.id} className="flex justify-between px-4 py-3 text-sm">
-          <span>
-            {row.periodStart} → {row.periodEnd} · {statusLabel(row.status)}
-          </span>
-          <span className="tabular-nums font-medium">{row.minutesWorked} min</span>
+        <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+          <span className="font-medium">{describeHours(row)}</span>
+          <StatusBadge {...coachHoursBadge(row)} />
         </li>
       ))}
     </ul>
   );
 }
 
+function PeriodLinks({ label, periods, selected, withAll }: { label: string; periods: Period[]; selected?: Period; withAll: boolean }) {
+  return (
+    <FilterLinks
+      label={label}
+      links={[
+        ...(withAll ? [{ href: PATH, label: "All", active: !selected }] : []),
+        ...periods.map((period) => ({
+          href: withQuery(PATH, { period: period.id }),
+          label: `${formatDateRange(period.startsOn, period.endsOn)}${period.status === "LOCKED" ? " (final)" : ""}`,
+          active: selected?.id === period.id,
+        })),
+      ]}
+    />
+  );
+}
+
 function Earnings({
   earnings,
   periodId,
+  page,
   others,
   loadFailed,
 }: {
   earnings: CoachEarnings;
   periodId?: string;
+  page?: string | string[];
   others: Timesheet[];
   /** Set when the coach's other hours could not be loaded. */
   loadFailed: number | null;
 }) {
   const selected = earnings.periods.find((period) => period.id === periodId);
+  const older = earnings.periods.slice(RECENT_PERIODS);
+  const slice = slicePage(earnings.lines, page, PAGE_SIZE);
   return (
-    <DashboardPage title="Pay statements">
+    <DashboardPage
+      title="Pay"
+      description="What you earned from approved hours, before taxes and deductions. Each currency is shown on its own."
+    >
       {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      <p className="text-sm leading-6 text-ink-muted">
-        Gross pay before taxes and deductions, from hours your clubs approved. Each currency is shown on its own.
-      </p>
+      {earnings.periods.length > 0 ? (
+        <div className="grid gap-2">
+          <PeriodLinks label="Pay periods" periods={earnings.periods.slice(0, RECENT_PERIODS)} selected={selected} withAll />
+          {older.length > 0 ? (
+            <details open={selected ? older.includes(selected) : false}>
+              <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium">Earlier pay periods ({older.length})</summary>
+              <PeriodLinks label="Earlier pay periods" periods={older} selected={selected} withAll={false} />
+            </details>
+          ) : null}
+        </div>
+      ) : null}
       <section aria-label="Total" className="rounded-2xl border border-line bg-white p-4">
         <p className="text-sm text-ink-muted">
-          {selected ? `Pay period ${selected.startsOn} → ${selected.endsOn}` : "All pay periods"}
+          Earned, {selected ? formatDateRange(selected.startsOn, selected.endsOn) : "all pay periods"}
         </p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">
+        <p className="mt-1 text-3xl font-semibold tabular-nums">
           {earnings.totals.length === 0
             ? formatMinor(0, "USD")
             : earnings.totals.map((total) => formatMinor(total.amountMinor, total.currency)).join(" · ")}
@@ -129,72 +158,51 @@ function Earnings({
           </p>
         ) : null}
       </section>
-      {earnings.periods.length > 0 ? (
-        <nav aria-label="Pay periods" className="flex flex-wrap gap-2">
-          <PeriodLink href="/dashboard/coach/pay" active={!selected} label="All" />
-          {earnings.periods.map((period) => (
-            <PeriodLink
-              key={period.id}
-              href={`/dashboard/coach/pay?period=${period.id}`}
-              active={selected?.id === period.id}
-              label={`${period.startsOn} → ${period.endsOn}${period.status === "LOCKED" ? " · final" : ""}`}
-            />
-          ))}
-        </nav>
-      ) : null}
       {earnings.payouts.length > 0 ? (
-        <section className="grid gap-3">
-          <h2 className="text-lg font-semibold">Payments</h2>
+        <section aria-labelledby="payments" className="grid gap-3">
+          <h2 id="payments" className="text-lg font-semibold">
+            Payments
+          </h2>
           <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
             {earnings.payouts.map((payout) => (
-              <li key={payout.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
-                <span>
-                  <span className="font-medium">{payout.voided ? "Not sent yet, still owed to you" : PAYOUT_TEXT[payout.state]}</span>
-                  <span className="text-ink-muted">
-                    {` · ${payout.periodStartsOn} → ${payout.periodEndsOn}`}
-                    {payout.state === "PAID" && payout.paidAt
-                      ? ` · ${new Date(payout.paidAt).toLocaleDateString("en-US", { timeZone: "America/New_York" })}`
-                      : ""}
-                    {payout.state === "PAID" && payout.method ? ` · ${METHOD_TEXT[payout.method]}` : ""}
-                    {payout.state === "PAID" && payout.reference ? ` · ref ${payout.reference}` : ""}
-                  </span>
-                </span>
-                <span className="font-semibold tabular-nums">{formatMinor(payout.amountMinor, payout.currency)}</span>
+              <li key={payout.id} className="grid gap-1 px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge {...payoutBadge(payout)} />
+                  <span className="font-semibold tabular-nums">{formatMinor(payout.amountMinor, payout.currency)}</span>
+                </div>
+                <p className="text-ink-muted">
+                  For {formatDateRange(payout.periodStartsOn, payout.periodEndsOn)}
+                  {payout.state === "PAID" && !payout.voided ? paidText(payout) : ""}
+                </p>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
-      {earnings.lines.length === 0 ? (
-        <EmptyState title="No pay lines yet" body="Lines appear when a club approves your submitted hours." />
-      ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-          {earnings.lines.map((line) => (
-            <li key={line.id} className="grid gap-1 px-4 py-3 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium">{lineTitle(line)}</span>
-                <span className="tabular-nums font-semibold">{formatSignedMinor(line.amountMinor, line.currency)}</span>
-              </div>
-              <p className="text-ink-muted">
-                {[
-                  line.clubName,
-                  line.workDate ? `worked ${line.workDate}` : null,
-                  line.minutes !== 0
-                    ? `${line.minutes < 0 ? "−" : ""}${formatDuration(Math.abs(line.minutes))}`
-                    : null,
-                  line.payRateMinorPerHour !== null ? formatRate(line.payRateMinorPerHour, line.currency) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {line.reason && line.entryType !== "EARNING" ? <p className="text-ink-muted">{line.reason}</p> : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <section aria-labelledby="pay-lines" className="grid gap-3">
+        <h2 id="pay-lines" className="text-lg font-semibold">
+          How the total adds up
+        </h2>
+        {earnings.lines.length === 0 ? (
+          <EmptyState title="Nothing in this pay period" body="Approved hours and corrections show here." />
+        ) : (
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
+            {slice.items.map((line) => (
+              <PayLine key={line.id} line={line} />
+            ))}
+          </ul>
+        )}
+        <Pager
+          slice={slice}
+          label="Pages of pay lines"
+          href={(next) => withQuery(PATH, { period: periodId, page: next > 1 ? next : undefined })}
+        />
+      </section>
       {others.length > 0 ? (
-        <section className="grid gap-3">
-          <h2 className="text-lg font-semibold">Other approved hours</h2>
+        <section aria-labelledby="other-hours" className="grid gap-3">
+          <h2 id="other-hours" className="text-lg font-semibold">
+            Other approved hours
+          </h2>
           <p className="text-sm text-ink-muted">These approved hours are not part of the total above.</p>
           <PostedHours rows={others} />
         </section>
@@ -203,18 +211,34 @@ function Earnings({
   );
 }
 
-function PeriodLink({ href, active, label }: { href: string; active: boolean; label: string }) {
+function paidText(payout: CoachEarnings["payouts"][number]): string {
+  return [
+    payout.paidAt
+      ? ` · paid ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium" }).format(new Date(payout.paidAt))}`
+      : "",
+    payout.method ? ` · ${METHOD_TEXT[payout.method]}` : "",
+    payout.reference ? ` · ref ${payout.reference}` : "",
+  ].join("");
+}
+
+function PayLine({ line }: { line: Line }) {
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
-          : "inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium"
-      }
-    >
-      {label}
-    </Link>
+    <li className="grid gap-1 px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-medium">{lineTitle(line)}</span>
+        <span className="font-semibold tabular-nums">{formatSignedMinor(line.amountMinor, line.currency)}</span>
+      </div>
+      <p className="text-ink-muted">
+        {[
+          line.clubName,
+          line.workDate ? `worked ${formatDate(line.workDate)}` : null,
+          line.minutes !== 0 ? `${line.minutes < 0 ? "−" : ""}${formatDuration(Math.abs(line.minutes))}` : null,
+          line.payRateMinorPerHour !== null ? formatRate(line.payRateMinorPerHour, line.currency) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {line.reason && line.entryType !== "EARNING" ? <p className="text-ink-muted">{line.reason}</p> : null}
+    </li>
   );
 }

@@ -105,18 +105,20 @@ test.describe("payments", () => {
   });
 
   test("finance records how a coach was paid and the coach sees it", async ({ page }) => {
+    // New each time: the API refuses a reference that an earlier, interrupted run left on another payout.
+    const reference = `WIRE ${Date.now()}`;
     await signIn(page, seed.finance, seed.password);
     await page.goto(`/dashboard/finance/payouts/${seed.batchId}`);
     await page.getByRole("button", { name: "Record payment" }).click();
     await page.getByLabel("How was it paid?").selectOption("BANK_TRANSFER");
-    await page.getByLabel("Payment reference").fill("WIRE 77");
+    await page.getByLabel("Payment reference").fill(reference);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("ref WIRE 77")).toBeVisible();
+    await expect(page.getByText(`ref ${reference}`)).toBeVisible();
     await signOut(page);
 
     await signIn(page, seed.coach, seed.password);
     await page.goto("/dashboard/coach/pay");
-    await expect(page.getByText(/Bank transfer · ref WIRE 77/)).toBeVisible();
+    await expect(page.getByText(`Bank transfer · ref ${reference}`)).toBeVisible();
     await signOut(page);
 
     await signIn(page, seed.finance, seed.password);

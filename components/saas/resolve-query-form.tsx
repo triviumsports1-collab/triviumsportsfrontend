@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { resolveQueryAction, type ResolveQueryInput } from "@/lib/saas/actions";
 import type { Timesheet } from "@/lib/api/types";
 import { wallClock } from "@/lib/saas/review-thread";
 
 const MIN_REPLY = 10;
-const FIELD = "mt-1 min-h-11 w-full rounded-xl border border-line px-3";
+const FIELD = "mt-1 min-h-11 w-full rounded-xl border border-line px-3 text-base";
 
 /**
  * Answer the club's question, correct the entry if needed and resubmit, in one step. When Trivium asked the club, the
@@ -15,6 +16,7 @@ const FIELD = "mt-1 min-h-11 w-full rounded-xl border border-line px-3";
  * are sent: clocked times have seconds this form does not show, and those must not move by themselves.
  */
 export function ResolveQueryForm({ timesheet }: { timesheet: Timesheet }) {
+  const toast = useToast();
   const zone = timesheet.timeZone;
   const start = timesheet.startedAt && zone ? wallClock(timesheet.startedAt, zone) : null;
   const end = timesheet.endedAt && zone ? wallClock(timesheet.endedAt, zone) : null;
@@ -67,7 +69,9 @@ export function ResolveQueryForm({ timesheet }: { timesheet: Timesheet }) {
       }
       setDetail(result.problem?.detail ?? "Could not resubmit");
       setFields(result.fieldErrors ?? {});
+      return;
     }
+    toast(timesheet.triviumAsks ? "Answer sent to your club." : "Answer sent. Your club reviews the entry again.");
   }
 
   return (
@@ -104,11 +108,11 @@ export function ResolveQueryForm({ timesheet }: { timesheet: Timesheet }) {
       ) : (
         <>
           <label className="text-sm font-medium">
-            Period start
+            First day
             <input name="periodStart" type="date" required defaultValue={timesheet.periodStart} className={FIELD} />
           </label>
           <label className="text-sm font-medium">
-            Period end
+            Last day
             <input name="periodEnd" type="date" required defaultValue={timesheet.periodEnd} className={FIELD} />
           </label>
           <label className="text-sm font-medium">
@@ -162,7 +166,7 @@ export function ResolveQueryForm({ timesheet }: { timesheet: Timesheet }) {
         disabled={pending || tooShort}
         className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60 sm:justify-self-start"
       >
-        {pending ? "Sending…" : timesheet.triviumAsks ? "Send to your club" : "Resolve & Resubmit"}
+        {pending ? "Sending…" : timesheet.triviumAsks ? "Send to your club" : "Answer and resubmit"}
       </button>
     </form>
   );

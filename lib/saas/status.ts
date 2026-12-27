@@ -1,4 +1,5 @@
 import type {
+  CoachEarnings,
   InvitationStatus,
   PayoutBatchStatus,
   PayPeriodStatus,
@@ -66,6 +67,18 @@ const BATCH_TONE: Record<PayoutBatchStatus, Tone> = {
 
 export function batchBadge(status: PayoutBatchStatus): Badge {
   return { label: BATCH_STATUS_TEXT[status], tone: BATCH_TONE[status] };
+}
+
+const PAYOUT: Record<CoachEarnings["payouts"][number]["state"], Badge> = {
+  PROCESSING: { label: "On its way", tone: "active" },
+  PAID: { label: "Paid", tone: "good" },
+  FAILED: { label: "Could not be paid, still owed to you", tone: "problem" },
+  RETURNED: { label: "Came back to us, still owed to you", tone: "problem" },
+};
+
+/** One payment, as the coach reads it. A voided one was marked as paid by mistake: nothing was sent. */
+export function payoutBadge(payout: Pick<CoachEarnings["payouts"][number], "state" | "voided">): Badge {
+  return payout.voided ? { label: "Not sent yet, still owed to you", tone: "waiting" } : PAYOUT[payout.state];
 }
 
 const INVITATION: Record<InvitationStatus, Badge> = {

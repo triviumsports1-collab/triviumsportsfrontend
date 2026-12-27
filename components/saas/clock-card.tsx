@@ -10,6 +10,8 @@ import { useClockQueue, type SavedClockEvent } from "@/lib/saas/clock-queue";
 import { readPositionOnce } from "@/lib/saas/geolocation";
 import type { ClockSession, CoachVenue, LocationConsent } from "@/lib/api/types";
 import { formatInZone } from "@/lib/saas/time-format";
+import { inputClass } from "@/components/saas/field";
+import { outlineButton } from "@/lib/ui-classes";
 
 export type ClockPlacementOption = { placementId: string; label: string };
 
@@ -293,10 +295,8 @@ export function ClockCard({
         <form onSubmit={clockOut} className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <p className="text-sm text-ink-muted">
-              {current.status === "ABANDONED" || current.status === "NEEDS_CLOCK_OUT"
-                ? "This clock was left running. Enter the time you actually finished."
-                : "Clocked in"}{" "}
-              at {current.locationName ?? "your venue"} since {formatInZone(current.startedAt, current.timeZone)}
+              Clocked in at {current.locationName ?? "your venue"} since {formatInZone(current.startedAt, current.timeZone)}.
+              {current.status === "OPEN" ? "" : " This clock was left running: enter the time you actually finished."}
             </p>
             <p className="font-mono text-3xl tabular-nums" aria-live="off">
               {now === null ? "–:––:––" : elapsedText(current.startedAt, now)}
@@ -311,12 +311,12 @@ export function ClockCard({
               min={0}
               max={600}
               defaultValue={0}
-              className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
+              className={inputClass}
             />
           </label>
           <label className="text-sm font-medium">
             Notes (optional)
-            <input name="notes" maxLength={2000} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
+            <input name="notes" maxLength={2000} className={inputClass} />
           </label>
           {!tooLong ? (
             <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
@@ -336,11 +336,11 @@ export function ClockCard({
               </p>
               <label className="text-sm font-medium">
                 End date
-                <input name="endDate" type="date" required className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
+                <input name="endDate" type="date" required className={inputClass} />
               </label>
               <label className="text-sm font-medium">
                 End time
-                <input name="endTime" type="time" required className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
+                <input name="endTime" type="time" required className={inputClass} />
               </label>
               {endOffsets ? (
                 <fieldset className="grid gap-2 rounded-xl border border-line p-3 text-sm sm:col-span-2">
@@ -366,7 +366,7 @@ export function ClockCard({
                   required
                   minLength={3}
                   maxLength={255}
-                  className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
+                  className={inputClass}
                 />
               </label>
             </>
@@ -374,44 +374,53 @@ export function ClockCard({
           <button
             type="submit"
             disabled={pending}
-            className="min-h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-60 sm:justify-self-start"
+            className="min-h-12 rounded-full bg-ink px-6 text-base font-semibold text-white disabled:opacity-60 sm:justify-self-start"
           >
             {pending ? "Saving…" : "Clock out"}
           </button>
         </form>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium">
-            Club
-            <select
-              value={placementId}
-              onChange={(event) => {
-                setPlacementId(event.target.value);
-                setLocationId("");
-              }}
-              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
-            >
-              {clockPlacements.map((item) => (
-                <option key={item.placementId} value={item.placementId}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm font-medium">
-            Venue
-            <select
-              value={venue?.locationId ?? ""}
-              onChange={(event) => setLocationId(event.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
-            >
-              {placementVenues.map((item) => (
-                <option key={item.locationId} value={item.locationId}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {clockPlacements.length === 1 && placementVenues.length === 1 ? (
+            <p className="sm:col-span-2">
+              <span className="font-medium">{venue?.name}</span>
+              <span className="text-ink-muted"> · {clockPlacements[0].label}</span>
+            </p>
+          ) : (
+            <>
+              <label className="text-sm font-medium">
+                Club
+                <select
+                  value={placementId}
+                  onChange={(event) => {
+                    setPlacementId(event.target.value);
+                    setLocationId("");
+                  }}
+                  className={inputClass}
+                >
+                  {clockPlacements.map((item) => (
+                    <option key={item.placementId} value={item.placementId}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                Venue
+                <select
+                  value={venue?.locationId ?? ""}
+                  onChange={(event) => setLocationId(event.target.value)}
+                  className={inputClass}
+                >
+                  {placementVenues.map((item) => (
+                    <option key={item.locationId} value={item.locationId}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           {venue?.qrRequired && !(qr && qr.venueId === venue.locationId) ? (
             <p className="text-sm text-ink-muted sm:col-span-2">
               This venue asks you to scan its QR code to clock in. You can still clock in without it; the club will see
@@ -425,7 +434,7 @@ export function ClockCard({
             type="button"
             disabled={pending || !venue}
             onClick={clockIn}
-            className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60 sm:justify-self-start"
+            className="min-h-12 rounded-full bg-brand px-6 text-base font-semibold text-ink disabled:opacity-60 sm:justify-self-start"
           >
             {pending ? "Clocking in…" : "Clock in"}
           </button>
@@ -449,7 +458,7 @@ export function ClockCard({
                 type="button"
                 disabled={pending}
                 onClick={() => setConsent(!consent.granted)}
-                className="min-h-11 rounded-full border border-line px-4 font-medium text-ink disabled:opacity-60"
+                className={outlineButton}
               >
                 {consent.granted ? "Withdraw consent" : "Allow location check"}
               </button>

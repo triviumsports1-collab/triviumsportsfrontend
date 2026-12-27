@@ -1,23 +1,23 @@
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { VisaSnapshot } from "@/lib/api/types";
+import { expiryBadge, expiryDates } from "@/lib/saas/coach-hours";
+import { formatDate } from "@/lib/saas/time-format";
 
-type Milestone = { label: string; date: string | null };
-
+/** The three dates that run out, and how soon. */
 export function VisaTimeline({ snapshot }: { snapshot: VisaSnapshot | null }) {
-  const items: Milestone[] = [
-    { label: "Status start", date: snapshot?.statusStartsOn ?? null },
-    { label: "Status expiry", date: snapshot?.statusExpiresOn ?? null },
-    { label: "EAD expiry", date: snapshot?.eadExpiresOn ?? null },
-    { label: "Passport expiry", date: snapshot?.passportExpiresOn ?? null },
-  ];
   return (
-    <ol className="relative space-y-4 border-l border-brand pl-6">
-      {items.map((item) => (
-        <li key={item.label}>
-          <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-brand" aria-hidden />
-          <p className="text-sm font-semibold text-ink">{item.label}</p>
-          <p className="text-sm text-ink-muted">{item.date ?? "Not set"}</p>
-        </li>
-      ))}
-    </ol>
+    <section aria-label="Expiry dates">
+      <dl className="grid gap-4 sm:grid-cols-3">
+        {expiryDates(snapshot, new Date().toISOString().slice(0, 10)).map((item) => (
+          <div key={item.key} className="rounded-2xl border border-line bg-white p-4">
+            <dt className="text-sm text-ink-muted">{item.label}</dt>
+            <dd className="mt-1 grid justify-items-start gap-2">
+              <span className="text-lg font-semibold">{item.date ? formatDate(item.date) : "—"}</span>
+              <StatusBadge {...expiryBadge(item.days)} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -20,6 +20,31 @@ export function formatTimeInZone(iso: string, timeZone: string): string {
   }).format(new Date(iso));
 }
 
+/** "Dec 28, 2026" for a calendar day such as "2026-12-28". A day has no time zone, so none can shift it. */
+export function formatDate(day: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "Dec 14 – Dec 27, 2026"; both years when they differ; one date when both days are the same. */
+export function formatDateRange(from: string, to: string): string {
+  if (from === to) return formatDate(from);
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${formatDate(from)} – ${formatDate(to)}`;
+  return `${formatDate(from).replace(/, \d+$/, "")} – ${formatDate(to)}`;
+}
+
+/** "Mon": the weekday an instant falls on at the venue. */
+export function formatWeekdayInZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(iso));
+}
+
+/** "Oct 10, 9:00 AM – 11:30 AM EDT". The zone is said twice only when the clocks change in between. */
+export function formatSpanInZone(startIso: string, endIso: string, timeZone: string): string {
+  const start = formatInZone(startIso, timeZone);
+  const end = formatTimeInZone(endIso, timeZone);
+  const zone = end.slice(end.lastIndexOf(" "));
+  return `${start.endsWith(zone) ? start.slice(0, -zone.length) : start} – ${end}`;
+}
+
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -27,7 +52,7 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-/** "Oct 10, 10:00 PM EDT – 2:00 AM EDT · 4 h" for timed rows; "2026-10-01 → 2026-10-02 · 90 min" otherwise. */
+/** "Oct 10, 10:00 PM – 2:00 AM EDT · 4 h" for timed rows; "Oct 1 – Oct 2, 2026 · 1 h 30 min" otherwise. */
 export function describeHours(row: {
   periodStart: string;
   periodEnd: string;
@@ -39,9 +64,9 @@ export function describeHours(row: {
 }): string {
   if (row.startedAt && row.endedAt && row.timeZone) {
     const breakText = row.breakMinutes ? ` (after ${row.breakMinutes} min break)` : "";
-    return `${formatInZone(row.startedAt, row.timeZone)} – ${formatTimeInZone(row.endedAt, row.timeZone)} · ${formatDuration(row.minutesWorked)}${breakText}`;
+    return `${formatSpanInZone(row.startedAt, row.endedAt, row.timeZone)} · ${formatDuration(row.minutesWorked)}${breakText}`;
   }
-  return `${row.periodStart} → ${row.periodEnd} · ${row.minutesWorked} min`;
+  return `${formatDateRange(row.periodStart, row.periodEnd)} · ${formatDuration(row.minutesWorked)}`;
 }
 
 /** U.S. zones first, then the rest of the IANA region zones. Call on the server. */
