@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { MfaSetup, MfaStatus } from "@/lib/api/types";
 import {
   confirmMfaAction,
@@ -11,10 +12,9 @@ import {
   turnOffMfaAction,
   type ActionResult,
 } from "@/lib/saas/actions";
+import { inputClass, outlineButton, primaryButton } from "@/lib/ui-classes";
 
-const input = "min-h-11 w-full rounded-xl border border-line bg-white px-3 text-ink";
-const primary = "min-h-11 rounded-full bg-brand px-5 font-semibold text-ink disabled:opacity-60";
-const secondary = "min-h-11 rounded-full border border-line px-5 font-medium text-ink disabled:opacity-60";
+const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 /** A person's own two-step sign-in: set up, replace recovery codes, turn off. */
 export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref: string }) {
@@ -74,7 +74,7 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
             {setup.secret.match(/.{1,4}/g)?.join(" ")}
           </p>
         </details>
-        <label className="grid gap-1 font-medium text-ink">
+        <label className="block text-sm font-medium text-ink">
           2. Enter the 6-digit code it shows
           <input
             name="code"
@@ -82,14 +82,14 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={10}
-            className={`${input} font-mono text-lg tracking-wider`}
+            className={`${inputClass} font-mono text-lg tracking-wider`}
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={pending} className={primary}>
+          <button type="submit" disabled={pending} className={primaryButton}>
             {pending ? "Checking…" : "Turn on"}
           </button>
-          <button type="button" disabled={pending} onClick={() => setSetup(null)} className={secondary}>
+          <button type="button" disabled={pending} onClick={() => setSetup(null)} className={outlineButton}>
             Cancel
           </button>
         </div>
@@ -109,15 +109,15 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
         }}
       >
         <ProblemAlert detail={detail} />
-        <p className="text-ink-muted">
+        <p className="text-sm text-ink-muted">
           You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or
           1Password.
         </p>
-        <label className="grid gap-1 font-medium text-ink">
+        <label className="block text-sm font-medium text-ink">
           Confirm your password
-          <input name="password" type="password" required autoComplete="current-password" className={input} />
+          <input name="password" type="password" required autoComplete="current-password" className={inputClass} />
         </label>
-        <button type="submit" disabled={pending} className={`${primary} justify-self-start`}>
+        <button type="submit" disabled={pending} className={`${primaryButton} justify-self-start`}>
           {pending ? "Starting…" : "Set up two-step sign-in"}
         </button>
       </form>
@@ -126,10 +126,12 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
 
   return (
     <div className="grid max-w-md gap-4">
-      <p className="text-ink">
-        <strong>On</strong>
-        {status.enabledAt ? ` since ${status.enabledAt.slice(0, 10)}` : ""}. {status.recoveryCodesLeft} recovery{" "}
-        {status.recoveryCodesLeft === 1 ? "code" : "codes"} left.
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+        <StatusBadge label="On" tone="good" />
+        <span>
+          {status.enabledAt ? `Since ${day.format(new Date(status.enabledAt))}. ` : ""}
+          {status.recoveryCodesLeft} recovery {status.recoveryCodesLeft === 1 ? "code" : "codes"} left.
+        </span>
       </p>
       {status.recoveryCodesLeft <= 3 ? (
         <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-ink">
@@ -156,12 +158,12 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
               ? "Your old recovery codes will stop working."
               : "You will be signed out everywhere and can then set it up on another phone."}
           </p>
-          <label className="grid gap-1 font-medium text-ink">
+          <label className="block text-sm font-medium text-ink">
             Code from your app, or a recovery code
-            <input name="code" required autoFocus autoComplete="one-time-code" maxLength={32} className={`${input} font-mono`} />
+            <input name="code" required autoFocus autoComplete="one-time-code" maxLength={32} className={`${inputClass} font-mono`} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className={primary}>
+            <button type="submit" disabled={pending} className={primaryButton}>
               {pending ? "Checking…" : asking === "codes" ? "Create new codes" : "Turn off"}
             </button>
             <button
@@ -171,7 +173,7 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
                 setAsking(null);
                 setDetail(null);
               }}
-              className={secondary}
+              className={outlineButton}
             >
               Cancel
             </button>
@@ -179,10 +181,10 @@ export function TwoStepPanel({ status, homeHref }: { status: MfaStatus; homeHref
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setAsking("codes")} className={secondary}>
+          <button type="button" onClick={() => setAsking("codes")} className={outlineButton}>
             New recovery codes
           </button>
-          <button type="button" onClick={() => setAsking("off")} className={secondary}>
+          <button type="button" onClick={() => setAsking("off")} className={outlineButton}>
             Turn off or change phone
           </button>
         </div>
@@ -211,7 +213,7 @@ function RecoveryCodes({ codes, homeHref }: { codes: string[]; homeHref: string 
       <a
         href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
         download="trivium-sports-recovery-codes.txt"
-        className={`${secondary} inline-flex items-center justify-self-start`}
+        className={`${outlineButton} justify-self-start`}
       >
         Download
       </a>
@@ -223,7 +225,7 @@ function RecoveryCodes({ codes, homeHref }: { codes: string[]; homeHref: string 
         type="button"
         disabled={!saved}
         onClick={() => window.location.assign(homeHref)}
-        className={`${primary} justify-self-start`}
+        className={`${primaryButton} justify-self-start`}
       >
         Continue
       </button>

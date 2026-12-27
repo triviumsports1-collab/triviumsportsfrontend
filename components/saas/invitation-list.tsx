@@ -94,19 +94,3 @@ export function InvitationList({ rows, clubId, canPlace = false }: { rows: Invit
     </ul>
   );
 }
-
-export function Pages({ page, size, total, href }: { page: number; size: number; total: number; href: (page: number) => string }) {
-  if (total <= size) {
-    return null;
-  }
-  const link = "inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium";
-  return (
-    <nav aria-label="Pages" className="flex items-center gap-3">
-      {page > 0 ? <a className={link} href={href(page - 1)}>Newer</a> : null}
-      <span className="text-sm text-ink-muted">
-        Page {page + 1} of {Math.ceil(total / size)}
-      </span>
-      {(page + 1) * size < total ? <a className={link} href={href(page + 1)}>Older</a> : null}
-    </nav>
-  );
-}

@@ -8,6 +8,7 @@ import { EMPTY_TERM, TermFields } from "@/components/blog/term-fields";
 import { cardClass, outlineButton, primaryButton } from "@/components/blog/ui";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { saveTagAction } from "@/lib/blog/actions";
 import { headline, shortErrors } from "@/lib/blog/field-errors";
 import { offline, type Failure } from "@/lib/blog/result";
@@ -38,7 +39,7 @@ export function TagManager({
             <li key={tag.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="break-words font-medium text-ink">{tag.page.name}</p>
-                <p className="break-all text-sm text-ink-muted">
+                <p className="break-words text-sm text-ink-muted">
                   {tag.path} · {tag.livePosts === 1 ? "1 published post" : `${tag.livePosts} published posts`}
                 </p>
               </div>
@@ -89,6 +90,7 @@ function TagDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [page, setPage] = useState(tag?.page ?? EMPTY_TERM);
   const [picture, setPicture] = useState(firstPicture);
   const [pending, setPending] = useState(false);
@@ -104,6 +106,7 @@ function TagDialog({
       return;
     }
     onClose();
+    toast("Tag saved.");
     router.refresh();
   }
 

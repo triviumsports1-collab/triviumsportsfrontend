@@ -1,14 +1,16 @@
 import { requirePage } from "@/lib/api/server";
 import Link from "next/link";
 import { CommentQueue } from "@/components/blog/comment-queue";
-import { inputClass, labelClass, outlineButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { Pages } from "@/components/saas/invitation-list";
+import { FilterLinks } from "@/components/saas/filter-links";
+import { Pager } from "@/components/saas/pager";
+import { SearchForm } from "@/components/saas/search-form";
 import { pageMetadata } from "@/lib/auth/access";
 import { BLOG_TIME_ZONE, zoneLabel } from "@/lib/blog/format";
-import { blogGet, pageNumber } from "@/lib/blog/server";
+import { blogGet } from "@/lib/blog/server";
 import type { CommentQueue as Queue, CommentStatus } from "@/lib/blog/types";
+import { apiPage, serverSlice } from "@/lib/saas/paging";
 
 export const metadata = pageMetadata("/dashboard/blog/comments");
 
@@ -52,7 +54,7 @@ export default async function BlogCommentsPage({ searchParams }: { searchParams:
     q: raw.q?.trim().slice(0, 100) || undefined,
     postId: raw.postId && ID.test(raw.postId) ? raw.postId : undefined,
   };
-  const params = new URLSearchParams({ status, size: "20", page: String(pageNumber(raw.page)) });
+  const params = new URLSearchParams({ status, size: "20", page: String(apiPage(raw.page)) });
   if (query.q) {
     params.set("q", query.q);
   }
@@ -62,39 +64,20 @@ export default async function BlogCommentsPage({ searchParams }: { searchParams:
   const queue = await blogGet<Queue>(`/comments?${params}`);
   const postTitle = query.postId ? queue.content[0]?.postTitle : undefined;
   return (
-    <DashboardPage title="Blog comments">
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Every comment waits here until someone approves it. Readers only see approved comments. Text with phrases that may not
-        be on the public site cannot be approved until it is changed.
-      </p>
-      <nav aria-label="Comments by status" className="flex flex-wrap gap-1">
-        {TABS.map((tab) => {
-          const active = tab.key === status;
-          const count = queue.counts[tab.key] ?? 0;
-          return (
-            <Link
-              key={tab.key}
-              href={address({ ...query, status: undefined }, { status: tab.key === "PENDING" ? undefined : tab.key })}
-              aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium ${active ? "bg-brand font-semibold text-ink" : "text-ink-muted hover:bg-white hover:text-ink"}`}
-            >
-              {tab.label}
-              <span className={`rounded-full px-2 text-xs ${active ? "bg-white/70" : "bg-white"}`}>{count}</span>
-            </Link>
-          );
-        })}
-      </nav>
-      <form action="/dashboard/blog/comments" className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
-        {query.status ? <input type="hidden" name="status" value={query.status} /> : null}
-        {query.postId ? <input type="hidden" name="postId" value={query.postId} /> : null}
-        <label className={labelClass}>
-          Search names, text or an exact email
-          <input type="search" name="q" defaultValue={query.q} maxLength={100} className={inputClass} />
-        </label>
-        <button type="submit" className={outlineButton}>
-          Search
-        </button>
-      </form>
+    <DashboardPage
+      title="Blog comments"
+      description="Every comment waits here until someone approves it. Readers only see approved comments. Text with phrases that may not be on the public site cannot be approved until it is changed."
+    >
+      <FilterLinks
+        label="Comments by status"
+        links={TABS.map((tab) => ({
+          href: address({ ...query, status: undefined }, { status: tab.key === "PENDING" ? undefined : tab.key }),
+          label: tab.label,
+          count: queue.counts[tab.key] ?? 0,
+          active: tab.key === status,
+        }))}
+      />
+      <SearchForm q={query.q ?? ""} placeholder="Name, words in the comment, or an exact email" keep={{ status: query.status, postId: query.postId }} />
       {query.postId ? (
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink">
           <span>
@@ -119,12 +102,7 @@ export default async function BlogCommentsPage({ searchParams }: { searchParams:
           />
         }
       />
-      <Pages
-        page={queue.page}
-        size={queue.size}
-        total={queue.totalElements}
-        href={(page) => address(query, { page: String(page) })}
-      />
+      <Pager slice={serverSlice(queue)} label="Pages of comments" href={(page) => address(query, { page: String(page) })} />
       <p className="text-sm text-ink-muted">Times are in {zoneLabel(BLOG_TIME_ZONE)}.</p>
     </DashboardPage>
   );

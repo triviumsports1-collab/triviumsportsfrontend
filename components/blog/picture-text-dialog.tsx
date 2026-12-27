@@ -7,6 +7,7 @@ import { MediaImage } from "@/components/blog/media-image";
 import { areaClass, Field, inputClass } from "@/components/blog/ui";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { headline, shortErrors } from "@/lib/blog/field-errors";
 import { offline, type Failure, type Result } from "@/lib/blog/result";
 
@@ -30,6 +31,7 @@ export function PictureTextDialog({
   const ids = useId();
   const [alt, setAlt] = useState(picture.alt ?? "");
   const [caption, setCaption] = useState(picture.caption ?? "");
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
   const errors = shortErrors(problem);
@@ -44,6 +46,7 @@ export function PictureTextDialog({
       return;
     }
     onClose();
+    toast("Picture text saved.");
     router.refresh();
   }
 

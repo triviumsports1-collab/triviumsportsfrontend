@@ -10,6 +10,7 @@ import { EMPTY_TERM, TermFields } from "@/components/blog/term-fields";
 import { areaClass, cardClass, Field, inputClass, outlineButton, Pill, primaryButton } from "@/components/blog/ui";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { saveAuthorAction } from "@/lib/blog/actions";
 import { headline, shortErrors } from "@/lib/blog/field-errors";
 import { offline, type Failure } from "@/lib/blog/result";
@@ -33,9 +34,6 @@ export function AuthorManager({
   const [deleting, setDeleting] = useState<Author | null>(null);
   return (
     <>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        The people readers see as writers. Show only details the person has agreed to publish.
-      </p>
       <button type="button" className={primaryButton} onClick={() => setEditing({ author: null })}>
         New author
       </button>
@@ -115,6 +113,7 @@ function AuthorDialog({
 }) {
   const router = useRouter();
   const ids = useId();
+  const toast = useToast();
   const [page, setPage] = useState(author?.page ?? EMPTY_TERM);
   const [picture, setPicture] = useState(firstPicture);
   const [avatar, setAvatar] = useState(author?.avatar ?? null);
@@ -146,6 +145,7 @@ function AuthorDialog({
       return;
     }
     onClose();
+    toast("Author saved.");
     router.refresh();
   }
 

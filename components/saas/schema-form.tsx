@@ -1,6 +1,7 @@
 "use client";
 
 import type { JsonSchema } from "@/lib/api/types";
+import { inputClass, outlineButton } from "@/lib/ui-classes";
 
 function Field({ name, schema, required }: { name: string; schema: JsonSchema; required: boolean }) {
   const label = schema.title ?? name;
@@ -9,7 +10,7 @@ function Field({ name, schema, required }: { name: string; schema: JsonSchema; r
     return (
       <label className="block text-sm font-medium" htmlFor={id}>
         {label}
-        <select id={id} name={name} required={required} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3">
+        <select id={id} name={name} required={required} className={inputClass}>
           <option value="">Select</option>
           {schema.enum.map((option) => (
             <option key={String(option)} value={String(option)}>
@@ -24,8 +25,8 @@ function Field({ name, schema, required }: { name: string; schema: JsonSchema; r
   return (
     <label className="block text-sm font-medium" htmlFor={id}>
       {label}
-      <input id={id} name={name} required={required} type={inputType} className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" />
-      {schema.description ? <span className="mt-1 block text-xs text-ink-muted">{schema.description}</span> : null}
+      <input id={id} name={name} required={required} type={inputType} className={inputClass} />
+      {schema.description ? <span className="mt-1 block text-sm font-normal text-ink-muted">{schema.description}</span> : null}
     </label>
   );
 }
@@ -39,7 +40,7 @@ export function SchemaForm({ schema }: { schema: JsonSchema }) {
       {Object.entries(properties).map(([name, field]) => (
         <Field key={name} name={name} schema={field} required={required.has(name)} />
       ))}
-      <button type="submit" className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-ink">
+      <button type="submit" className={outlineButton}>
         Preview only
       </button>
     </form>

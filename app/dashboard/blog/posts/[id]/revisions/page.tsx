@@ -5,14 +5,15 @@ import { DocView } from "@/components/blog/doc-view";
 import { RestoreRevision } from "@/components/blog/restore-revision";
 import { cardClass, Notice, outlineButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
-import { Pages } from "@/components/saas/invitation-list";
+import { Pager } from "@/components/saas/pager";
 import { ApiProblemError } from "@/lib/api/problem";
 import type { PageResponse } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
 import { dateTime, STATUS_LABEL } from "@/lib/blog/format";
 import { changedParts } from "@/lib/blog/post-form";
-import { blogGet, pageNumber } from "@/lib/blog/server";
+import { blogGet } from "@/lib/blog/server";
 import type { HistoryEntry, Post, Revision } from "@/lib/blog/types";
+import { apiPage, serverSlice } from "@/lib/saas/paging";
 
 export const metadata = pageMetadata("/dashboard/blog/posts/[id]/revisions");
 
@@ -37,7 +38,7 @@ export default async function RevisionsPage({
   const id = encodeURIComponent((await params).id);
   const query = await searchParams;
   const number = Number.parseInt(query.n ?? "", 10) || null;
-  const page = pageNumber(query.page);
+  const page = apiPage(query.page);
   const [post, list, shown, history] = await Promise.all([
     blogGet<Post>(`/posts/${id}`),
     blogGet<PageResponse<Revision>>(`/posts/${id}/revisions?page=${page}`),
@@ -52,20 +53,22 @@ export default async function RevisionsPage({
   const base = `/dashboard/blog/posts/${id}/revisions`;
   const changed = shown?.post ? changedParts(shown.post, post.post) : [];
   return (
-    <DashboardPage title="Versions">
-      <div className="flex flex-wrap items-center gap-3">
+    <DashboardPage
+      title="Versions"
+      description={post.post.title || "Untitled"}
+      actions={
         <Link href={`/dashboard/blog/posts/${id}`} className={outlineButton}>
           Back to the post
         </Link>
-        <p className="break-words font-medium text-ink">{post.post.title || "Untitled"}</p>
-      </div>
+      }
+    >
       <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="space-y-3">
           <ol className={`divide-y divide-line overflow-hidden ${cardClass}`}>
             {list.content.map((row) => (
               <li key={row.revisionNo}>
                 <Link
-                  href={`${base}?n=${row.revisionNo}&page=${page}`}
+                  href={`${base}?n=${row.revisionNo}&page=${page + 1}`}
                   aria-current={row.revisionNo === number ? "true" : undefined}
                   className={`block px-4 py-3 text-sm hover:bg-canvas ${row.revisionNo === number ? "bg-canvas" : ""}`}
                 >
@@ -80,7 +83,7 @@ export default async function RevisionsPage({
               </li>
             ))}
           </ol>
-          <Pages page={list.page} size={list.size} total={list.totalElements} href={(next) => `${base}?page=${next}`} />
+          <Pager slice={serverSlice(list)} label="Pages of versions" href={(page) => `${base}?page=${page}`} />
         </div>
         {shown?.post ? (
           <section aria-labelledby="shown" className={`space-y-4 p-4 sm:p-6 ${cardClass}`}>

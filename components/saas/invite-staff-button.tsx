@@ -8,8 +8,8 @@ import { ProblemAlert } from "@/components/saas/problem-alert";
 import type { InvitationLink, StaffAccess } from "@/lib/api/types";
 import { inviteStaffAction, type InvitationResult } from "@/lib/saas/invitation-actions";
 import { STAFF_ROLE_LABEL, STAFF_ROLES } from "@/lib/saas/staff-roles";
+import { inputClass, outlineButton, primaryButton } from "@/lib/ui-classes";
 
-const field = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base text-ink";
 const labelClass = "block text-sm font-medium text-ink";
 
 export function InviteStaffButton() {
@@ -19,7 +19,7 @@ export function InviteStaffButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink"
+        className={primaryButton}
       >
         Invite staff
       </button>
@@ -33,7 +33,7 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
   const [access, setAccess] = useState<StaffAccess>("TRIVIUM_OPS");
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<InvitationResult | null>(null);
-  const [done, setDone] = useState<{ email: string; link?: InvitationLink } | null>(null);
+  const [done, setDone] = useState<{ email: string; waiting?: boolean; link?: InvitationLink } | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,14 +51,14 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
       setProblem(result);
       return;
     }
-    setDone({ email, link: result.link });
+    setDone({ email, waiting: result.waiting, link: result.link });
     router.refresh();
   }
 
   return (
     <Modal
       eyebrow="Trivium Sports team"
-      title={done ? (done.link?.inviteUrl ? "Invitation created" : "Waiting for approval") : "Invite staff"}
+      title={done ? (done.waiting ? "Waiting for approval" : "Invitation created") : "Invite staff"}
       onClose={onClose}
     >
       {done?.link ? (
@@ -66,14 +66,14 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
       ) : done ? (
         <div className="mt-4 space-y-4">
           <p role="status" className="break-words rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink">
-            Invitation made for {done.email}. Reload the list to see it.
+            Invitation made for {done.email}. It is in the list of invitations.
           </p>
           <div className="flex justify-end">
             <button
               type="button"
               autoFocus
               onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink"
+              className={primaryButton}
             >
               Done
             </button>
@@ -84,11 +84,11 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
           <ProblemAlert detail={problem?.detail} fieldErrors={problem?.fieldErrors} />
           <label className={labelClass}>
             Work email
-            <input name="email" type="email" required maxLength={255} autoComplete="off" autoCapitalize="none" className={field} />
+            <input name="email" type="email" required maxLength={255} autoComplete="off" autoCapitalize="none" className={inputClass} />
           </label>
           <label className={labelClass}>
             Name (optional)
-            <input name="name" maxLength={128} autoComplete="off" className={field} />
+            <input name="name" maxLength={128} autoComplete="off" className={inputClass} />
           </label>
           <fieldset>
             <legend className={labelClass}>Role</legend>
@@ -117,14 +117,14 @@ function InviteStaffDialog({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium"
+              className={outlineButton}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink disabled:opacity-60"
+              className={primaryButton}
             >
               {pending ? "Sending…" : access === "TRIVIUM_OPS" ? "Send invitation" : "Ask for approval"}
             </button>

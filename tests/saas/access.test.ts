@@ -16,6 +16,7 @@ import {
 } from "@/lib/auth/access";
 import { ROLES } from "@/lib/auth/roles";
 import { findTrail } from "@/lib/auth/trail";
+import { commandsOf } from "@/lib/saas/commands";
 import { ACCESS_MATRIX, MENUS, type MatrixPersona } from "./access-matrix";
 
 const ON: MeFeatures = {
@@ -241,5 +242,16 @@ describe("guards in the source", () => {
     for (const file of [...files("app"), ...files("components")].filter((name) => /\.tsx?$/.test(name))) {
       expect(source(file), file).not.toMatch(/me\.role\s*[!=]==|\.includes\(me\.role\)/);
     }
+  });
+});
+
+describe("page search", () => {
+  it.each(everyone)("%s finds only pages they may open", (name) => {
+    const viewer = PEOPLE[name];
+    const found = commandsOf(mainMenu(viewer), detailPages(viewer), false).map((command) => command.href);
+    expect(found.length).toBeGreaterThan(0);
+    expect(new Set(found).size).toBe(found.length);
+    const open = PAGE_ROUTES.filter((route) => canOpen(viewer, route)) as string[];
+    expect(found.filter((href) => !open.includes(href))).toEqual([]);
   });
 });

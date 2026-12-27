@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/blog/confirm-dialog";
 import { MediaImage } from "@/components/blog/media-image";
 import { PictureTextDialog } from "@/components/blog/picture-text-dialog";
 import { cardClass, outlineButton } from "@/components/blog/ui";
+import { useToast } from "@/components/saas/toast";
 import { UploadButton } from "@/components/blog/upload-button";
 import { deleteMediaAction, updateMediaAction } from "@/lib/blog/actions";
 import { fileSize } from "@/lib/blog/format";
@@ -13,6 +14,7 @@ import type { MediaItem } from "@/lib/blog/types";
 
 export function MediaLibrary({ items, admin }: { items: MediaItem[]; admin: boolean }) {
   const router = useRouter();
+  const toast = useToast();
   const [editing, setEditing] = useState<MediaItem | null>(null);
   const [deleting, setDeleting] = useState<MediaItem | null>(null);
   return (
@@ -64,6 +66,7 @@ export function MediaLibrary({ items, admin }: { items: MediaItem[]; admin: bool
           onClose={() => setDeleting(null)}
           onDone={() => {
             setDeleting(null);
+            toast("Picture deleted.");
             router.refresh();
           }}
         >

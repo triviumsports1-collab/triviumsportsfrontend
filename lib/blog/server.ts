@@ -48,7 +48,3 @@ export function flatCategories(tree: Category[]): { id: string; label: string; p
     ...top.children.map((child) => ({ id: child.id, label: `${top.page.name} › ${child.page.name}`, parent: false })),
   ]);
 }
-
-export function pageNumber(value: string | undefined): number {
-  return Math.max(0, Number.parseInt(value ?? "0", 10) || 0);
-}

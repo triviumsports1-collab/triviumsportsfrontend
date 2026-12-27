@@ -22,6 +22,8 @@ export type Persona = (typeof PERSONAS)[number];
 type Records =
   | "password"
   | "financeSecond"
+  | "superAdminSecond"
+  | "waitingStaff"
   | "waitingCoach"
   | "northClub"
   | "northClubId"
@@ -98,6 +100,7 @@ export function allRoutes(seed: DashboardFixture): string[] {
     `/finance/payouts/${seed.payoutBatchId}`,
     "/admin",
     "/admin/forms",
+    "/admin/forms?form=new",
     "/admin/staff",
     "/blog",
     "/blog/posts/new",

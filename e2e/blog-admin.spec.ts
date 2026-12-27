@@ -84,6 +84,9 @@ test("admin gives access and fills the library, categories, tags and authors", a
   await page.keyboard.press("Enter");
   await expect.poll(order).toBe(before - 1);
   await expect(up).toBeFocused();
+  // The new order is on screen before it is saved. The page is loaded again only once it is.
+  await expect(up).not.toHaveAttribute("aria-disabled", "true");
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect.poll(order).toBe(before - 1);
 

@@ -944,6 +944,7 @@ export type FormDefinition = {
   version: number;
   status: "DRAFT" | "PUBLISHED" | "RETIRED";
   schemaJson: JsonSchema;
+  updatedAt?: string;
 };
 
 export type PayrollRun = {

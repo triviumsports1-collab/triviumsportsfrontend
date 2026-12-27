@@ -17,7 +17,10 @@ export default async function BlogAuthorsPage() {
   ]);
   const pictures = await picturesById(authors.map((author) => author.page.ogMediaId));
   return (
-    <DashboardPage title="Authors">
+    <DashboardPage
+      title="Authors"
+      description="The people readers see as writers. Show only details the person has agreed to publish."
+    >
       <AuthorManager
         authors={authors}
         pictures={pictures}

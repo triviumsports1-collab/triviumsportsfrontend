@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { resetColleagueMfaAction } from "@/lib/saas/actions";
-
-const input = "min-h-11 w-full rounded-xl border border-line bg-white px-3 font-normal text-ink";
+import { inputClass, outlineButton } from "@/lib/ui-classes";
 
 /** Super admin: for a colleague who lost both their phone and their recovery codes. */
 export function ResetTwoStepForm() {
@@ -43,18 +42,18 @@ export function ResetTwoStepForm() {
         Check who is asking by phone or in person first, never by email alone. Until they set it up again, only their
         password protects the account.
       </p>
-      <label className="grid gap-1 font-medium text-ink">
+      <label className="block text-sm font-medium text-ink">
         Their sign-in email
-        <input name="email" type="email" required autoComplete="off" className={input} />
+        <input name="email" type="email" required autoComplete="off" className={inputClass} />
       </label>
-      <label className="grid gap-1 font-medium text-ink">
+      <label className="block text-sm font-medium text-ink">
         Reason, and how you checked who they are
-        <input name="reason" required minLength={5} maxLength={1024} className={input} />
+        <input name="reason" required minLength={5} maxLength={1024} className={inputClass} />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 justify-self-start rounded-full border border-line px-5 font-medium text-ink disabled:opacity-60"
+        className={`${outlineButton} justify-self-start`}
       >
         {pending ? "Resetting…" : "Reset their two-step sign-in"}
       </button>

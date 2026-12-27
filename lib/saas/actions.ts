@@ -274,9 +274,9 @@ export async function saveFormDefinitionAction(input: {
       method: input.id ? "PUT" : "POST",
       body: JSON.stringify({ slug: input.slug, schemaJson: input.schemaJson }),
     });
-    await readJson(response);
+    const form = await readJson<{ id: string }>(response);
     revalidatePath("/dashboard/admin/forms");
-    return { ok: true };
+    return { ok: true, id: form.id };
   } catch (error) {
     return fail(error);
   }

@@ -12,7 +12,10 @@ export default async function BlogCategoriesPage() {
   const tree = await blogGet<Category[]>("/categories");
   const pictures = await picturesById(tree.flatMap((top) => [top, ...top.children]).map((item) => item.page.ogMediaId));
   return (
-    <DashboardPage title="Categories">
+    <DashboardPage
+      title="Categories"
+      description="Every post has one category. A category can have subcategories, one level deep. Drag to change the order, or use the arrows."
+    >
       <CategoryManager tree={tree} pictures={pictures} canUpload={me.features?.blogAdmin === true} />
     </DashboardPage>
   );

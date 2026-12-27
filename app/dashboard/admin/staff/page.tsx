@@ -3,15 +3,18 @@ import { ApproveStaffButton, CancelInvitationButton, RegenerateLinkButton } from
 import { DisableStaffButton } from "@/components/saas/disable-staff-button";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { Pages } from "@/components/saas/invitation-list";
+import { DataTable } from "@/components/saas/data-table";
 import { InviteStaffButton } from "@/components/saas/invite-staff-button";
+import { Pager } from "@/components/saas/pager";
 import { StatusBadge } from "@/components/saas/status-badge";
 import { readJson, requirePage, springFetch } from "@/lib/api/server";
 import type { MfaStatus, PageResponse, StaffAccount, StaffInvitation } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
 import { accountLabel } from "@/lib/auth/roles";
 import { STAFF_ROLE_LABEL } from "@/lib/saas/staff-roles";
+import { apiPage, serverSlice, withQuery } from "@/lib/saas/paging";
 import { invitationBadge, statusBadge } from "@/lib/saas/status";
+import { primaryButton } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/admin/staff");
 
@@ -37,9 +40,16 @@ function when(row: StaffInvitation): string {
   return `Invited ${day.format(new Date(row.createdAt))}`;
 }
 
-function pageNumber(value: string | undefined): number {
-  return Math.max(0, Number.parseInt(value ?? "0", 10) || 0);
-}
+const LIST = "/dashboard/admin/staff";
+/** The two lists on this page turn on their own, so each address keeps the other's page. */
+const listPage = (page: number) => (page > 1 ? page : undefined);
+const ACCOUNT_COLUMNS = [
+  { label: "Person" },
+  { label: "Role" },
+  { label: "Status" },
+  { label: "Since" },
+  { label: "Actions", hidden: true },
+];
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ page?: string; accounts?: string }> }) {
   const me = await requirePage("/dashboard/admin/staff");
@@ -52,7 +62,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </p>
         <Link
           href="/dashboard/security"
-          className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink"
+          className={primaryButton}
         >
           Set up two-step sign-in
         </Link>
@@ -60,8 +70,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     );
   }
   const query = await searchParams;
-  const invitationPage = pageNumber(query.page);
-  const accountPage = pageNumber(query.accounts);
+  const invitationPage = apiPage(query.page);
+  const accountPage = apiPage(query.accounts);
   const [accounts, invitations] = await Promise.all([
     springFetch(`/api/v1/admin/staff-accounts?page=${accountPage}`).then((response) =>
       readJson<PageResponse<StaffAccount>>(response),
@@ -73,40 +83,42 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       : null,
   ]);
   return (
-    <DashboardPage title="Staff">
+    <DashboardPage
+      title="Staff"
+      description="Everyone on the Trivium Sports team, and the people invited to join it."
+      actions={invitations ? <InviteStaffButton /> : null}
+    >
       <section aria-labelledby="accounts" className="space-y-4">
         <h2 id="accounts" className="text-lg font-semibold text-ink">
           Accounts
         </h2>
         <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-          Everyone on the Trivium Sports team. Disable an account as soon as someone leaves or a password may be in the
-          wrong hands.
+          Disable an account as soon as someone leaves or a password may be in the wrong hands.
         </p>
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
+        <DataTable label="Staff accounts" columns={ACCOUNT_COLUMNS}>
           {accounts.content.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-              <div className="min-w-0 max-w-full">
-                <p className="break-words font-medium text-ink">{row.email}</p>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {[accountLabel(row.role), `Since ${day.format(new Date(row.createdAt))}`, row.you ? "You" : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              {row.status === "DISABLED" ? (
+            <tr key={row.id} className="border-t border-line">
+              <td className="px-4 py-3 font-medium text-ink">
+                {row.email}
+                {row.you ? <span className="font-normal text-ink-muted"> (you)</span> : null}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3">{accountLabel(row.role)}</td>
+              <td className="px-4 py-3">
                 <StatusBadge {...statusBadge(row.status)} />
-              ) : null}
-              {row.canDisable ? (
-                <DisableStaffButton id={row.id} email={row.email} superAdmin={row.role === "SUPER_ADMIN"} />
-              ) : null}
-            </li>
+              </td>
+              <td className="whitespace-nowrap px-4 py-3">{day.format(new Date(row.createdAt))}</td>
+              <td className="px-4 py-2 text-right">
+                {row.canDisable ? (
+                  <DisableStaffButton id={row.id} email={row.email} superAdmin={row.role === "SUPER_ADMIN"} />
+                ) : null}
+              </td>
+            </tr>
           ))}
-        </ul>
-        <Pages
-          page={accounts.page}
-          size={accounts.size}
-          total={accounts.totalElements}
-          href={(page) => `/dashboard/admin/staff?accounts=${page}&page=${invitationPage}`}
+        </DataTable>
+        <Pager
+          slice={serverSlice(accounts)}
+          label="Pages of accounts"
+          href={(page) => withQuery(LIST, { accounts: listPage(page), page: listPage(invitationPage + 1) })}
         />
       </section>
       <section aria-labelledby="invitations" className="space-y-4">
@@ -130,7 +142,6 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
         Finance and admin accounts need a second super admin to approve them
         before anything is sent. Links work once, for 24 hours, and are shown to you once to share.
       </p>
-      <InviteStaffButton />
       {list.content.length === 0 ? (
         <EmptyState title="No staff invitations" body="People you invite to the team appear here." />
       ) : (
@@ -166,7 +177,11 @@ function StaffInvitations({ list, accountPage }: { list: PageResponse<StaffInvit
           })}
         </ul>
       )}
-      <Pages page={list.page} size={list.size} total={list.totalElements} href={(page) => `/dashboard/admin/staff?page=${page}&accounts=${accountPage}`} />
+      <Pager
+        slice={serverSlice(list)}
+        label="Pages of invitations"
+        href={(page) => withQuery(LIST, { accounts: listPage(accountPage + 1), page: listPage(page) })}
+      />
     </>
   );
 }

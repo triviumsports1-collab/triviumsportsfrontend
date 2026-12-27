@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import type { CommandPalette } from "@/components/saas/command-palette";
 import { ToastProvider } from "@/components/saas/toast";
 import type { DetailPage, MenuGroup, MenuItem } from "@/lib/auth/access";
 import { SIDEBAR_COOKIE } from "@/lib/auth/cookies";
 import { findTrail, type Crumb } from "@/lib/auth/trail";
+import { commandsOf, type Command } from "@/lib/saas/commands";
+import { mayLeave } from "@/lib/saas/unsaved";
 
 /** Above this many entries the menu folds into its groups, with only the current one open. */
 const LONG_MENU = 24;
@@ -100,6 +103,7 @@ export function AppShell({ email, who, menu, details, security, sidebarClosed, n
               <Icon path="M4 5h16v14H4zM10 5v14" />
             </button>
             <Breadcrumb crumbs={crumbs} club={club} />
+            {menu.length > 0 ? <PageSearch commands={commandsOf(menu, details, security)} club={club} /> : null}
             <AccountMenu email={email} who={who} security={security} />
           </header>
           {notice}
@@ -212,6 +216,65 @@ function Breadcrumb({ crumbs, club }: { crumbs: Crumb[]; club: string | null }) 
         })}
       </ol>
     </nav>
+  );
+}
+
+const never = () => () => undefined;
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** The button and the shortcut (Ctrl+K, or Command+K on a Mac) that open the page search. */
+function PageSearch({ commands, club }: { commands: Command[]; club: string | null }) {
+  const router = useRouter();
+  const [Palette, setPalette] = useState<ComponentType<React.ComponentProps<typeof CommandPalette>> | null>(null);
+  const [open, setOpen] = useState(false);
+  const mac = useSyncExternalStore(never, isMac, () => false);
+
+  function show() {
+    // Loaded now, so pages stay as light as they were. Without a connection nothing opens and the menu still works.
+    void import("@/components/saas/command-palette")
+      .then((module) => {
+        setPalette(() => module.CommandPalette);
+        setOpen(true);
+      })
+      .catch(() => undefined);
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      // Not on top of a question that waits for an answer.
+      if (!document.querySelector("dialog[open]")) show();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function choose(command: Command) {
+    setOpen(false);
+    if (!mayLeave()) return;
+    const href = inClub(command.href, club);
+    if (command.fullLoad) window.location.assign(href);
+    else router.push(href);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Find a page"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={show}
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl text-sm text-ink-muted hover:bg-canvas hover:text-ink md:border md:border-line md:px-3"
+      >
+        <Icon path="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4" />
+        <span className="max-md:hidden">Find a page</span>
+        <kbd className="rounded border border-line bg-canvas px-1.5 font-sans text-xs max-md:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      </button>
+      {open && Palette ? <Palette commands={commands} onChoose={choose} onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
 

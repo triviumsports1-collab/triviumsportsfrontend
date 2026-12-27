@@ -9,6 +9,7 @@ import { EMPTY_TERM, TermFields } from "@/components/blog/term-fields";
 import { Field, inputClass, outlineButton, Pill, primaryButton } from "@/components/blog/ui";
 import { Modal } from "@/components/saas/modal";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { orderCategoriesAction, saveCategoryAction } from "@/lib/blog/actions";
 import { headline, shortErrors } from "@/lib/blog/field-errors";
 import { offline, type Failure } from "@/lib/blog/result";
@@ -51,7 +52,7 @@ export function CategoryManager({ tree, pictures, canUpload }: { tree: Category[
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="break-words font-medium text-ink">{category.page.name}</p>
-        <p className="break-all text-sm text-ink-muted">
+        <p className="break-words text-sm text-ink-muted">
           {category.path} · {category.posts === 1 ? "1 post" : `${category.posts} posts`}
         </p>
       </div>
@@ -91,10 +92,6 @@ export function CategoryManager({ tree, pictures, canUpload }: { tree: Category[
 
   return (
     <>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Every post has one category. A category can have subcategories, one level deep. Drag to change the order, or use the
-        arrows.
-      </p>
       <button type="button" className={primaryButton} onClick={() => setEditing({ category: null, parentId: null })}>
         New category
       </button>
@@ -163,6 +160,7 @@ function CategoryDialog({
   const router = useRouter();
   const parentField = useId();
   const { category } = editing;
+  const toast = useToast();
   const [page, setPage] = useState(category?.page ?? EMPTY_TERM);
   const [picture, setPicture] = useState(firstPicture);
   const [parentId, setParentId] = useState(editing.parentId ?? "");
@@ -185,6 +183,7 @@ function CategoryDialog({
       return;
     }
     onClose();
+    toast("Category saved.");
     router.refresh();
   }
 

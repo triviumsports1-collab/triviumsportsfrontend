@@ -3,9 +3,7 @@
 import { useId, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/saas/actions";
 
-export const inputClass =
-  "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base text-ink aria-invalid:border-red-600 disabled:bg-canvas";
-export const areaClass = `${inputClass} min-h-20 py-2`;
+export { areaClass, inputClass } from "@/lib/ui-classes";
 
 type Control = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 

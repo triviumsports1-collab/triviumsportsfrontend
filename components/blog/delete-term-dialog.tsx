@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/blog/confirm-dialog";
 import { inputClass, labelClass } from "@/components/blog/ui";
+import { useToast } from "@/components/saas/toast";
 import { deleteTermAction } from "@/lib/blog/actions";
 
 /** Deletes a category, tag or author, and first asks where its posts go. */
@@ -26,6 +27,7 @@ export function DeleteTermDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [target, setTarget] = useState("");
   const tag = type === "tags";
   return (
@@ -38,6 +40,7 @@ export function DeleteTermDialog({
       onClose={onClose}
       onDone={() => {
         onClose();
+        toast(tag ? "Tag deleted." : type === "authors" ? "Author deleted." : "Category deleted.");
         router.refresh();
       }}
     >

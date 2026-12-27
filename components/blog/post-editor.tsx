@@ -9,8 +9,9 @@ import { ConflictDialog, PostDialogs } from "@/components/blog/post-dialogs";
 import type { RichEditorHandle } from "@/components/blog/rich-editor";
 import { SeoPanel } from "@/components/blog/seo-panel";
 import { SettingsPanel, type Choice } from "@/components/blog/settings-panel";
-import { cardClass, inputClass, labelClass, Notice, outlineButton, Pill, StatusPill } from "@/components/blog/ui";
+import { cardClass, inputClass, labelClass, Notice, outlineButton } from "@/components/blog/ui";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { StatusBadge } from "@/components/saas/status-badge";
 import {
   autosavePostAction,
   discardAutosaveAction,
@@ -24,6 +25,7 @@ import { readyToSend, samePost, seoOf } from "@/lib/blog/post-form";
 import { offline, type Failure } from "@/lib/blog/result";
 import { guideWarnings, plainText, tabOf, wordCount, type Guide } from "@/lib/blog/seo-hints";
 import type { CheckResult, DocNode, MediaItem, Post, PostInput, SeoInput } from "@/lib/blog/types";
+import { POST_IN_REVIEW, postBadge } from "@/lib/saas/status";
 
 const RichEditor = dynamic(() => import("@/components/blog/rich-editor"), {
   ssr: false,
@@ -407,8 +409,8 @@ function EditorScreen({
       }}
     >
       <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-        {post.deletedAt ? <Pill tone="border-red-200 bg-red-50 text-red-800">In the trash</Pill> : <StatusPill status={post.status} />}
-        {post.reviewRequestedAt && post.status === "DRAFT" ? <Pill>Waiting for review</Pill> : null}
+        <StatusBadge {...postBadge(post.status, post.deletedAt !== null)} />
+        {post.reviewRequestedAt && post.status === "DRAFT" ? <StatusBadge {...POST_IN_REVIEW} /> : null}
         <span className="break-all">{post.path}</span>
         {post.status === "SCHEDULED" && post.scheduledAt ? (
           <span>

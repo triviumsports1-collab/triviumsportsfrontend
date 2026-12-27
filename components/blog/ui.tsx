@@ -1,17 +1,18 @@
-import type { ReactNode } from "react";
-import { STATUS_LABEL } from "@/lib/blog/format";
-import type { PostStatus } from "@/lib/blog/types";
+import { cloneElement, isValidElement, type ReactNode } from "react";
 
-export { outlineButton, primaryButton } from "@/lib/ui-classes";
+export { areaClass, inputClass, outlineButton, primaryButton } from "@/lib/ui-classes";
 
-export const inputClass =
-  "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base text-ink disabled:bg-canvas disabled:text-ink-muted";
-export const areaClass =
-  "mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink disabled:bg-canvas disabled:text-ink-muted";
 export const labelClass = "block text-sm font-medium text-ink";
 export const squareButton =
   "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-base text-ink hover:border-brand disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:border-line";
 export const cardClass = "rounded-2xl border border-line bg-white";
+
+/** Marks a plain input that was refused, and has its message read out with it. */
+function refused(control: ReactNode, note: string): ReactNode {
+  return isValidElement(control) && typeof control.type === "string"
+    ? cloneElement(control as React.ReactElement<React.AriaAttributes>, { "aria-invalid": true, "aria-describedby": note })
+    : control;
+}
 
 /** A label, its control, and the hint or error that belongs to it. `id` is the control's id. */
 export function Field({
@@ -32,7 +33,7 @@ export function Field({
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {children}
+      {error ? refused(children, `${id}-note`) : children}
       {error ? (
         <p id={`${id}-note`} className="mt-1 text-sm text-red-800">
           {error}
@@ -46,17 +47,7 @@ export function Field({
   );
 }
 
-const STATUS_TONE: Record<PostStatus, string> = {
-  DRAFT: "border-line bg-canvas text-ink",
-  SCHEDULED: "border-amber-300 bg-amber-50 text-amber-900",
-  PUBLISHED: "border-brand bg-brand/15 text-ink",
-  ARCHIVED: "border-line bg-white text-ink-muted",
-};
-
-export function StatusPill({ status }: { status: PostStatus }) {
-  return <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
-}
-
+/** A short remark next to a name. A status uses StatusBadge. */
 export function Pill({ tone = "border-line bg-canvas text-ink", children }: { tone?: string; children: ReactNode }) {
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${tone}`}>

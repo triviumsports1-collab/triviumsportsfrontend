@@ -12,6 +12,8 @@ import type {
   RateCardVersionStatus,
   ReadinessStatus,
 } from "@/lib/api/types";
+import { STATUS_LABEL as POST_STATUS_TEXT } from "@/lib/blog/format";
+import type { PostStatus } from "@/lib/blog/types";
 import { statusLabel } from "@/lib/saas/labels";
 import { PAYMENT_STATUS_TEXT, type InvoiceTone } from "@/lib/saas/payment-text";
 import { BATCH_STATUS_TEXT, lineStatusText } from "@/lib/saas/payout-text";
@@ -193,6 +195,15 @@ const PERIOD_TONE: Record<PayPeriodStatus, Tone> = { OPEN: "active", CLOSED: "wa
 export function periodBadge(status: PayPeriodStatus): Badge {
   return { label: statusLabel(status), tone: PERIOD_TONE[status] };
 }
+
+const POST_TONE: Record<PostStatus, Tone> = { DRAFT: "active", SCHEDULED: "waiting", PUBLISHED: "good", ARCHIVED: "quiet" };
+
+/** A blog post. In the trash it no longer matters what it was. */
+export function postBadge(status: PostStatus, deleted = false): Badge {
+  return deleted ? { label: "In the trash", tone: "quiet" } : { label: POST_STATUS_TEXT[status], tone: POST_TONE[status] };
+}
+
+export const POST_IN_REVIEW: Badge = { label: "Waiting for review", tone: "waiting" };
 
 /** `clubInvoiceState` picks the words; this only says how they look. */
 export const INVOICE_TONE: Record<InvoiceTone, Tone> = {

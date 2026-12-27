@@ -84,7 +84,7 @@ type Page = Rule & {
   /** Its name in the menu, the breadcrumb and the browser tab. */
   menu?: string;
   /** Name and parent of a page that is not in the menu but reached from another page. */
-  detail?: { name: string; of: string };
+  detail?: { name: string; of: string; /** Offered by itself in the page search. */ quick?: true };
   /** Heading it sits under in the menu. */
   group?: string;
   /** Its name and heading for people whose menu already has another "Home". */
@@ -156,7 +156,7 @@ const PAGES = {
   "/dashboard/ops/jobs": { area: "ops", roles: OPS, menu: "Jobs", group: "Hiring" },
   "/dashboard/ops/jobs/new": {
     area: "ops", roles: OPS,
-    detail: { name: "New job", of: "/dashboard/ops/jobs" },
+    detail: { name: "New job", of: "/dashboard/ops/jobs", quick: true },
   },
   "/dashboard/ops/leads": { area: "ops", roles: OPS, menu: "Leads", group: "Hiring" },
   "/dashboard/ops/players": { area: "ops", roles: OPS, menu: "Players", group: "Hiring" },
@@ -251,7 +251,7 @@ const PAGES = {
   "/dashboard/blog": { area: "blog", roles: ROLES, right: "blogWrite", menu: "Posts", group: "Blog" },
   "/dashboard/blog/posts/new": {
     area: "blog", roles: ROLES, right: "blogWrite",
-    detail: { name: "New post", of: "/dashboard/blog" },
+    detail: { name: "New post", of: "/dashboard/blog", quick: true },
   },
   "/dashboard/blog/posts/[id]": {
     area: "blog", roles: ROLES, right: "blogWrite",
@@ -338,7 +338,7 @@ export function needsFullLoad(address: string): boolean {
 export type MenuItem = { href: string; label: string; fullLoad?: boolean };
 export type MenuGroup = { label: string | null; items: MenuItem[] };
 /** A page reached from another one. `route` may hold `[id]` parts. */
-export type DetailPage = { route: string; label: string; parent: string };
+export type DetailPage = { route: string; label: string; parent: string; quick?: true };
 
 /** Every page the person can use now, grouped and in order. The areas they have follow one another. */
 export function mainMenu(viewer: Viewer): MenuGroup[] {
@@ -363,7 +363,9 @@ export function mainMenu(viewer: Viewer): MenuGroup[] {
 export function detailPages(viewer: Viewer): DetailPage[] {
   return PAGE_ROUTES.flatMap((route) => {
     const { detail }: Page = PAGES[route];
-    return detail && canOpen(viewer, route) ? [{ route, label: detail.name, parent: detail.of }] : [];
+    if (!detail || !canOpen(viewer, route)) return [];
+    const page: DetailPage = { route, label: detail.name, parent: detail.of };
+    return [detail.quick ? { ...page, quick: true } : page];
   });
 }
 

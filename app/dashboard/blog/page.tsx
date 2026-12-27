@@ -1,14 +1,18 @@
 import { requirePage } from "@/lib/api/server";
 import Link from "next/link";
-import { inputClass, labelClass, outlineButton, Pill, primaryButton, StatusPill } from "@/components/blog/ui";
+import { inputClass, labelClass, outlineButton, primaryButton } from "@/components/blog/ui";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { EmptyState } from "@/components/saas/empty-state";
-import { Pages } from "@/components/saas/invitation-list";
+import { FilterLinks } from "@/components/saas/filter-links";
+import { Pager } from "@/components/saas/pager";
+import { StatusBadge } from "@/components/saas/status-badge";
 import type { PageResponse } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
 import { BLOG_TIME_ZONE, dateTime, zoneLabel } from "@/lib/blog/format";
-import { blogGet, flatCategories, pageNumber } from "@/lib/blog/server";
+import { blogGet, flatCategories } from "@/lib/blog/server";
 import type { Author, Category, PostSummary } from "@/lib/blog/types";
+import { apiPage, serverSlice } from "@/lib/saas/paging";
+import { POST_IN_REVIEW, postBadge } from "@/lib/saas/status";
 
 export const metadata = pageMetadata("/dashboard/blog");
 
@@ -57,7 +61,7 @@ export default async function BlogPostsPage({ searchParams }: { searchParams: Pr
     category: raw.category,
     author: raw.author,
   };
-  const params = new URLSearchParams({ size: "20", page: String(pageNumber(raw.page)) });
+  const params = new URLSearchParams({ size: "20", page: String(apiPage(raw.page)) });
   for (const [key, value] of Object.entries(query)) {
     if (value) {
       params.set(key, value);
@@ -70,27 +74,22 @@ export default async function BlogPostsPage({ searchParams }: { searchParams: Pr
   ]);
   const filtered = Boolean(query.status || query.q || query.category || query.author);
   return (
-    <DashboardPage title="Blog posts">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Posts by status" className="flex flex-wrap gap-1">
-          {FILTERS.map((filter) => {
-            const active = (query.status ?? "") === filter.key;
-            return (
-              <Link
-                key={filter.key}
-                href={address(query, { status: filter.key })}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${active ? "bg-brand font-semibold text-ink" : "text-ink-muted hover:bg-white hover:text-ink"}`}
-              >
-                {filter.label}
-              </Link>
-            );
-          })}
-        </nav>
+    <DashboardPage
+      title="Blog posts"
+      actions={
         <Link href="/dashboard/blog/posts/new" className={primaryButton}>
           New post
         </Link>
-      </div>
+      }
+    >
+      <FilterLinks
+        label="Posts by status"
+        links={FILTERS.map((filter) => ({
+          href: address(query, { status: filter.key }),
+          label: filter.label,
+          active: (query.status ?? "") === filter.key,
+        }))}
+      />
       <form action="/dashboard/blog" className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
         {query.status ? <input type="hidden" name="status" value={query.status} /> : null}
         <label className={labelClass}>
@@ -147,19 +146,14 @@ export default async function BlogPostsPage({ searchParams }: { searchParams: Pr
                 {post.scheduleError ? <p className="text-sm text-red-800">It did not go out: {post.scheduleError}</p> : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {post.reviewRequestedAt && post.status === "DRAFT" ? <Pill>Waiting for review</Pill> : null}
-                <StatusPill status={post.status} />
+                {post.reviewRequestedAt && post.status === "DRAFT" && !post.deletedAt ? <StatusBadge {...POST_IN_REVIEW} /> : null}
+                <StatusBadge {...postBadge(post.status, post.deletedAt !== null)} />
               </div>
             </li>
           ))}
         </ul>
       )}
-      <Pages
-        page={posts.page}
-        size={posts.size}
-        total={posts.totalElements}
-        href={(page) => address(query, { page: String(page) })}
-      />
+      <Pager slice={serverSlice(posts)} label="Pages of posts" href={(page) => address(query, { page: String(page) })} />
       <p className="text-sm text-ink-muted">Times are in {zoneLabel(BLOG_TIME_ZONE)}.</p>
     </DashboardPage>
   );

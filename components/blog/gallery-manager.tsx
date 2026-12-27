@@ -9,6 +9,7 @@ import { PictureTextDialog } from "@/components/blog/picture-text-dialog";
 import { SortableList } from "@/components/blog/sortable-list";
 import { outlineButton, primaryButton } from "@/components/blog/ui";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import { addToGalleryAction, orderGalleryAction, removeFromGalleryAction, updateGalleryAction } from "@/lib/blog/actions";
 import { headline } from "@/lib/blog/field-errors";
 import { offline } from "@/lib/blog/result";
@@ -16,6 +17,7 @@ import type { GalleryItem, MediaItem } from "@/lib/blog/types";
 
 export function GalleryManager({ items }: { items: GalleryItem[] }) {
   const router = useRouter();
+  const toast = useToast();
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [removing, setRemoving] = useState<GalleryItem | null>(null);
@@ -36,6 +38,8 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
     }
     setProblems(failed);
     setBusy(false);
+    const added = pictures.length - failed.length;
+    if (added > 0) toast(added === 1 ? "1 picture added." : `${added} pictures added.`);
     router.refresh();
   }
 
@@ -51,10 +55,6 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
 
   return (
     <>
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Pictures for the gallery page, in the order visitors will see them. The page is not public yet. Only add pictures we may
-        publish; for anyone under 18, a parent or guardian has to agree.
-      </p>
       <button type="button" className={primaryButton} disabled={busy} onClick={() => setPicking(true)}>
         Add pictures
       </button>
@@ -107,6 +107,7 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
           onClose={() => setRemoving(null)}
           onDone={() => {
             setRemoving(null);
+            toast("Picture removed from the gallery.");
             router.refresh();
           }}
         >
