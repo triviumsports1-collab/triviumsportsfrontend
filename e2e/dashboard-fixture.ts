@@ -36,6 +36,7 @@ type Records =
   | "draftTimesheetId"
   | "jobId"
   | "leadId"
+  | "unreadableLeadId"
   | "applicationId"
   | "payoutBatchId"
   | "closedPeriodId";

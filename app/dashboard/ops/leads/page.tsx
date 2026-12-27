@@ -108,7 +108,8 @@ export default async function OpsLeadsPage({
   const clubs = organizations?.ok ? organizations.data.map(({ id, name }) => ({ id, name })) : [];
   const slice = leads.ok ? serverSlice(leads.data) : null;
   const page = slice && slice.page > 1 ? slice.page : undefined;
-  const actions = (lead: OpsLead) => (
+  // Without its answers a lead has no name or email, so it cannot be hired or invited.
+  const actions = (lead: OpsLead) => lead.readable === false ? null : (
     <div className="flex flex-wrap gap-2">
       <ConvertLeadButton leadId={lead.id} leadName={lead.displayName || "this lead"} jobs={jobs} />
       {invitations ? <LeadInvite lead={lead} clubs={clubs} /> : null}
@@ -156,6 +157,12 @@ export default async function OpsLeadsPage({
             </div>
             {actions(selected.data)}
           </div>
+          {selected.data.readable === false ? (
+            <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-ink">
+              The answers of this lead are stored but cannot be read. Nothing was deleted. Ask a developer to check the encryption key,
+              and quote the lead ID {selected.data.id}.
+            </p>
+          ) : null}
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             {Object.entries(selected.data.payload ?? {}).map(([key, value]) => (
               <div key={key} className="min-w-0">
@@ -192,7 +199,7 @@ export default async function OpsLeadsPage({
                 </td>
                 {audience ? null : <td className="px-4 py-2 text-ink-muted">{audienceName(row.audience)}</td>}
                 <td className="px-4 py-2">
-                  {row.email ?? "No email"}
+                  {row.readable === false ? "Cannot be read" : (row.email ?? "No email")}
                   {row.phone ? <span className="block text-ink-muted">{row.phone}</span> : null}
                 </td>
                 <td className="px-4 py-2">

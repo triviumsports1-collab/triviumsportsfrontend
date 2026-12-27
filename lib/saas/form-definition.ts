@@ -16,7 +16,7 @@ export function isInternalForm(slug: string): boolean {
   return slug.startsWith("internal-");
 }
 
-/** The API writes its own version of these over the published one each time it starts (FormIntakeSeeder). */
+/** The public pages ask fixed questions for these (intake-form, contact-form); the API accepts what the published version lists. */
 const BUILT_IN = ["coach-intake", "club-intake", "player-intake", "contact"];
 
 export function isBuiltInForm(slug: string): boolean {

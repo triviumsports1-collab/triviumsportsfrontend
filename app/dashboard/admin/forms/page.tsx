@@ -126,8 +126,9 @@ function OneForm({ forms, wanted }: { forms: FormDefinition[]; wanted: string })
       ) : null}
       {form && isBuiltInForm(form.slug) ? (
         <p className="max-w-3xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-ink">
-          The server puts its built-in version of this form back each time it restarts, so a change published here lasts only until
-          then. A developer can change it for good.
+          The public page for this form asks fixed questions, and publishing here does not change them. It changes which answers are
+          accepted: answers to a question you remove are no longer saved, and if you require a question the page does not ask, nobody
+          can send the form. A developer has to change the page itself.
         </p>
       ) : null}
       <FormEditor key={form ? `${form.id}-${form.status}` : "new"} form={form} liveVersion={live?.version ?? null} />

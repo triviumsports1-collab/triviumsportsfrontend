@@ -1,3 +1,4 @@
+import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { type Page, expect } from "@playwright/test";
 
@@ -52,4 +53,16 @@ export function testPicture(width: number, height: number, shade: number, stamp:
     chunk("IDAT", deflateSync(rows)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+const AXE = path.join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
+
+/** What axe finds wrong on the page, one line per rule. */
+export async function axe(page: Page): Promise<string[]> {
+  await page.addScriptTag({ path: AXE });
+  return page.evaluate(async () => {
+    type Result = { violations: { id: string; nodes: { target: unknown[] }[] }[] };
+    const { axe } = window as unknown as { axe: { run: (context: Document) => Promise<Result> } };
+    return (await axe.run(document)).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  });
 }

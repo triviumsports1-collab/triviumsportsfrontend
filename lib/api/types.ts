@@ -590,6 +590,8 @@ export type OpsLead = {
   phone: string | null;
   createdAt: string;
   payload: Record<string, unknown>;
+  /** False when the stored answers cannot be decrypted. An older API does not send it. */
+  readable?: boolean;
 };
 
 export type ApplicationStage =

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureFile, readFixture, type DashboardFixture } from "./dashboard-fixture";
-import { signIn } from "./helpers";
+import { axe, signIn } from "./helpers";
 
 /**
  * A Trivium operations day, on the local dashboard test server (docs/runbooks.md, "Dashboard browser tests"). Start
@@ -96,6 +96,18 @@ test.describe("operations", () => {
     await expect(page.getByRole("region", { name: "Leads" }).getByRole("row", { name: new RegExp(`Lee Lead ${seed.northClub.split(" ").pop()}`) }).getByText("Closed")).toBeVisible();
     await lead.getByRole("link", { name: "Close" }).click();
     await expect(lead).toBeHidden();
+  });
+
+  test("a lead that cannot be read is marked, and the others stay visible", async ({ page }) => {
+    await page.goto(`/dashboard/ops/leads?audience=PLAYER&leadId=${seed.unreadableLeadId}`);
+    const lead = page.getByRole("region", { name: "Unreadable lead" });
+    await expect(lead).toContainText("cannot be read. Nothing was deleted.");
+    await expect(lead).toContainText(seed.unreadableLeadId);
+    await expect(lead.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Leads" }).getByRole("row", { name: /Jordan Serve/ }).first()).toBeVisible();
+    await lead.getByLabel("Status").selectOption("REVIEWING");
+    await expect(page.getByRole("region", { name: "Leads" }).getByRole("row", { name: /Cannot be read.*Reviewing/ }).first()).toBeVisible();
+    expect(await axe(page)).toEqual([]);
   });
 
   test("a job can be saved unpublished, and publishing says what it does", async ({ page }) => {

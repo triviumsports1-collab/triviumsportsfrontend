@@ -1,25 +1,13 @@
 import { createHmac } from "node:crypto";
-import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { MENUS } from "../tests/saas/access-matrix";
 import { fixtureFile, readFixture, type Persona } from "./dashboard-fixture";
-import { signIn } from "./helpers";
+import { axe, signIn } from "./helpers";
 
 /**
  * The page search, forms, staff, security and player home. E2E_DASHBOARD_FIXTURE=... npx playwright test dashboard-admin
  * Needs freshly started data: it turns on two-step sign-in for the second super admin.
  */
-const AXE = path.join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
-
-async function axe(page: Page): Promise<string[]> {
-  await page.addScriptTag({ path: AXE });
-  return page.evaluate(async () => {
-    type Result = { violations: { id: string; nodes: { target: unknown[] }[] }[] };
-    const { axe } = window as unknown as { axe: { run: (context: Document) => Promise<Result> } };
-    return (await axe.run(document)).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
-  });
-}
-
 const palette = (page: Page) => page.getByRole("dialog", { name: "Find a page" });
 const toast = (page: Page, text: string) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
 
@@ -145,6 +133,13 @@ test.describe("administration and page search", () => {
     await expect(rows.filter({ hasText: "Published" })).toHaveCount(1);
     await expect(rows.filter({ hasText: "Draft" })).toHaveCount(1);
     expect(asked).toHaveLength(2);
+
+    // The new version takes the place of the live one.
+    await rows.filter({ hasText: "Draft" }).getByRole("link").first().click();
+    await page.getByRole("button", { name: `Publish: ${slug}, version 2` }).click();
+    await expect(page.getByRole("dialog")).toContainText("It replaces version 1");
+    await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+    await toast(page, "Version 2 is published.");
   });
 
   test("a super admin turns on two-step sign-in, invites staff and disables an account", async ({ page }) => {
@@ -181,6 +176,18 @@ test.describe("administration and page search", () => {
     await expect(invitation.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
 
     const row = page.getByRole("row").filter({ hasText: seed.waitingStaff });
+    // On a database with many staff the account can be on a later page.
+    const next = page.getByRole("navigation", { name: "Pages of accounts" }).getByRole("link", { name: "Next" });
+    let shown = 1;
+    const findRow = async () => {
+      while ((await row.count()) === 0 && (await next.count()) > 0) {
+        await next.click();
+        shown += 1;
+        await expect(page).toHaveURL(new RegExp(`accounts=${shown}`));
+        await page.waitForLoadState("networkidle");
+      }
+    };
+    await findRow();
     await expect(row).toContainText("Active");
     await row.getByRole("button", { name: `Disable account: ${seed.waitingStaff}` }).click();
     const ask = page.getByRole("dialog", { name: "Disable this account?" });
@@ -191,14 +198,9 @@ test.describe("administration and page search", () => {
     await ask.getByLabel("Reason").fill("Left the team");
     await ask.getByRole("button", { name: "Disable account" }).click();
     await toast(page, "Account disabled.");
-    // Disabled accounts come last, so on a database with many staff this one is now on a later page.
-    const next = page.getByRole("navigation", { name: "Pages of accounts" }).getByRole("link", { name: "Next" });
+    // Disabled accounts come last, so it may have moved to a later page.
     await expect(row.filter({ hasText: "Active" })).toHaveCount(0);
-    for (let turn = 2; (await row.count()) === 0 && (await next.count()) > 0; turn++) {
-      await next.click();
-      await expect(page).toHaveURL(new RegExp(`accounts=${turn}`));
-      await page.waitForLoadState("networkidle");
-    }
+    await findRow();
     await expect(row).toContainText("Disabled");
     await expect(row.getByRole("button")).toHaveCount(0);
   });
