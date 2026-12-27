@@ -2,45 +2,26 @@
 
 import { useState } from "react";
 import { AnswerTriviumForm, ClubReplyForm } from "@/components/saas/club-reply-form";
+import { ConfirmDialog } from "@/components/saas/confirm-dialog";
 import { FlagBadges } from "@/components/saas/flag-badges";
+import { ProblemAlert } from "@/components/saas/problem-alert";
 import { ReviewThread } from "@/components/saas/review-thread";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { TimesheetReview } from "@/components/saas/timesheet-review";
-import { bulkApproveTimesheetsAction } from "@/lib/saas/actions";
+import { useToast } from "@/components/saas/toast";
 import type { Timesheet } from "@/lib/api/types";
+import { bulkApproveTimesheetsAction } from "@/lib/saas/actions";
+import { bulkApprovable, clubDecides, clubHoursBadge, describeSelection, isAnswered, isFlagged } from "@/lib/saas/club-hours";
+import { personLabel } from "@/lib/saas/labels";
+import { needsClubReply, waitsForCoach } from "@/lib/saas/review-thread";
 import { describeHours } from "@/lib/saas/time-format";
-import { statusLabel } from "@/lib/saas/labels";
-import { coachAnswered, needsClubReply, waitsForCoach } from "@/lib/saas/review-thread";
+import { primaryButton } from "@/lib/ui-classes";
 
-function coachLabel(row: Timesheet): string {
-  return row.coachDisplayName?.trim() || "Coach without a profile name";
-}
-
-function isFlagged(row: Timesheet): boolean {
-  return (row.flags?.length ?? 0) > 0;
-}
-
-/** Resubmitted with an answer: read it before approving, so never part of a bulk approval. */
-function isAnswered(row: Timesheet): boolean {
-  return row.status === "SUBMITTED" && (row.reviewThread ?? []).some((event) => event.kind === "REPLY" && event.side !== "TRIVIUM");
-}
-
-/** Trivium looks at the entry next: the club answered, or Trivium took its question back. */
-function withTrivium(row: Timesheet): boolean {
-  return row.turn === "TRIVIUM";
-}
-
-function statusText(row: Timesheet): string {
-  if (needsClubReply(row)) return coachAnswered(row) ? "The coach answered you" : "Sent back by Trivium";
-  if (waitsForCoach(row)) return "Waiting for the coach's answer";
-  if (withTrivium(row)) {
-    return row.reviewThread?.at(-1)?.side === "CLUB" ? "Your club answered, waiting for Trivium" : "With Trivium";
-  }
-  return isAnswered(row) ? "Answered, waiting for approval" : statusLabel(row.status);
-}
+const coachLabel = (row: Timesheet) => personLabel(row.coachDisplayName, null, "Coach without a profile name");
 
 /**
- * Club review list: per-row approve / send back, plus approve-selected for submitted rows.
- * Flagged rows are approved one at a time, after the reviewer confirms they checked the flags.
+ * Club review list: approve or send back one by one, or approve several at once. Flagged and answered entries are
+ * approved one at a time, after the reviewer has read them.
  */
 export function ClubHoursList({
   organizationId,
@@ -53,143 +34,137 @@ export function ClubHoursList({
   venueNames: Record<string, string>;
   queries?: boolean;
 }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useToast();
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const submitted = rows.filter((row) => row.status === "SUBMITTED" && !isFlagged(row) && !isAnswered(row) && !withTrivium(row));
-  const answeredWaiting = rows.filter((row) => isAnswered(row) && !isFlagged(row) && !withTrivium(row)).length;
-  const flaggedWaiting = rows.filter((row) => row.status === "SUBMITTED" && isFlagged(row) && !withTrivium(row)).length;
-  const allSelected = submitted.length > 0 && submitted.every((row) => selected.has(row.id));
+  const together = rows.filter(bulkApprovable);
+  // Entries that were approved or changed meanwhile drop out by themselves.
+  const selected = together.filter((row) => ticked.has(row.id));
+  const alone = rows.filter((row) => clubDecides(row) && !bulkApprovable(row));
+  const flagged = alone.filter(isFlagged).length;
+  const answered = alone.filter((row) => isAnswered(row) && !isFlagged(row)).length;
+  const bulk = together.length > 1;
 
   function toggle(id: string) {
-    setSelected((current) => {
+    setTicked((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }
 
   async function approveSelected() {
-    const items = submitted
-      .filter((row) => selected.has(row.id))
-      .map((row) => ({ id: row.id, version: row.version }));
-    if (items.length === 0) return;
-    setPending(true);
-    setMessage(null);
     setErrors([]);
-    const result = await bulkApproveTimesheetsAction(organizationId, items);
-    setPending(false);
-    if (!result.ok) {
-      setErrors([result.problem?.detail ?? "Could not approve the selected entries"]);
-      return;
-    }
-    setSelected(new Set());
-    setMessage(
-      `${result.approved ?? 0} approved${result.failed ? `, ${result.failed} not approved` : ""}.`,
+    const result = await bulkApproveTimesheetsAction(
+      organizationId,
+      selected.map((row) => ({ id: row.id, version: row.version })),
     );
+    if (!result.ok) return <ProblemAlert detail={result.problem?.detail ?? "Could not approve the selected entries"} />;
+    setTicked(new Set());
+    setConfirming(false);
     setErrors(result.errors ?? []);
+    if (result.approved) toast(`${result.approved} approved.`);
+    return null;
   }
 
   return (
     <div className="grid gap-3">
-      {submitted.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+      {bulk ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white px-4 py-3">
+          <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
             <input
               type="checkbox"
-              checked={allSelected}
-              onChange={() =>
-                setSelected(allSelected ? new Set() : new Set(submitted.map((row) => row.id)))
-              }
+              className="size-5"
+              checked={selected.length === together.length}
+              onChange={() => setTicked(selected.length === together.length ? new Set() : new Set(together.map((row) => row.id)))}
             />
-            Select all submitted on this page
+            Select all without flags on this page ({together.length})
           </label>
-          <button
-            type="button"
-            disabled={pending || selected.size === 0}
-            onClick={approveSelected}
-            className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-ink disabled:opacity-60"
-          >
-            {pending ? "Approving…" : `Approve selected (${selected.size})`}
+          <button type="button" disabled={selected.length === 0} onClick={() => setConfirming(true)} className={primaryButton}>
+            Approve selected ({selected.length})
           </button>
-          {answeredWaiting > 0 ? (
+          {flagged + answered > 0 ? (
             <p className="w-full text-sm text-ink-muted">
-              {answeredWaiting} answered {answeredWaiting === 1 ? "entry is" : "entries are"} not included. Read the answer,
-              then approve below.
-            </p>
-          ) : null}
-          {flaggedWaiting > 0 ? (
-            <p className="w-full text-sm text-ink-muted">
-              {flaggedWaiting} flagged {flaggedWaiting === 1 ? "entry is" : "entries are"} not included. Review
-              {flaggedWaiting === 1 ? " it" : " them"} one at a time below.
+              {[flagged > 0 ? `${flagged} flagged` : null, answered > 0 ? `${answered} answered` : null].filter(Boolean).join(" and ")}{" "}
+              {flagged + answered === 1 ? "entry is" : "entries are"} not included. Read and approve{" "}
+              {flagged + answered === 1 ? "it" : "them"} one at a time below.
             </p>
           ) : null}
         </div>
       ) : null}
-      {message ? (
-        <p role="status" className="text-sm text-ink">
-          {message}
-        </p>
-      ) : null}
       {errors.length > 0 ? (
-        <ul role="alert" className="list-disc rounded-xl border border-red-200 bg-red-50 py-3 pl-8 pr-4 text-sm text-red-800">
-          {errors.map((error, index) => (
-            <li key={`${index}-${error}`}>{error}</li>
-          ))}
-        </ul>
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p className="font-semibold">
+            {errors.length} {errors.length === 1 ? "entry was" : "entries were"} not approved:
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {errors.map((error, index) => (
+              <li key={`${index}-${error}`}>{error}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-        {rows.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-start gap-3">
-              {row.status === "SUBMITTED" && !isFlagged(row) && !isAnswered(row) && !withTrivium(row) && submitted.length > 1 ? (
-                <input
-                  type="checkbox"
-                  aria-label={`Select hours for ${coachLabel(row)}`}
-                  checked={selected.has(row.id)}
-                  onChange={() => toggle(row.id)}
-                  className="mt-1 size-5"
-                />
-              ) : null}
-              <div>
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  {coachLabel(row)}
-                  {needsClubReply(row) ? (
-                    <span className="rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-ink">Needs your reply</span>
-                  ) : null}
-                </p>
-                <p className="text-sm">{describeHours(row)}</p>
-                <p className="text-sm text-ink-muted">
-                  {statusText(row)}
-                  {row.locationId && venueNames[row.locationId] ? ` · ${venueNames[row.locationId]}` : ""}
-                  {row.placementId ? "" : " · no placement linked"}
-                </p>
-                <FlagBadges flags={row.flags} />
-                {row.reviewMode === "ON_BEHALF" && row.reviewNote ? (
-                  <p className="text-sm text-ink-muted">
-                    {row.status === "REJECTED" ? "Trivium's decision" : "Approved by Trivium on your behalf"}: {row.reviewNote}
+      <ul aria-label="Hours" className="divide-y divide-line rounded-2xl border border-line bg-white">
+        {rows.map((row) => {
+          const place = [row.locationId ? venueNames[row.locationId] : null, row.placementId ? null : "No placement linked"]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-4">
+              <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+                {bulk && bulkApprovable(row) ? (
+                  <label className="-m-3 flex size-11 shrink-0 items-center justify-center">
+                    <span className="sr-only">
+                      Select {coachLabel(row)}, {describeHours(row)}
+                    </span>
+                    <input type="checkbox" checked={ticked.has(row.id)} onChange={() => toggle(row.id)} className="size-5" />
+                  </label>
+                ) : null}
+                <div className="grid min-w-0 gap-1">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    {coachLabel(row)}
+                    <StatusBadge {...clubHoursBadge(row)} />
                   </p>
-                ) : null}
-                {row.status === "DISPUTED" && row.disputeReason ? (
-                  <p className="text-sm text-ink-muted">Coach disputes: {row.disputeReason}</p>
-                ) : null}
-                {row.notes ? <p className="text-sm text-ink-muted">{row.notes}</p> : null}
+                  <p className="text-sm">{describeHours(row)}</p>
+                  {place ? <p className="text-sm text-ink-muted">{place}</p> : null}
+                  <FlagBadges flags={row.flags} />
+                  {row.reviewMode === "ON_BEHALF" && row.reviewNote ? (
+                    <p className="text-sm text-ink-muted">
+                      {row.status === "REJECTED" ? "Trivium's decision" : "Approved by Trivium on your behalf"}: {row.reviewNote}
+                    </p>
+                  ) : null}
+                  {row.status === "DISPUTED" && row.disputeReason ? (
+                    <p className="text-sm text-ink-muted">Coach disputes: {row.disputeReason}</p>
+                  ) : null}
+                  {row.notes ? <p className="break-words text-sm text-ink-muted">Note: {row.notes}</p> : null}
+                </div>
               </div>
-            </div>
-            {row.triviumAsks || withTrivium(row) ? null : <TimesheetReview timesheet={row} queries={queries} />}
-            <ReviewThread thread={row.reviewThread} viewer="CLUB" />
-            {needsClubReply(row) ? <ClubReplyForm key={row.version} timesheet={row} /> : null}
-            {waitsForCoach(row) ? (
-              <details className="w-full text-sm">
-                <summary className="min-h-11 cursor-pointer py-2 font-medium">Answer Trivium without waiting</summary>
-                <AnswerTriviumForm key={row.version} timesheet={row} />
-              </details>
-            ) : null}
-          </li>
-        ))}
+              {clubDecides(row) ? <TimesheetReview timesheet={row} about={coachLabel(row)} queries={queries} /> : null}
+              <ReviewThread thread={row.reviewThread} viewer="CLUB" />
+              {needsClubReply(row) ? <ClubReplyForm key={row.version} timesheet={row} /> : null}
+              {waitsForCoach(row) ? (
+                <details className="w-full text-sm">
+                  <summary className="min-h-11 cursor-pointer py-2 font-medium">Answer Trivium without waiting</summary>
+                  <AnswerTriviumForm key={row.version} timesheet={row} />
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
+      {confirming ? (
+        <ConfirmDialog
+          eyebrow="Hours"
+          title={`Approve ${selected.length} ${selected.length === 1 ? "entry" : "entries"}?`}
+          confirm={`Approve ${selected.length}`}
+          ready={selected.length > 0}
+          run={approveSelected}
+          onClose={() => setConfirming(false)}
+        >
+          <p>This approves {describeSelection(selected)}. Approved hours go on your club&apos;s next invoice.</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

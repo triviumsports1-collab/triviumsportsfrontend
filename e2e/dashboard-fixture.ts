@@ -27,6 +27,7 @@ type Records =
   | "northClubId"
   | "southClub"
   | "southClubId"
+  | "clubInvoiceId"
   | "placementId"
   | "coachUserId"
   | "submittedTimesheetId"
@@ -59,6 +60,7 @@ export function allRoutes(seed: DashboardFixture): string[] {
     "/club/compliance",
     "/club/hiring",
     "/club/invoices",
+    `/club/invoices/${seed.clubInvoiceId}`,
     "/club/people",
     "/club/shifts",
     "/club/timesheets",

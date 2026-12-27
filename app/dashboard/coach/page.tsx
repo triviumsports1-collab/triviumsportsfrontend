@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/saas/empty-state";
 import { LoadError } from "@/components/saas/load-error";
 import { PageLink } from "@/components/saas/page-link";
 import { PlacementList } from "@/components/saas/placement-list";
+import { SectionHeading } from "@/components/saas/section-heading";
 import { ShiftList } from "@/components/saas/shift-list";
 import { StatCard } from "@/components/saas/stat-card";
 import { StatusBadge } from "@/components/saas/status-badge";
@@ -15,7 +16,7 @@ import { formatMinor } from "@/lib/saas/money";
 import { needsCoachReply } from "@/lib/saas/review-thread";
 import { payoutBadge } from "@/lib/saas/status";
 import { describeHours, formatDate, formatDateRange, formatDuration, formatInZone } from "@/lib/saas/time-format";
-import { primaryButton, textLink } from "@/lib/ui-classes";
+import { primaryButton } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/coach");
 
@@ -85,7 +86,7 @@ export default async function CoachHomePage() {
       </div>
       {shiftsRes.ok ? (
         <section aria-labelledby="next-shifts" className="grid gap-3">
-          <Heading id="next-shifts" text="Next shifts" href="/dashboard/coach/shifts" link="All shifts" />
+          <SectionHeading id="next-shifts" text="Next shifts" href="/dashboard/coach/shifts" link="All shifts" />
           {scheduled.length === 0 ? (
             <EmptyState title="No upcoming shifts" body="When your club schedules you, the shift shows here." />
           ) : (
@@ -95,7 +96,7 @@ export default async function CoachHomePage() {
       ) : null}
       {hours.length > 0 ? (
         <section aria-labelledby="recent-hours" className="grid gap-3">
-          <Heading id="recent-hours" text="Recent hours" href={HOURS} link="All hours" />
+          <SectionHeading id="recent-hours" text="Recent hours" href={HOURS} link="All hours" />
           <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
             {hours.slice(0, SHOWN).map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
@@ -125,19 +126,6 @@ export default async function CoachHomePage() {
         )
       ) : null}
     </DashboardPage>
-  );
-}
-
-function Heading({ id, text, href, link }: { id: string; text: string; href: string; link: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 id={id} className="text-lg font-semibold">
-        {text}
-      </h2>
-      <PageLink href={href} className={`inline-flex min-h-11 items-center text-sm ${textLink}`}>
-        {link}
-      </PageLink>
-    </div>
   );
 }
 

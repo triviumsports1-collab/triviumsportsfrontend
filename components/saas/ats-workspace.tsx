@@ -282,21 +282,21 @@ export function AtsWorkspace({
             </div>
           </div>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Pipeline snapshot">
+        <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Pipeline snapshot">
           {BOARD_STAGES.map((stage, index) => {
             const active = stageFilter === stage;
             return (
+              <li key={stage} className="shrink-0">
               <button
-                key={stage}
                 type="button"
-                role="listitem"
+                aria-pressed={active}
                 onClick={() => {
                   const next = active ? "" : stage;
                   setStageFilter(next);
                   setPresetId("all");
                   syncUrl({ stage: next });
                 }}
-                className={`min-w-[7.5rem] shrink-0 rounded-2xl border px-3 py-3 text-left ${
+                className={`h-full min-w-[7.5rem] rounded-2xl border px-3 py-3 text-left ${
                   active ? "border-brand bg-brand/15" : "border-line bg-canvas"
                 }`}
               >
@@ -305,9 +305,10 @@ export function AtsWorkspace({
                 </p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-ink">{counts.get(stage) ?? 0}</p>
               </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
         <div className="flex flex-wrap gap-2">
           {PIPELINE_PRESETS.map((preset) => {
             const selected = presetId === preset.id && !stageFilter;

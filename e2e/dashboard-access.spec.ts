@@ -10,6 +10,7 @@ import { signIn } from "./helpers";
  * E2E_DASHBOARD_FIXTURE=... npx playwright test dashboard-access
  */
 const DETAIL_PAGES: [RegExp, string][] = [
+  [/^\/club\/invoices\/(?!test-checkout$)[^/]+$/, "/club/invoices/[id]"],
   [/^\/finance\/periods\/[^/]+$/, "/finance/periods/[periodId]"],
   [/^\/finance\/payouts\/[^/]+$/, "/finance/payouts/[batchId]"],
   [/^\/ops\/clubs\/[^/]+$/, "/ops/clubs/[id]"],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/saas/confirm-dialog";
 import { ProblemAlert } from "@/components/saas/problem-alert";
 import { issueVenueScreenAction, rotateVenueQrAction, updateVenueAction } from "@/lib/saas/actions";
 import type { QrRotateResult, Venue } from "@/lib/api/types";
@@ -38,6 +39,9 @@ export function VenueCheckSettings({
   const [qr, setQr] = useState<QrRotateResult | null>(null);
   const [screenUrl, setScreenUrl] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  /** What to do once the person agrees that the code now in use stops working. */
+  const [replacing, setReplacing] = useState<{ title: string; confirm: string; run: () => Promise<void> } | null>(null);
+  const codeInUse = venue.qrMode === "STATIC" || venue.qrMode === "ROTATING";
 
   if (!locationFeature && !qrFeature) return null;
 
@@ -265,7 +269,9 @@ export function VenueCheckSettings({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={rotate}
+                  onClick={() =>
+                    codeInUse ? setReplacing({ title: "Issue a new code?", confirm: "Issue new code", run: rotate }) : void rotate()
+                  }
                   className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
                 >
                   {venue.qrMode === "STATIC"
@@ -278,7 +284,9 @@ export function VenueCheckSettings({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={setUpScreen}
+                    onClick={() =>
+                      codeInUse ? setReplacing({ title: "Make a new screen link?", confirm: "Make new link", run: setUpScreen }) : void setUpScreen()
+                    }
                     className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
                   >
                     {venue.qrMode === "ROTATING" ? "New screen link" : "Use a screen at the venue"}
@@ -288,7 +296,13 @@ export function VenueCheckSettings({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => save({ qrMode: "OFF" }, "QR check-in turned off.")}
+                    onClick={() =>
+                      setReplacing({
+                        title: "Turn off QR check-in?",
+                        confirm: "Turn off",
+                        run: () => save({ qrMode: "OFF" }, "QR check-in turned off."),
+                      })
+                    }
                     className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
                   >
                     Turn off QR check-in
@@ -298,6 +312,22 @@ export function VenueCheckSettings({
             </div>
           ) : null}
         </div>
+      ) : null}
+      {replacing ? (
+        <ConfirmDialog
+          eyebrow={venue.name}
+          title={replacing.title}
+          confirm={replacing.confirm}
+          run={async () => {
+            // A failure is explained in the settings behind the dialog.
+            await replacing.run();
+            setReplacing(null);
+            return null;
+          }}
+          onClose={() => setReplacing(null)}
+        >
+          <p>The code or screen used at this venue now stops working at once.</p>
+        </ConfirmDialog>
       ) : null}
     </div>
   );

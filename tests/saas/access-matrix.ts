@@ -44,7 +44,7 @@ const WHOLE_BLOG = [
   "/blog/access",
 ];
 const CLUB = ["/club", "/club/shifts", "/club/venues", "/club/coaches"];
-const CLUB_BILLING = [...CLUB, "/club/invoices", "/club/invoices/test-checkout"];
+const CLUB_BILLING = [...CLUB, "/club/invoices", "/club/invoices/[id]", "/club/invoices/test-checkout"];
 
 /** The two shared pages, `/dashboard` and `/dashboard/security`, are open to everyone and left out. */
 export const ACCESS_MATRIX = {

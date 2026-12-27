@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/saas/toast";
 import { clubAskCoachAction, clubReplyAction } from "@/lib/saas/actions";
 import type { QueryCategory, Timesheet } from "@/lib/api/types";
 import { QUERY_CATEGORIES } from "@/lib/saas/review-thread";
@@ -37,6 +38,7 @@ export function ClubReplyForm({ timesheet }: { timesheet: Timesheet }) {
 }
 
 function AskCoachForm({ timesheet }: { timesheet: Timesheet }) {
+  const toast = useToast();
   const [question, setQuestion] = useState("");
   const [category, setCategory] = useState<QueryCategory | "">("");
   const [pending, setPending] = useState(false);
@@ -54,7 +56,8 @@ function AskCoachForm({ timesheet }: { timesheet: Timesheet }) {
         setError(null);
         const result = await clubAskCoachAction(timesheet.id, question.trim(), timesheet.version, category || undefined);
         setPending(false);
-        if (!result.ok) setError(result.problem?.detail ?? "Could not send your question");
+        if (result.ok) toast("Question sent to the coach.");
+        else setError(result.problem?.detail ?? "Could not send your question");
       }}
     >
       <h3 className="font-medium">Ask the coach</h3>
@@ -109,6 +112,7 @@ function AskCoachForm({ timesheet }: { timesheet: Timesheet }) {
 
 /** Answer Trivium's question and send the entry back to them. Only the coach can change the hours. */
 export function AnswerTriviumForm({ timesheet }: { timesheet: Timesheet }) {
+  const toast = useToast();
   const [reply, setReply] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +129,11 @@ export function AnswerTriviumForm({ timesheet }: { timesheet: Timesheet }) {
         setError(null);
         const result = await clubReplyAction(timesheet.id, reply.trim(), timesheet.version);
         setPending(false);
-        if (!result.ok) setError(result.problem?.detail ?? "Could not send your answer");
+        if (result.ok) toast("Answer sent to Trivium.");
+        else setError(result.problem?.detail ?? "Could not send your answer");
       }}
     >
-      <h3 className="font-medium">Reply &amp; Resubmit to Trivium</h3>
+      <h3 className="font-medium">Answer Trivium and resubmit</h3>
       {error ? (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -156,7 +161,7 @@ export function AnswerTriviumForm({ timesheet }: { timesheet: Timesheet }) {
         disabled={pending || tooShort}
         className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-ink disabled:opacity-60 sm:justify-self-start"
       >
-        {pending ? "Sending…" : "Resolve & Resubmit"}
+        {pending ? "Sending…" : "Answer and resubmit"}
       </button>
     </form>
   );

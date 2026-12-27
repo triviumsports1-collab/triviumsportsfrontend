@@ -79,7 +79,9 @@ const DAY_MS = 86_400_000;
 export type ExpiryDate = { key: "status" | "ead" | "passport"; label: string; date: string | null; days: number | null };
 
 /** The dates that run out, and how many days are left on `today` (YYYY-MM-DD). */
-export function expiryDates(snapshot: VisaSnapshot | null, today: string): ExpiryDate[] {
+export function expiryDates(
+  snapshot: Pick<VisaSnapshot, "statusExpiresOn" | "eadExpiresOn" | "passportExpiresOn"> | null,
+  today: string): ExpiryDate[] {
   const entry = (key: ExpiryDate["key"], label: string, date: string | null | undefined): ExpiryDate => ({
     key,
     label,

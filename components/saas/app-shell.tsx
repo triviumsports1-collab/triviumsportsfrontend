@@ -30,8 +30,9 @@ export type AppShellProps = {
 /** The frame around every signed-in page: menu, breadcrumb and account menu. What is in the menu is decided on the server. */
 export function AppShell({ email, who, menu, details, security, sidebarClosed, notice, children }: AppShellProps) {
   const pathname = usePathname();
-  const audience = useSearchParams().get("audience");
-  const { current, crumbs } = findTrail(menu, details, pathname, audience);
+  const query = useSearchParams();
+  const { current, crumbs } = findTrail(menu, details, pathname, query.get("audience"));
+  const club = query.get("org");
   const [closed, setClosed] = useState(sidebarClosed);
   const drawer = useRef<HTMLDialogElement>(null);
 
@@ -56,7 +57,7 @@ export function AppShell({ email, who, menu, details, security, sidebarClosed, n
           className={`sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-white ${closed ? "" : "lg:flex"}`}
         >
           <Brand who={who} />
-          <Menu menu={menu} current={current} />
+          <Menu menu={menu} current={current} club={club} />
         </aside>
         <dialog
           ref={drawer}
@@ -74,7 +75,7 @@ export function AppShell({ email, who, menu, details, security, sidebarClosed, n
                 <Icon path="M6 6l12 12M18 6L6 18" />
               </button>
             </div>
-            <Menu menu={menu} current={current} onChoose={() => drawer.current?.close()} />
+            <Menu menu={menu} current={current} club={club} onChoose={() => drawer.current?.close()} />
           </div>
         </dialog>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -98,7 +99,7 @@ export function AppShell({ email, who, menu, details, security, sidebarClosed, n
             >
               <Icon path="M4 5h16v14H4zM10 5v14" />
             </button>
-            <Breadcrumb crumbs={crumbs} />
+            <Breadcrumb crumbs={crumbs} club={club} />
             <AccountMenu email={email} who={who} security={security} />
           </header>
           {notice}
@@ -122,7 +123,14 @@ function Brand({ who }: { who: string }) {
   );
 }
 
-function Menu({ menu, current, onChoose }: { menu: MenuGroup[]; current: string | null; onChoose?: () => void }) {
+/** Someone with several clubs stays in the one they chose. The pages check the choice again. */
+function inClub(href: string, club: string | null): string {
+  return club && href.startsWith("/dashboard/club") ? `${href}?org=${encodeURIComponent(club)}` : href;
+}
+
+type MenuProps = { menu: MenuGroup[]; current: string | null; club: string | null; onChoose?: () => void };
+
+function Menu({ menu, current, club, onChoose }: MenuProps) {
   const long = menu.reduce((sum, group) => sum + group.items.length, 0) > LONG_MENU;
   return (
     <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
@@ -132,7 +140,7 @@ function Menu({ menu, current, onChoose }: { menu: MenuGroup[]; current: string 
           <ul aria-label={group.label ?? undefined} className="grid gap-0.5">
             {group.items.map((item) => (
               <li key={item.href}>
-                <Entry item={item} active={item.href === current} onChoose={onChoose} />
+                <Entry item={{ ...item, href: inClub(item.href, club) }} active={item.href === current} onChoose={onChoose} />
               </li>
             ))}
           </ul>
@@ -177,7 +185,7 @@ function Entry({ item, active, onChoose }: { item: MenuItem; active: boolean; on
   return item.fullLoad ? <a {...props}>{item.label}</a> : <Link {...props}>{item.label}</Link>;
 }
 
-function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
+function Breadcrumb({ crumbs, club }: { crumbs: Crumb[]; club: string | null }) {
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
       <ol className="flex min-w-0 items-center gap-2 text-sm text-ink-muted">
@@ -191,7 +199,7 @@ function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
                 </span>
               ) : null}
               {crumb.href ? (
-                <Link href={crumb.href} className="truncate underline-offset-4 hover:text-ink hover:underline">
+                <Link href={inClub(crumb.href, club)} className="truncate underline-offset-4 hover:text-ink hover:underline">
                   {crumb.label}
                 </Link>
               ) : (

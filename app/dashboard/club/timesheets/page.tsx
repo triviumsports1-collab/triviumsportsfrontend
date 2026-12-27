@@ -1,216 +1,165 @@
 import Link from "next/link";
 import { ClubHoursList } from "@/components/saas/club-hours-list";
+import { ClubSwitcher } from "@/components/saas/club-switcher";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { Disclosure } from "@/components/saas/disclosure";
 import { EmptyState } from "@/components/saas/empty-state";
-import { NeedsReplyBanner } from "@/components/saas/needs-reply-banner";
+import { FilterLinks } from "@/components/saas/filter-links";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
-import type { Organization, PageResponse, Timesheet, Venue } from "@/lib/api/types";
+import { NoClub } from "@/components/saas/no-club";
+import { Pager } from "@/components/saas/pager";
+import { loadJson, requirePage } from "@/lib/api/server";
+import type { PageResponse, Timesheet, Venue } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { hoursStatusLabel } from "@/lib/saas/club-hours";
+import { chooseClub } from "@/lib/saas/club-page";
+import { serverSlice, withQuery } from "@/lib/saas/paging";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 export const metadata = pageMetadata("/dashboard/club/timesheets");
 
+const PATH = "/dashboard/club/timesheets";
 const PAGE_SIZE = 25;
 const STATUSES = ["SUBMITTED", "APPROVED", "REJECTED", "DISPUTED", "LOCKED", "DRAFT", "WITHDRAWN"] as const;
+const inputLook = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base";
 
-type Filters = {
-  org?: string;
-  status?: string;
-  venue?: string;
-  from?: string;
-  to?: string;
-  page?: string;
-};
+type Filters = { org?: string; status?: string; venue?: string; from?: string; to?: string; page?: string };
 
-function isDate(value: string | undefined): value is string {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
-}
-
-function hrefWith(filters: Filters, change: Partial<Filters>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filters, ...change })) {
-    if (value) params.set(key, value);
-  }
-  const query = params.toString();
-  return query ? `/dashboard/club/timesheets?${query}` : "/dashboard/club/timesheets";
+function dateOr(value: string | undefined): string | undefined {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
 }
 
 export default async function ClubTimesheetsPage({ searchParams }: { searchParams: Promise<Filters> }) {
   const me = await requirePage("/dashboard/club/timesheets");
   const queries = me.features?.timeQueries === true;
-  const filters = await searchParams;
-  const orgsRes = await springFetch("/api/v1/organizations");
-  let loadFailed: number | null = null;
-  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  loadFailed ??= failedStatus(orgsRes);
-  const org = orgs.find((candidate) => candidate.id === filters.org) ?? orgs[0];
-  if (!org) {
-    return (
-      <DashboardPage title="Hours to review">
-        {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-        <EmptyState title="No club" body="Hours appear after your club profile exists." />
-      </DashboardPage>
-    );
-  }
+  const params = await searchParams;
+  const { clubs, club, failed } = await chooseClub(me, "/dashboard/club/timesheets", params.org);
+  if (!club) return <NoClub title="Hours" failed={failed} />;
 
-  const status = STATUSES.find((value) => value === filters.status);
+  const status = STATUSES.find((value) => value === params.status);
   // Not a status of its own: submitted entries where the coach answered a question.
-  const answered = queries && filters.status === "ANSWERED";
+  const answered = queries && params.status === "ANSWERED";
   // Sent back by Trivium and not answered yet.
-  const needsReply = queries && filters.status === "NEEDS_REPLY";
-  const page = Math.max(0, Number.parseInt(filters.page ?? "0", 10) || 0);
-  const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
-  if (status) query.set("status", status);
-  if (answered) query.set("answered", "true");
-  if (needsReply) query.set("needsReply", "true");
-  if (filters.venue) query.set("locationId", filters.venue);
-  if (isDate(filters.from)) query.set("from", filters.from);
-  if (isDate(filters.to)) query.set("to", filters.to);
+  const needsReply = queries && params.status === "NEEDS_REPLY";
+  const chosen = answered || needsReply ? params.status : status;
+  const filters = { org: club.id, status: chosen, venue: params.venue, from: dateOr(params.from), to: dateOr(params.to) };
+  const page = Math.max(0, Number.parseInt(params.page ?? "0", 10) || 0);
+  const search = `/api/v1/organizations/${club.id}/timesheets/search`;
 
-  const [response, venuesRes, needsReplyRes] = await Promise.all([
-    springFetch(`/api/v1/organizations/${org.id}/timesheets/search?${query.toString()}`),
-    springFetch(`/api/v1/organizations/${org.id}/locations`),
-    queries ? springFetch(`/api/v1/organizations/${org.id}/timesheets/search?needsReply=true&size=1`) : null,
+  const [result, venues, asked] = await Promise.all([
+    loadJson<PageResponse<Timesheet>>(
+      withQuery(search, {
+        page,
+        size: PAGE_SIZE,
+        status,
+        answered: answered ? "true" : undefined,
+        needsReply: needsReply ? "true" : undefined,
+        locationId: filters.venue,
+        from: filters.from,
+        to: filters.to,
+      }),
+    ),
+    loadJson<Venue[]>(`/api/v1/organizations/${club.id}/locations`),
+    queries ? loadJson<PageResponse<Timesheet>>(`${search}?needsReply=true&size=1`) : null,
   ]);
-  const result = response.ok
-    ? await readJson<PageResponse<Timesheet>>(response)
-    : { content: [], page: 0, size: PAGE_SIZE, totalElements: 0 };
-  const venues = venuesRes.ok ? await readJson<Venue[]>(venuesRes) : [];
-  loadFailed ??= failedStatus(venuesRes);
-  const waiting = needsReplyRes?.ok ? (await readJson<PageResponse<Timesheet>>(needsReplyRes)).totalElements : 0;
-  loadFailed ??= failedStatus(needsReplyRes);
-  const venueNames = Object.fromEntries(venues.map((venue) => [venue.id, venue.name]));
-  const current: Filters = { ...filters, org: org.id };
-  const lastPage = Math.max(0, Math.ceil(result.totalElements / PAGE_SIZE) - 1);
-  const filtered = Boolean(status || answered || needsReply || filters.venue || filters.from || filters.to);
+  const venueList = venues.ok ? venues.data : [];
+  const partFailed = [venues, asked].find((part) => part?.ok === false);
+  const narrowed = Boolean(filters.venue || filters.from || filters.to);
+  // A status without a button of its own: show where it is set.
+  const inMoreFilters = Boolean(chosen) && !["SUBMITTED", "NEEDS_REPLY", "APPROVED"].includes(String(chosen));
+  const view = (next: string | undefined) => withQuery(PATH, { ...filters, status: next });
+  const slice = result.ok ? serverSlice(result.data) : null;
 
   return (
-    <DashboardPage title="Hours to review">
-      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      {orgs.length > 1 ? (
-        <nav aria-label="Choose club" className="flex flex-wrap gap-2">
-          {orgs.map((candidate) => (
-            <Link
-              key={candidate.id}
-              href={`/dashboard/club/timesheets?org=${candidate.id}`}
-              aria-current={candidate.id === org.id ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${
-                candidate.id === org.id ? "border-brand bg-brand text-ink" : "border-line bg-white"
-              }`}
-            >
-              {candidate.name}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+    <DashboardPage title="Hours" description={`Check and approve the hours coaches worked at ${club.name}.`}>
+      <ClubSwitcher clubs={clubs} current={club.id} path={PATH} />
+      {partFailed && !partFailed.ok ? <LoadError what="part of this page" status={partFailed.status} /> : null}
+      <FilterLinks
+        label="Which hours"
+        links={[
+          { href: view(undefined), label: "All", active: !chosen },
+          { href: view("SUBMITTED"), label: "Waiting for approval", active: chosen === "SUBMITTED" },
+          ...(queries
+            ? [
+                {
+                  href: view("NEEDS_REPLY"),
+                  label: "Needs your reply",
+                  count: asked?.ok ? asked.data.totalElements : undefined,
+                  active: needsReply,
+                },
+              ]
+            : []),
+          { href: view("APPROVED"), label: "Approved", active: chosen === "APPROVED" },
+        ]}
+      />
+      <Disclosure label="More filters" open={narrowed || inMoreFilters}>
+        <form action={PATH} className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <input type="hidden" name="org" value={club.id} />
+          <label className="text-sm font-medium">
+            Status
+            <select key={chosen ?? ""} name="status" defaultValue={chosen ?? ""} className={inputLook}>
+              <option value="">All</option>
+              {queries ? <option value="NEEDS_REPLY">Needs your reply</option> : null}
+              {queries ? <option value="ANSWERED">Answered by the coach</option> : null}
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {hoursStatusLabel(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Venue
+            <select key={filters.venue ?? ""} name="venue" defaultValue={filters.venue ?? ""} className={inputLook}>
+              <option value="">All</option>
+              {venueList.map((venue) => (
+                <option key={venue.id} value={venue.id}>
+                  {venue.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            From
+            <input key={filters.from ?? ""} name="from" type="date" defaultValue={filters.from ?? ""} className={inputLook} />
+          </label>
+          <label className="text-sm font-medium">
+            To
+            <input key={filters.to ?? ""} name="to" type="date" defaultValue={filters.to ?? ""} className={inputLook} />
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" className={primaryButton}>
+              Filter
+            </button>
+            {chosen || narrowed ? (
+              <Link href={withQuery(PATH, { org: club.id })} className={outlineButton}>
+                Clear
+              </Link>
+            ) : null}
+          </div>
+        </form>
+      </Disclosure>
 
-      {waiting > 0 && !needsReply ? (
-        <NeedsReplyBanner count={waiting} href={`/dashboard/club/timesheets?org=${org.id}&status=NEEDS_REPLY`} />
-      ) : null}
-
-      <form
-        action="/dashboard/club/timesheets"
-        className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <input type="hidden" name="org" value={org.id} />
-        <label className="text-sm font-medium">
-          Status
-          <select
-            name="status"
-            defaultValue={answered ? "ANSWERED" : needsReply ? "NEEDS_REPLY" : (status ?? "")}
-            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
-          >
-            <option value="">All</option>
-            {queries ? <option value="NEEDS_REPLY">Needs your reply</option> : null}
-            {queries ? <option value="ANSWERED">Answered by coach</option> : null}
-            {STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0) + value.slice(1).toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
-          Venue
-          <select
-            name="venue"
-            defaultValue={filters.venue ?? ""}
-            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3"
-          >
-            <option value="">All</option>
-            {venues.map((venue) => (
-              <option key={venue.id} value={venue.id}>
-                {venue.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
-          From
-          <input
-            name="from"
-            type="date"
-            defaultValue={isDate(filters.from) ? filters.from : ""}
-            className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
-          />
-        </label>
-        <label className="text-sm font-medium">
-          To
-          <input
-            name="to"
-            type="date"
-            defaultValue={isDate(filters.to) ? filters.to : ""}
-            className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"
-          />
-        </label>
-        <div className="flex items-end gap-2">
-          <button type="submit" className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-ink">
-            Filter
-          </button>
-          {filtered ? (
-            <Link
-              href={`/dashboard/club/timesheets?org=${org.id}`}
-              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium"
-            >
-              Clear
-            </Link>
-          ) : null}
-        </div>
-      </form>
-
-      {!response.ok ? (
-        <LoadError what="hours" status={response.status} />
-      ) : result.content.length === 0 ? (
-        <EmptyState
-          title={filtered ? "No hours match these filters" : "Nothing to review"}
-          body={filtered ? "Try a wider date range or another status." : "Submitted coach hours will land here."}
-        />
+      {!result.ok ? (
+        <LoadError what="hours" status={result.status} />
+      ) : result.data.content.length === 0 ? (
+        chosen || narrowed ? (
+          <EmptyState title="No hours match these filters" body="Try a wider date range or another status." />
+        ) : (
+          <EmptyState title="No hours yet" body="When a coach submits hours, they show here for you to approve." />
+        )
       ) : (
-        <ClubHoursList organizationId={org.id} rows={result.content} venueNames={venueNames} queries={queries} />
+        <ClubHoursList
+          key={JSON.stringify([filters, page])}
+          organizationId={club.id}
+          rows={result.data.content}
+          venueNames={Object.fromEntries(venueList.map((venue) => [venue.id, venue.name]))}
+          queries={queries}
+        />
       )}
-
-      {lastPage > 0 ? (
-        <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 text-sm">
-          {page > 0 ? (
-            <Link
-              href={hrefWith(current, { page: String(page - 1) })}
-              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 font-medium"
-            >
-              Previous
-            </Link>
-          ) : null}
-          <span className="text-ink-muted">
-            Page {page + 1} of {lastPage + 1} · {result.totalElements} entries
-          </span>
-          {page < lastPage ? (
-            <Link
-              href={hrefWith(current, { page: String(page + 1) })}
-              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 font-medium"
-            >
-              Next
-            </Link>
-          ) : null}
-        </nav>
+      {slice ? (
+        // The address counts pages from 0, as it always has here.
+        <Pager slice={slice} label="Pages of hours" href={(next) => withQuery(PATH, { ...filters, page: next > 1 ? next - 1 : undefined })} />
       ) : null}
     </DashboardPage>
   );

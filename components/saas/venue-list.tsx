@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/saas/empty-state";
+import { StatusBadge } from "@/components/saas/status-badge";
 import { VenueCheckSettings } from "@/components/saas/venue-check-settings";
 import { VenueActiveToggle } from "@/components/saas/venue-form";
 import type { MeFeatures, Venue } from "@/lib/api/types";
@@ -25,9 +26,9 @@ export function VenueList({
       {venues.map((venue) => (
         <li key={venue.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
-            <p className="font-medium">
+            <p className="flex flex-wrap items-center gap-2 font-medium">
               {venue.name}
-              {venue.active ? "" : <span className="ml-2 text-sm font-normal text-ink-muted">(inactive)</span>}
+              {venue.active ? null : <StatusBadge label="Inactive" tone="quiet" />}
             </p>
             <p className="text-sm text-ink-muted">
               {venue.timeZone.replaceAll("_", " ")}
@@ -41,7 +42,7 @@ export function VenueList({
               </p>
             ) : null}
           </div>
-          {canManage ? <VenueActiveToggle locationId={venue.id} active={venue.active} /> : null}
+          {canManage ? <VenueActiveToggle locationId={venue.id} name={venue.name} active={venue.active} /> : null}
           {canManage && venue.active ? (
             <VenueCheckSettings
               venue={venue}

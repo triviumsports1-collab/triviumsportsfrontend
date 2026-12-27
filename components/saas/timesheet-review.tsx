@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/saas/toast";
 import { approveTimesheetAction, rejectTimesheetAction } from "@/lib/saas/actions";
 import type { QueryCategory, Timesheet } from "@/lib/api/types";
-import { statusLabel } from "@/lib/saas/labels";
 import { QUERY_CATEGORIES } from "@/lib/saas/review-thread";
+import { outlineButton, primaryButton } from "@/lib/ui-classes";
 
 const MIN_REASON = 10;
 
-export function TimesheetReview({ timesheet, queries = false }: { timesheet: Timesheet; queries?: boolean }) {
+/** Approve one submitted entry, or send it back with a reason. `about` names the coach. */
+export function TimesheetReview({ timesheet, about, queries = false }: { timesheet: Timesheet; about: string; queries?: boolean }) {
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -16,9 +19,6 @@ export function TimesheetReview({ timesheet, queries = false }: { timesheet: Tim
   const [pending, setPending] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const flagged = (timesheet.flags?.length ?? 0) > 0;
-  if (timesheet.status !== "SUBMITTED") {
-    return <span className="text-sm text-ink-muted">{statusLabel(timesheet.status)}</span>;
-  }
   const reasonId = `reject-reason-${timesheet.id}`;
   const reasonTooShort = reason.trim().length < MIN_REASON;
   return (
@@ -40,20 +40,22 @@ export function TimesheetReview({ timesheet, queries = false }: { timesheet: Tim
           <button
             type="button"
             disabled={pending || (flagged && !acknowledged)}
-            className="min-h-11 rounded-full bg-brand px-4 text-sm font-semibold text-ink disabled:opacity-60"
+            className={primaryButton}
             onClick={async () => {
               setPending(true);
+              setError(null);
               const result = await approveTimesheetAction(timesheet.id, timesheet.version, acknowledged);
               setPending(false);
-              if (!result.ok) setError(result.problem?.detail ?? "Approve failed");
+              if (result.ok) toast(`Hours approved for ${about}.`);
+              else setError(result.problem?.detail ?? "Could not approve this entry");
             }}
           >
-            Approve
+            {pending ? "Approving…" : "Approve"}
           </button>
           <button
             type="button"
             disabled={pending}
-            className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+            className={outlineButton}
             onClick={() => {
               setError(null);
               setRejecting(true);
@@ -69,12 +71,14 @@ export function TimesheetReview({ timesheet, queries = false }: { timesheet: Tim
             event.preventDefault();
             if (reasonTooShort) return;
             setPending(true);
+            setError(null);
             const result = await rejectTimesheetAction(timesheet.id, reason.trim(), timesheet.version, category || undefined);
             setPending(false);
             if (!result.ok) {
               setError(result.problem?.detail ?? "Could not send back");
               return;
             }
+            toast(`Sent back to ${about}.`);
             setRejecting(false);
             setReason("");
             setCategory("");
@@ -118,11 +122,11 @@ export function TimesheetReview({ timesheet, queries = false }: { timesheet: Tim
               disabled={pending || reasonTooShort}
               className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60"
             >
-              Confirm send back
+              {pending ? "Sending…" : "Confirm send back"}
             </button>
             <button
               type="button"
-              className="min-h-11 rounded-full border border-line px-4 text-sm font-medium"
+              className={outlineButton}
               onClick={() => {
                 setRejecting(false);
                 setReason("");

@@ -1,6 +1,7 @@
 import { ClockCard, type ClockPlacementOption } from "@/components/saas/clock-card";
 import { CoachEntryActions } from "@/components/saas/coach-entry-actions";
 import { DashboardPage } from "@/components/saas/dashboard-page";
+import { Disclosure } from "@/components/saas/disclosure";
 import { EmptyState } from "@/components/saas/empty-state";
 import { FilterLinks } from "@/components/saas/filter-links";
 import { FlagBadges } from "@/components/saas/flag-badges";
@@ -233,17 +234,7 @@ function AddHours({ folded, children }: { folded: boolean; children: React.React
       </section>
     );
   }
-  return (
-    <details className="group">
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-brand">
-        <span aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none">
-          ›
-        </span>
-        Add hours by hand
-      </summary>
-      <div className="pt-3">{children}</div>
-    </details>
-  );
+  return <Disclosure label="Add hours by hand">{children}</Disclosure>;
 }
 
 function Entry({ row, where, workflow }: { row: Timesheet; where: string; workflow: boolean }) {

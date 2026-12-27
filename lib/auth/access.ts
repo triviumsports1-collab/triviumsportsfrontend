@@ -119,6 +119,10 @@ const PAGES = {
   },
   "/dashboard/club/hiring": { area: "club", roles: CLUB_RUNNERS, club: "manage", menu: "Hiring" },
   "/dashboard/club/invoices": { area: "club", roles: CLUB, club: "billing", menu: "Invoices", group: "Billing" },
+  "/dashboard/club/invoices/[id]": {
+    area: "club", roles: CLUB, club: "billing",
+    detail: { name: "Invoice", of: "/dashboard/club/invoices" },
+  },
   "/dashboard/club/invoices/test-checkout": {
     area: "club", roles: CLUB, club: "billing",
     detail: { name: "Test payment", of: "/dashboard/club/invoices" },
@@ -283,6 +287,12 @@ export function can(viewer: Viewer, action: Action): boolean {
 /** What the person may do in this one club, not just in one of their clubs. */
 export function canInClub(viewer: Viewer, organizationId: string, need: ClubNeed): boolean {
   return (viewer.memberships ?? []).some((club) => club.organizationId === organizationId && meets(club, need));
+}
+
+/** Whether this one club has something to show the person on the page. Being let in may be due to another of their clubs. */
+export function opensForClub(viewer: Viewer, page: PageRoute, organizationId: string): boolean {
+  const { club }: Page = PAGES[page];
+  return !club || canInClub(viewer, organizationId, club);
 }
 
 export function canOpen(viewer: Viewer, page: PageRoute): boolean {

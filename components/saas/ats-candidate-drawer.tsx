@@ -113,7 +113,7 @@ export function AtsCandidateDrawer({
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink/40" role="presentation">
       <button type="button" className="h-full flex-1 cursor-default" aria-label="Close candidate" onClick={onClose} />
-      <aside
+      <div
         className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
         role="dialog"
         aria-modal="true"
@@ -356,7 +356,7 @@ export function AtsCandidateDrawer({
             ) : null}
           </div>
         ) : null}
-      </aside>
+      </div>
     </div>
   );
 }

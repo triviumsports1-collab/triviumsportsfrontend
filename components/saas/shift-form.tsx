@@ -1,17 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Field, focusFirstError, formProblem, inputClass, NO_PROBLEM, type FormProblem } from "@/components/saas/field";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { useToast } from "@/components/saas/toast";
 import type { ClubCoachOption } from "@/lib/api/types";
 import { assignShiftAction } from "@/lib/saas/actions";
 import { personLabel } from "@/lib/saas/labels";
 import { searchClubCoachesAction } from "@/lib/saas/lookup-actions";
 import { zoneAbbreviation, zonedLocalToIso } from "@/lib/saas/zoned-time";
+import { primaryButton } from "@/lib/ui-classes";
 
 export type ShiftVenue = { id: string; name: string; timeZone: string };
 
-const field = "mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3";
+const SHOWN = ["coachUserId", "locationId", "startsAt", "endsAt", "location", "activityType"] as const;
 
 /**
  * Assign a placed coach to a court time. Coaches are picked by name (never typed as an id) and times are entered in
@@ -28,10 +30,9 @@ export function ShiftForm({
   venues: ShiftVenue[];
   clubTimeZone: string | null;
 }) {
-  const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-  const [fields, setFields] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<FormProblem>(NO_PROBLEM);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<ClubCoachOption[] | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -67,8 +68,15 @@ export function ShiftForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const coach = coaches.find((candidate) => candidate.userId === data.get("coachUserId"));
-    if (!coach) {
-      setDetail("Choose a coach");
+    const startsAt = String(data.get("startsAt"));
+    const endsAt = String(data.get("endsAt"));
+    const wrong: Record<string, string> = {};
+    if (!coach) wrong.coachUserId = "Choose a coach.";
+    // Compared as instants, so a night when the clocks change is judged correctly.
+    if (zonedLocalToIso(endsAt, timeZone) <= zonedLocalToIso(startsAt, timeZone)) wrong.endsAt = "The end has to be after the start.";
+    if (!coach || wrong.endsAt) {
+      setProblem({ detail: null, fields: wrong });
+      focusFirstError(form);
       return;
     }
     setPending(true);
@@ -77,90 +85,91 @@ export function ShiftForm({
       coachUserId: coach.userId,
       placementId: coach.placementId ?? undefined,
       locationId: venueId || undefined,
-      startsAt: zonedLocalToIso(String(data.get("startsAt")), timeZone),
-      endsAt: zonedLocalToIso(String(data.get("endsAt")), timeZone),
+      startsAt: zonedLocalToIso(startsAt, timeZone),
+      endsAt: zonedLocalToIso(endsAt, timeZone),
       location: String(data.get("location") ?? ""),
       activityType: String(data.get("activityType") ?? ""),
     });
     setPending(false);
     if (!result.ok) {
-      setDetail(result.problem?.detail ?? "Could not assign the shift");
-      setFields(result.fieldErrors ?? {});
+      setProblem(formProblem(result, SHOWN, "Could not assign the shift"));
+      focusFirstError(form);
       return;
     }
     form.reset();
-    setDetail(null);
-    setFields({});
-    router.refresh();
+    setProblem(NO_PROBLEM);
+    toast(`Shift assigned to ${personLabel(coach.displayName, coach.email)}.`);
   }
 
   return (
     <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
-      <ProblemAlert detail={detail} fieldErrors={fields} />
-      <label className="text-sm font-medium">
-        Find a coach
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => search(event.target.value)}
-          placeholder="Name or email"
-          className={field}
-        />
-      </label>
-      <label className="text-sm font-medium">
-        Coach
-        <select name="coachUserId" required className={field} defaultValue="">
-          <option value="" disabled>
-            {coaches.length === 0 ? "No placed coaches found" : "Choose a coach"}
-          </option>
-          {coaches.map((coach) => (
-            <option key={coach.userId} value={coach.userId}>
-              {personLabel(coach.displayName, coach.email)}
-              {coach.displayName && coach.email ? ` (${coach.email})` : ""}
+      {problem.detail ? (
+        <div className="sm:col-span-2">
+          <ProblemAlert detail={problem.detail} />
+        </div>
+      ) : null}
+      <Field label="Find a coach" hint="Only coaches placed with your club. Someone missing? Ask Trivium Sports." error={searchError ?? undefined}>
+        {(control) => (
+          <input
+            {...control}
+            type="search"
+            value={query}
+            onChange={(event) => search(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter looks for the coach; it must not send the form.
+              if (event.key === "Enter") event.preventDefault();
+            }}
+            placeholder="Name or email"
+            className={inputClass}
+          />
+        )}
+      </Field>
+      <Field label="Coach" error={problem.fields.coachUserId}>
+        {(control) => (
+          <select {...control} name="coachUserId" required className={inputClass} defaultValue="">
+            <option value="" disabled>
+              {coaches.length === 0 ? "No placed coaches found" : "Choose a coach"}
             </option>
-          ))}
-        </select>
-      </label>
-      {searchError ? <p className="text-sm text-red-700 sm:col-span-2">{searchError}</p> : null}
-      <p className="text-sm text-ink-muted sm:col-span-2">
-        Only coaches placed with your club can be scheduled. Ask Trivium Sports to place a coach who is missing.
-      </p>
-      {venues.length > 0 ? (
-        <label className="text-sm font-medium sm:col-span-2">
-          Venue
-          <select value={venueId} onChange={(event) => setVenueId(event.target.value)} className={field}>
-            <option value="">No venue</option>
-            {venues.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
+            {coaches.map((coach) => (
+              <option key={coach.userId} value={coach.userId}>
+                {personLabel(coach.displayName, coach.email)}
+                {coach.displayName && coach.email ? ` (${coach.email})` : ""}
               </option>
             ))}
           </select>
-        </label>
+        )}
+      </Field>
+      {venues.length > 0 ? (
+        <Field label="Venue" wide error={problem.fields.locationId}>
+          {(control) => (
+            <select {...control} value={venueId} onChange={(event) => setVenueId(event.target.value)} className={inputClass}>
+              <option value="">No venue</option>
+              {venues.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       ) : null}
-      <label className="text-sm font-medium">
-        Starts ({zoneAbbreviation(timeZone)})
-        <input name="startsAt" type="datetime-local" required className={field} />
-      </label>
-      <label className="text-sm font-medium">
-        Ends ({zoneAbbreviation(timeZone)})
-        <input name="endsAt" type="datetime-local" required className={field} />
-      </label>
-      <label className="text-sm font-medium">
-        Court
-        <input name="location" placeholder="Court 3" className={field} />
-      </label>
-      <label className="text-sm font-medium">
-        Activity
-        <input name="activityType" placeholder="Junior clinic" className={field} />
-      </label>
-      <button
-        type="submit"
-        disabled={pending || coaches.length === 0}
-        className="min-h-12 rounded-full bg-brand px-5 font-semibold text-ink disabled:opacity-60 sm:col-span-2"
-      >
-        {pending ? "Assigning…" : "Assign shift"}
-      </button>
+      <Field label={`Starts (${zoneAbbreviation(timeZone)})`} error={problem.fields.startsAt}>
+        {(control) => <input {...control} name="startsAt" type="datetime-local" required className={inputClass} />}
+      </Field>
+      <Field label={`Ends (${zoneAbbreviation(timeZone)})`} error={problem.fields.endsAt}>
+        {(control) => <input {...control} name="endsAt" type="datetime-local" required className={inputClass} />}
+      </Field>
+      <Field label="Court (optional)" error={problem.fields.location}>
+        {(control) => <input {...control} name="location" placeholder="Court 3" className={inputClass} />}
+      </Field>
+      <Field label="Activity (optional)" error={problem.fields.activityType}>
+        {(control) => <input {...control} name="activityType" placeholder="Junior clinic" className={inputClass} />}
+      </Field>
+      <div className="sm:col-span-2">
+        <button type="submit" disabled={pending || coaches.length === 0} className={primaryButton}>
+          {pending ? "Assigning…" : "Assign shift"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -64,6 +64,9 @@ test.describe("dashboard audit", () => {
       const visits: Visit[] = [];
       for (const route of allRoutes(seed)) {
         const response = await page.goto(route, { waitUntil: "networkidle" });
+        // A redirect can finish after the page went quiet: the heading comes first, then the address it belongs to.
+        const heading = await page.locator("h1").first().innerText({ timeout: 5_000 }).catch(() => "");
+        await page.waitForLoadState("networkidle");
         const landed = new URL(page.url());
         expect(landed.pathname, `${persona} was signed out at ${route}`).not.toBe("/login");
         const redirected = landed.pathname !== route.split("?")[0];
@@ -71,7 +74,7 @@ test.describe("dashboard audit", () => {
           route,
           status: response?.status() ?? 0,
           landedOn: landed.pathname + landed.search,
-          heading: await page.locator("h1").first().innerText({ timeout: 5_000 }).catch(() => ""),
+          heading,
           errorPanel: (await page.getByText(/^Could not load|^Workspace error/).count()) > 0,
           phoneOverflow: 0,
           axe: [],

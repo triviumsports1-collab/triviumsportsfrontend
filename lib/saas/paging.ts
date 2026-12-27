@@ -20,3 +20,16 @@ export function withQuery(path: string, query: Record<string, string | number | 
   const text = params.toString();
   return text ? `${path}?${text}` : path;
 }
+
+/** One page as the API returns it (its pages count from 0), for `Pager`. */
+export function serverSlice<T>({ content, page, size, totalElements }: { content: T[]; page: number; size: number; totalElements: number }): Slice<T> {
+  const start = page * size;
+  return {
+    items: content,
+    page: page + 1,
+    pages: Math.max(1, Math.ceil(totalElements / size)),
+    from: content.length === 0 ? 0 : start + 1,
+    to: start + content.length,
+    total: totalElements,
+  };
+}

@@ -553,6 +553,8 @@ export type Invoice = {
   totalCents: number;
   periodStart: string;
   periodEnd: string;
+  /** One line per entry of approved hours. */
+  lines?: { id: string; timesheetId: string; minutesWorked: number; billCentsPerHour: number; amountCents: number }[];
   /** Approved hours left off this invoice because they are not linked to a placement of this club. */
   skippedTimesheetIds?: string[];
   deliveryStatus?: InvoiceDeliveryStatus;

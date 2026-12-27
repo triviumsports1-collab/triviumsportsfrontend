@@ -1,53 +1,61 @@
 import { AtsWorkspace } from "@/components/saas/ats-workspace";
 import { DashboardPage } from "@/components/saas/dashboard-page";
 import { LoadError } from "@/components/saas/load-error";
-import { readJson, requirePage, springFetch, failedStatus } from "@/lib/api/server";
-import type { Organization, PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
+import { loadJson, requirePage } from "@/lib/api/server";
+import type { PipelineApplication, PipelineApplicationDetail } from "@/lib/api/types";
 import { pageMetadata } from "@/lib/auth/access";
+import { chooseClub } from "@/lib/saas/club-page";
 
 export const metadata = pageMetadata("/dashboard/club/hiring");
 
 export const dynamic = "force-dynamic";
 
-export default async function ClubHiringPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ applicationId?: string; view?: string }>;
-}) {
-  await requirePage("/dashboard/club/hiring");
-  const defaults = await searchParams;
-  const view = defaults.view === "list" ? "list" : "board";
-  const [orgsRes, appsRes] = await Promise.all([
-    springFetch("/api/v1/organizations"),
-    springFetch("/api/v1/applications"),
+type Query = {
+  applicationId?: string;
+  view?: string;
+  q?: string;
+  stage?: string;
+  jobId?: string;
+  /** The board's own club filter. `org` is the club chosen on the other pages. */
+  organizationId?: string;
+  org?: string;
+};
+
+export default async function ClubHiringPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const me = await requirePage("/dashboard/club/hiring");
+  const params = await searchParams;
+  const [{ clubs, failed }, applications, detail] = await Promise.all([
+    chooseClub(me, "/dashboard/club/hiring", undefined),
+    loadJson<PipelineApplication[]>("/api/v1/applications"),
+    params.applicationId
+      ? loadJson<PipelineApplicationDetail>(`/api/v1/applications/${encodeURIComponent(params.applicationId)}`)
+      : null,
   ]);
-  let loadFailed: number | null = null;
-  const orgs = orgsRes.ok ? await readJson<Organization[]>(orgsRes) : [];
-  loadFailed ??= failedStatus(orgsRes);
-  const applications = appsRes.ok ? await readJson<PipelineApplication[]>(appsRes) : [];
-  loadFailed ??= failedStatus(appsRes);
-  let detail: PipelineApplicationDetail | null = null;
-  if (defaults.applicationId) {
-    const detailRes = await springFetch(`/api/v1/applications/${defaults.applicationId}`);
-    if (detailRes.ok) {
-      detail = await readJson<PipelineApplicationDetail>(detailRes);
-    }
-  }
+  const chosen = clubs.find((club) => club.id === (params.organizationId ?? params.org));
   return (
-    <DashboardPage title="Hiring" wide>
-      {loadFailed ? <LoadError what="part of this page" status={loadFailed} /> : null}
-      <p className="max-w-2xl text-sm leading-6 text-ink-muted">
-        Applicants for your club tennis jobs. Update stages on your roster only — Trivium handles club assignment after hire.
-      </p>
-      <AtsWorkspace
-        applications={applications}
-        initialDetail={detail}
-        organizations={orgs}
-        view={view}
-        selectedId={defaults.applicationId}
-        path="/dashboard/club/hiring"
-        showPlacement={false}
-      />
+    <DashboardPage
+      title="Hiring"
+      description="People who applied for your club's tennis jobs. Move them through the stages; Trivium places them with your club once they are hired."
+      wide
+    >
+      {failed ? <LoadError what="part of this page" status={failed} /> : null}
+      {applications.ok ? (
+        <AtsWorkspace
+          applications={applications.data}
+          initialDetail={detail?.ok ? detail.data : null}
+          organizations={clubs}
+          view={params.view === "list" ? "list" : "board"}
+          selectedId={params.applicationId}
+          path="/dashboard/club/hiring"
+          showPlacement={false}
+          initialQuery={params.q ?? ""}
+          initialStage={params.stage ?? ""}
+          initialJobId={params.jobId ?? ""}
+          initialOrgId={chosen?.id ?? ""}
+        />
+      ) : (
+        <LoadError what="applicants" status={applications.status} />
+      )}
     </DashboardPage>
   );
 }
