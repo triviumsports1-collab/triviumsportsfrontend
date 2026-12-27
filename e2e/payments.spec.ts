@@ -144,6 +144,13 @@ test.describe("payments", () => {
     await signIn(page, seed.finance, seed.password);
     await page.goto("/dashboard/finance/periods");
     const period = page.getByRole("row").filter({ has: page.locator(`a[href$="/finance/periods/${seed.periodId}"]`) });
+    // The test's period is an old one. On a database with many periods it is on a later page.
+    const next = page.getByRole("link", { name: "Next" });
+    for (let turn = 2; (await period.count()) === 0 && (await next.count()) > 0; turn++) {
+      await next.click();
+      await expect(page).toHaveURL(new RegExp(`page=${turn}`));
+      await page.waitForLoadState("networkidle");
+    }
     await period.getByRole("button", { name: /^Lock period/ }).click();
     const lock = dialog(page).getByRole("button", { name: "Lock period" });
     await expect(lock).toBeDisabled();
