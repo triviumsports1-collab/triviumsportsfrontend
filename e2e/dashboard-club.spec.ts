@@ -50,6 +50,8 @@ test.describe("club", () => {
     await expect(north.filter({ hasText: "$2,400.00" })).toContainText("To pay");
 
     await page.getByRole("navigation", { name: "Choose club" }).getByRole("link", { name: seed.southClub }).click();
+    // South can already be the club shown first, so wait for the address and not only the heading.
+    await expect(page).toHaveURL(new RegExp(`org=${seed.southClubId}`));
     await expect(page.getByRole("heading", { level: 1, name: seed.southClub })).toBeVisible();
     for (const [name, title] of [["Hours", "Hours"], ["Venues", "Venues"], ["Invoices", "Invoices"]]) {
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
