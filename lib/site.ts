@@ -29,6 +29,8 @@ export const routes = {
   about: "/about",
   faq: "/faq",
   contact: "/contact",
+  /** Answers 404 until BLOG_PUBLIC_ENABLED is "true"; the menus and the footer follow the same switch. */
+  blog: "/blog",
   getStarted: "/get-started",
   privacy: "/privacy",
   login: "/login",
@@ -79,6 +81,7 @@ export const primaryNav = [
   // guards that the Primary nav carries no "Jobs" link (curated agency, not a job board).
   // That hub is linked contextually instead (components/marketing/related-links.tsx).
   { href: routes.faq, label: "FAQ" },
+  { href: routes.blog, label: "Blog" },
   { href: routes.about, label: "About" },
 ] as const;
 
@@ -89,6 +92,7 @@ export const mobileNav = [
   { href: routes.players, label: "Players" },
   { href: routes.clubs, label: "Clubs & academies" },
   { href: routes.howItWorks, label: "How it works" },
+  { href: routes.blog, label: "Blog" },
   { href: routes.about, label: "About" },
   { href: routes.faq, label: "FAQ" },
   { href: routes.contact, label: "Contact" },

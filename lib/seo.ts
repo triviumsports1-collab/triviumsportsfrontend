@@ -28,7 +28,7 @@ export type SeoPage = {
   status: "live" | "draft";
 };
 
-export type MarketingRoute = Exclude<keyof typeof routes, "login" | "forgotPassword" | "dashboard">;
+export type MarketingRoute = Exclude<keyof typeof routes, "blog" | "login" | "forgotPassword" | "dashboard">;
 
 export const pages: Record<MarketingRoute, SeoPage> = {
   home: {

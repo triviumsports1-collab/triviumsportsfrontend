@@ -1,3 +1,4 @@
+import { blogOpen } from "@/lib/blog/public";
 import { isLive } from "@/lib/seo";
 import { routes, site, whatsappUrl } from "@/lib/site";
 import { TriviumLogo } from "@/components/marketing/tennis-mark";
@@ -49,6 +50,7 @@ const columns = [
     title: "Company",
     links: [
       { href: routes.about, label: "About" },
+      ...(blogOpen ? [{ href: routes.blog, label: "Blog" }] : []),
       { href: routes.faq, label: "FAQ" },
       { href: routes.contact, label: "Contact" },
       { href: routes.privacy, label: "Privacy" },

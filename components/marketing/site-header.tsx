@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { mobileNav, primaryNav, routes } from "@/lib/site";
 import { TriviumLogo } from "@/components/marketing/tennis-mark";
 
-export function SiteHeader() {
+/** @param props.blog whether the blog is open; without it the menus leave the link out */
+export function SiteHeader({ blog }: { blog: boolean }) {
+  const shown = (link: { href: string }) => blog || link.href !== routes.blog;
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [open, setOpen] = useState(false);
@@ -42,7 +44,7 @@ export function SiteHeader() {
           className="hidden items-center gap-5 whitespace-nowrap text-sm font-medium text-white/90 xl:flex 2xl:gap-7"
           aria-label="Primary"
         >
-          {primaryNav.map((link) => {
+          {primaryNav.filter(shown).map((link) => {
             const current =
               link.href === "/"
                 ? pathname === "/"
@@ -89,7 +91,7 @@ export function SiteHeader() {
           className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0F1C16] px-4 py-3 xl:hidden"
         >
           <nav className="mx-auto flex max-w-6xl flex-col pb-4" aria-label="Mobile">
-            {mobileNav.map((link) => (
+            {mobileNav.filter(shown).map((link) => (
               <a
                 key={link.href}
                 href={link.href}
