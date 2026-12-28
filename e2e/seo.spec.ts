@@ -137,3 +137,24 @@ test("internal links resolve and no published page is orphaned", async ({ reques
   }
   expect(problems, problems.join("\n")).toEqual([]);
 });
+
+test("account pages ask not to be listed, and search engines may read that", async ({ request }) => {
+  const rules = await (await request.get("/robots.txt")).text();
+  const { locs } = await sitemapUrls(request);
+  for (const page of ["/dashboard", "/dashboard/ops/leads", "/login", "/kiosk", "/forgot-password", "/reset-password", "/verify-email", "/invite"]) {
+    const answer = await request.get(page, { maxRedirects: 0 });
+    expect(answer.headers()["x-robots-tag"], page).toContain("noindex");
+    // Blocked in robots.txt, the page could still be listed, because "noindex" is never read.
+    expect(rules, page).not.toContain(`Disallow: /${page.split("/")[1]}`);
+    expect(locs.some((loc) => new URL(loc).pathname.startsWith(page)), `${page} in the sitemap`).toBe(false);
+  }
+  for (const page of ["/", "/coaches"]) {
+    expect((await request.get(page)).headers()["x-robots-tag"], page).toBeUndefined();
+  }
+});
+
+test("Google Search Console can verify the site", async ({ request }) => {
+  const answer = await request.get("/googlea4c281c8e7f787cf.html", { maxRedirects: 0 });
+  expect(answer.status()).toBe(200);
+  expect((await answer.text()).trim()).toBe("google-site-verification: googlea4c281c8e7f787cf.html");
+});

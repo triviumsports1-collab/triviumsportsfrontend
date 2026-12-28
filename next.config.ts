@@ -39,6 +39,12 @@ const nextConfig: NextConfig = {
         has: [{ type: "host", value: "(?<previewHost>.*\\.vercel\\.app)" }],
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      // Pages for someone with an account or a link: never in search results. app/robots.ts leaves them open so that
+      // search engines can read this.
+      {
+        source: "/:page(dashboard|login|kiosk|forgot-password|reset-password|verify-email|invite)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       // Coach time: one location reading at clock in/out (coach hours) and setting a venue position (club venues).
       // Later rules override earlier ones with the same key, so geolocation stays blocked everywhere else.
       ...["/dashboard/coach/timesheets", "/dashboard/club/venues"].map((source) => ({
