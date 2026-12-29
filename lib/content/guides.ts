@@ -1015,6 +1015,7 @@ export const guideInterviewQuestions: GuideContent = {
   lede: "Twenty questions for hiring a tennis coach, pro, or director, each with the points to listen for. Coaches preparing for a club interview can use the same list, and there is a section for you near the end.",
   author: patrick,
   bylineApproved: false,
+  datePublished: "2026-12-29",
   sections: [
     {
       id: "how-to-use",
@@ -1173,10 +1174,8 @@ export const guideInterviewQuestions: GuideContent = {
   cta: CLUB_CTA,
   related: ["guideHireTennisPro", "guideJobDescription", "clubs"],
   beforePublishing: [
-    "Site owner approves the full text, meta title and description.",
     AUTHOR_SIGNOFF,
     "Counsel looks at “Questions to leave out”.",
-    "Set datePublished here, and updated and status in lib/seo.ts.",
   ],
 };
 

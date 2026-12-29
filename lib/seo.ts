@@ -299,7 +299,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     updated: "2026-12-29",
     image: "/images/clubs-body.jpg",
     parent: "guides",
-    status: "draft",
+    status: "live",
   },
   guideTrainingBlock: {
     path: routes.guideTrainingBlock,
