@@ -259,11 +259,11 @@ export const pages: Record<MarketingRoute, SeoPage> = {
   },
   guideCertifications: {
     path: routes.guideCertifications,
-    title: "Tennis Coach Certifications: RSPA, PTR, USTA Compared",
+    title: "PTR vs RSPA (USPTA) vs USTA: Tennis Certifications",
     description:
-      "RSPA (formerly USPTA), PTR, and USTA coaching pathways compared: levels, what U.S. clubs ask for, and which to start with.",
-    keywords: ["tennis coach certification", "RSPA vs PTR", "USPTA certification", "USTA coaching"],
-    updated: "2026-11-29",
+      "PTR, RSPA (formerly USPTA), and USTA Coaching certification compared: levels, entry costs, workshops, and how USTA Coaching treats ITF levels.",
+    keywords: ["tennis coach certification", "USPTA vs PTR", "PTR certification", "USPTA certification", "USTA coaching certification"],
+    updated: "2026-12-29",
     image: "/images/coaches-body.jpg",
     parent: "guides",
     status: "live",

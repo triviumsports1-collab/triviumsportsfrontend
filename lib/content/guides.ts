@@ -88,6 +88,18 @@ const SRC = {
     url: "https://members.rspa.net/USPTA/About_USPTA/Who_We_Are/RSPA%20Brand%20FAQ.aspx",
   },
   ptr: { label: "PTR — Professional Tennis Registry, certification", url: "https://ptrtennis.org/en/certification/" },
+  ptrFaq: { label: "PTR — FAQ: steps, membership cost and levels", url: "https://ptrtennis.org/en/faq" },
+  rspaTennis: { label: "RSPA — Tennis certification", url: "https://rspa.net/tennis-certification/" },
+  rspaFees: { label: "RSPA — Membership and fee structure", url: "https://rspa.net/membership-hub/" },
+  ustaPathway: { label: "USTA Coaching — Learning pathway, 2026 costs and FAQ", url: "https://www.ustacoaching.com/en/home/learning-pathway.html" },
+  ustaEquivalency: {
+    label: "USTA Coaching — Third-party equivalency chart (PDF)",
+    url: "https://www.ustacoaching.com/content/dam/coaching/public-pages/pdfs/coaching-education-equivalency-graphic.pdf",
+  },
+  ustaEquivalencyApplication: {
+    label: "USTA Coaching — Equivalency application",
+    url: "https://www.ustacoaching.com/en/home/learning-pathway/usta-coaching-equivalency-application.html",
+  },
   safePlay: { label: "USTA — Safe Play FAQs", url: "https://www.usta.com/en/home/safe-play/usta-safe-play-faqs.html" },
 } as const;
 
@@ -223,8 +235,8 @@ export const guideCertifications: GuideContent = {
   key: "guideCertifications",
   slug: "tennis-coach-certifications",
   audience: "Coaches",
-  title: "Tennis coach certifications compared: RSPA, PTR and USTA",
-  lede: "Three names come up in almost every U.S. club conversation about credentials: the RSPA (formerly the USPTA), the PTR, and the USTA's Safe Play approval. They do different jobs. This guide sets out what each one is, as its own official pages describe it.",
+  title: "PTR vs RSPA (USPTA) vs USTA: tennis coach certifications compared",
+  lede: "Three organizations certify tennis coaches in the U.S.: the PTR, the RSPA (the USPTA until 2024), and now USTA Coaching. This guide compares their levels, entry costs, and workshops, and shows how USTA Coaching treats a PTR, RSPA, or ITF qualification you already hold.",
   author: miguel,
   reviewer: patrick,
   bylineApproved: false,
@@ -236,27 +248,37 @@ export const guideCertifications: GuideContent = {
       blocks: [
         {
           kind: "table",
-          caption: "U.S. tennis coaching credentials, as described by each body's official pages",
-          head: ["Body", "What it is", "Levels or steps", "Official page"],
+          caption: "From each organization's official pages, checked on December 29, 2026. Fees change, so confirm them before you register.",
+          head: ["", "PTR", "RSPA (formerly USPTA)", "USTA Coaching"],
           rows: [
+            ["Full name", "Professional Tennis Registry", "Racquet Sports Professionals Association", "The coaching arm of the United States Tennis Association"],
+            ["Levels", "Four: Level 1 to Level 4", "Four: Instructor, Professional, Elite, Master", "Development Coach badge, then Associate and Professional. Specialist is listed for 2026 and Master for 2027"],
+            ["First step", "Join, then take a Level 1 workshop", "Apply, study online, then take a workshop", "Development Coach badge: six online modules and a 3.5-hour workshop"],
+            ["Format", "In person or virtual", "In person or virtual", "Online modules plus workshops. Certifications include in-person work"],
             [
-              "RSPA (formerly USPTA)",
-              "Racquet Sports Professionals Association. New name of the United States Professional Tennis Association since September 17, 2024. Certifies tennis, pickleball, padel, platform tennis, and squash.",
-              "Instructor → Professional → Elite → Master",
-              "rspa.net",
+              "Entry cost",
+              "$262 new membership. The workshop is extra",
+              "$499 application and $380 annual dues (prorated) in the U.S. and Canada. International: $295 and $225",
+              "Package from $49 a year. Workshops: $40 to $80 for the badge, $185 for Associate, $660 for Professional",
             ],
-            [
-              "PTR",
-              "Professional Tennis Registry, a tennis-teacher certification organisation.",
-              "See the PTR for current levels and requirements",
-              "ptrtennis.org",
-            ],
-            [
-              "USTA Safe Play",
-              "The USTA's athlete-safeguarding approval. Not a teaching certification.",
-              "Personal information; SafeSport training and Safe Play policy acknowledgment (annual); criminal background screening (every two years)",
-              "usta.com/safeplay",
-            ],
+            ["Safe Play", "Required to certify", "A background check is part of joining", "Required before a certification"],
+          ],
+        },
+        { kind: "p", text: "Do you need one? USTA Coaching's own answer to “Is a certification required to coach tennis?” is no, though it adds that employers often value one. Many club job descriptions ask for it." },
+      ],
+    },
+    {
+      id: "uspta-vs-ptr",
+      heading: "USPTA vs PTR: the main differences",
+      blocks: [
+        { kind: "p", text: "The USPTA is now the RSPA, so “USPTA vs PTR” and “RSPA vs PTR” are the same question. Both are long-standing, both have four levels, and clubs commonly name both in the same job description. The practical differences are these." },
+        {
+          kind: "list",
+          items: [
+            "Sports: the RSPA certifies tennis, pickleball, padel, platform tennis, and squash under one association. The PTR certifies tennis, and runs pickleball and padel under the sister names PPR and PCR.",
+            "Entry requirements: the RSPA lists a minimum age of 18 and a 4.0 player rating, and recommends 6 to 12 months of coaching experience. The PTR describes Level 1 as the entry point for coaches just starting out.",
+            "Where you live: the PTR says its virtual Level 1 is available worldwide. The RSPA has a separate, lower fee for international members.",
+            "Insurance: both include liability cover once you are certified. The PTR states $8 million and the RSPA $6 million. The RSPA notes that cover can differ outside the U.S.",
           ],
         },
       ],
@@ -265,16 +287,69 @@ export const guideCertifications: GuideContent = {
       id: "rspa",
       heading: "RSPA (formerly USPTA)",
       blocks: [
-        { kind: "p", text: "The RSPA states that as of September 17, 2024, it is the new name for the United States Professional Tennis Association. It made the change to bring certification in five racquet sports — tennis, pickleball, padel, platform tennis, and squash — under one association." },
-        { kind: "p", text: "Coaches certified under the USPTA name do not need to re-certify: the RSPA says members keep their certification status and credits, and that USPTA memberships are now RSPA memberships. Its professional pathway runs from Instructor to Professional to Elite to Master." },
+        { kind: "p", text: "The RSPA became the new name of the United States Professional Tennis Association on September 17, 2024. If you were certified under the USPTA name, you do not need to re-certify: members keep their certification status and credits." },
+        {
+          kind: "list",
+          items: [
+            "Instructor (Level 1) and Professional (Level 2): the two levels for certified teaching members.",
+            "Elite (Level 3): adds facility operations and management. The RSPA estimates 16 to 34 hours and lists a fee of $79, or $129 with on-court testing.",
+            "Master (Level 4): needs ten years at Elite, plus 80 hours of specialty courses or 300 hours of RSPA education, and a portfolio.",
+          ],
+        },
+        { kind: "p", text: "Certified elsewhere already? The RSPA invites you to send your current certification for review. It waives the application fee, and you pay prorated dues and take a welcome course." },
       ],
     },
     {
       id: "ptr",
       heading: "PTR (Professional Tennis Registry)",
       blocks: [
-        { kind: "p", text: "The PTR (Professional Tennis Registry) is the other tennis-teaching certification body you will see named alongside the RSPA in U.S. club job descriptions." },
-        { kind: "p", text: "Check the PTR's own certification page for its current levels and requirements before you register." },
+        { kind: "p", text: "The PTR was founded in 1976 and says its certification is recognized in 125 countries. Everyone starts at Level 1. The PTR's own pages use different names for some levels, so give the level number on your résumé." },
+        {
+          kind: "list",
+          items: [
+            "Level 1: coaching fundamentals, group management, and session design.",
+            "Level 2: technical and tactical coaching for intermediate and competitive players, and leading programs.",
+            "Level 3: high-performance player development and mentoring.",
+            "Level 4: the highest designation.",
+          ],
+        },
+        { kind: "p", text: "To certify you join, sign up for a workshop, and complete Safe Play, first aid and CPR, an online pre-course, and an online assessment. The virtual route has two four-hour video sessions and asks for a coaching video." },
+      ],
+    },
+    {
+      id: "usta-coaching",
+      heading: "USTA Coaching certification",
+      blocks: [
+        { kind: "p", text: "USTA Coaching is the newest of the three, and its pathway is still being released. It starts with the Development Coach badge, which is not a certification. You then need Safe Play approval and a paid package, and you must be at least 18." },
+        {
+          kind: "list",
+          items: [
+            "Associate: the first formal certification. Four badges and one two-day workshop.",
+            "Professional: four badges, two electives, and further workshops. USTA Coaching estimates 30 to 40 hours.",
+            "Specialist and Master: listed as coming in 2026 and 2027. Check whether they are open before you plan around them.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "existing-certification",
+      heading: "Already certified? What USTA Coaching recognizes",
+      blocks: [
+        { kind: "p", text: "USTA Coaching publishes a chart that places PTR, RSPA, and ITF qualifications on its own pathway. For a coach who qualified outside the U.S., the ITF rows are the ones to look at." },
+        {
+          kind: "table",
+          caption: "Highest open USTA Coaching level shown for each qualification, from its third-party equivalency chart, checked on December 29, 2026.",
+          head: ["You hold", "USTA Coaching level"],
+          rows: [
+            ["PTR Level 1", "Associate"],
+            ["PTR Level 2 or higher", "Professional"],
+            ["RSPA Instructor (Level 1)", "Development Coach badge"],
+            ["RSPA Professional (Level 2) or higher", "Professional"],
+            ["ITF Play Tennis", "Associate"],
+            ["ITF Level 1 or higher", "Professional"],
+          ],
+        },
+        { kind: "p", text: "The chart is a guide, not a promise. You need a Rally, Pro, or Pro Plus package and Safe Play approval. Coaches certified outside the U.S. apply with their documents, and USTA Coaching asks for at least four weeks to review them. National federation certificates are not on the chart, so ask USTA Coaching how it would treat yours." },
       ],
     },
     {
@@ -291,7 +366,7 @@ export const guideCertifications: GuideContent = {
             "Criminal background screening — required every two years.",
           ],
         },
-        { kind: "p", text: "The USTA notes that its background-screening program can change without notice, so confirm the current steps on its Safe Play pages." },
+        { kind: "p", text: "The screening form asks for a Social Security number, and has an option for people who do not have one. If you live outside the U.S., the USTA asks you to contact it first. Its screening program can change without notice, so confirm the current steps on its Safe Play pages." },
       ],
     },
     {
@@ -315,23 +390,36 @@ export const guideCertifications: GuideContent = {
         {
           kind: "list",
           items: [
-            "Starting out in club teaching: an entry-level RSPA or PTR certification, plus Safe Play if juniors are part of the job.",
+            "Starting out in club teaching: an entry-level PTR or RSPA certification, plus Safe Play if juniors are part of the job. Ask the clubs you want to work for which one they name.",
+            "Still outside the U.S.: compare the PTR's virtual Level 1 with the RSPA's international membership.",
+            "Holding an ITF qualification: read the USTA Coaching chart first. You may not need to start at the beginning.",
             "Already certified with the USPTA: you hold RSPA certification now; no new exam is needed to keep it.",
-            "Moving toward high-performance work: the higher rungs of either pathway, and a playing and coaching record directors can check.",
+            "Moving toward high-performance work: the higher levels of either pathway, and a playing and coaching record directors can check.",
           ],
         },
         { kind: "links", to: ["guideBecomeCoach", "jobs"] },
       ],
     },
   ],
-  sources: [SRC.rspaFaq, SRC.rspaBrand, SRC.ptr, SRC.safePlay],
+  sources: [
+    SRC.ptr,
+    SRC.ptrFaq,
+    SRC.rspaTennis,
+    SRC.rspaFees,
+    SRC.rspaFaq,
+    SRC.rspaBrand,
+    SRC.ustaPathway,
+    SRC.ustaEquivalency,
+    SRC.ustaEquivalencyApplication,
+    SRC.safePlay,
+  ],
   cta: COACH_CTA,
   related: ["guideBecomeCoach", "coaches", "jobs"],
   beforePublishing: [
     WORD_FLOOR,
     AUTHOR_SIGNOFF,
-    "Confirm the PTR's current level names on ptrtennis.org (its pages could not be read automatically) and add them to the table.",
-    "Re-check every RSPA and USTA statement against the linked official pages on the publish date.",
+    "Re-check fees, levels and the equivalency chart against the linked official pages every six months, and change the dates in the two table captions.",
+    "The USTA pathway page and its chart disagree on RSPA Elite at Specialist level. Leave Specialist out until it opens.",
   ],
 };
 
