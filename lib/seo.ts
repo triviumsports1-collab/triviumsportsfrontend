@@ -103,13 +103,13 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     path: routes.clubs,
     title: "Tennis Club Staffing Agency for U.S. Clubs | Trivium",
     description:
-      "Curated shortlists of international tennis coaches for U.S. clubs and academies, with retention check-ins and a single point of contact.",
+      "Year-round and seasonal tennis coach recruiting for U.S. clubs and academies. Curated shortlists, one point of contact, and check-ins after the start.",
     keywords: [
       "tennis club staffing agency",
       "tennis coach recruiting agency",
       "tennis academy staffing",
     ],
-    updated: "2026-10-19",
+    updated: "2026-12-29",
     image: "/images/clubs-hero.jpg",
     status: "live",
   },
@@ -178,13 +178,13 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     path: routes.hireInternational,
     title: "Hire International Tennis Coaches for U.S. Clubs",
     description:
-      "Curated shortlists of international and post-collegiate tennis coaches for U.S. clubs and academies. One point of contact, retention check-ins.",
+      "Hire international tennis coaches for your U.S. club: what a shortlist includes, how a search works, and what to have ready for the first call.",
     keywords: [
       "hire international tennis coaches",
       "international tennis coach recruitment",
       "foreign tennis pros for U.S. clubs",
     ],
-    updated: "2026-11-29",
+    updated: "2026-12-29",
     image: "/images/clubs-body.jpg",
     parent: "clubs",
     status: "live",

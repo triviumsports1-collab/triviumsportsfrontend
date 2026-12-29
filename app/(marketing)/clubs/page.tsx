@@ -66,6 +66,13 @@ export default function ClubsPage() {
       <Section>
         <h2 className="text-3xl font-semibold tracking-tight">{legacyClubs.whoHeading}</h2>
         <p className="mt-4 max-w-3xl text-base leading-7 text-ink-muted">{legacyClubs.whoBody}</p>
+        <p className="mt-4 max-w-3xl text-base leading-7 text-ink-muted">
+          Looking abroad? See how to{" "}
+          <a className="font-medium text-ink underline" href={routes.hireInternational}>
+            hire international tennis coaches
+          </a>
+          .
+        </p>
         <ul className="mt-10 grid gap-6 md:grid-cols-2">
           {legacyHowItWorks.clubSteps.map((item) => (
             <li key={item.t}>

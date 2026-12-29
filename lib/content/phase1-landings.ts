@@ -84,7 +84,7 @@ const clubImmigrationQuestion = faqGroups[2].items[1];
 export const hireInternationalContent: LandingContent = {
   kicker: "For clubs & academies",
   title: "Hire international tennis coaches for your U.S. club",
-  lede: legacyClubs.lede,
+  lede: "Many international coaches trained abroad, then played college tennis in the U.S. We introduce clubs to coaches whose level, teaching range, and dates fit the program.",
   heroImage: "/images/clubs-hero.jpg",
   heroAlt: "Outdoor hard courts at a U.S. tennis club",
   primaryCta: { href: "#club-intake", label: "Share your staffing needs" },

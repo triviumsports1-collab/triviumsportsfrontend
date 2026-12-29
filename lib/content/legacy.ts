@@ -90,8 +90,8 @@ export const legacyCoaches = {
 
 export const legacyClubs = {
   kicker: "FOR EMPLOYERS",
-  title: "Reliable tennis coaching talent, a global perspective, and full-service support.",
-  lede: "Each year, standout international tennis graduates are ready to coach in the U.S. We deliver curated shortlists so your program can move on a clear timeline.",
+  title: "Tennis club staffing and recruiting for U.S. clubs and academies",
+  lede: "Tell us the role, the schedule, and the season. We recruit and screen tennis coaches, send you a curated shortlist, and stay in touch after your coach starts.",
   expectHeading: "What you can expect from us",
   expectP1:
     "We reduce hiring risk with a transparent process that stays human. From day one we align role scope, culture, and timelines. When a placement raises an immigration question, we work with immigration counsel.",
