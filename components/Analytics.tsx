@@ -1,41 +1,35 @@
-/**
- * Google Analytics 4 — Next.js App Router integration.
- *
- * Uses `next/script` with strategy="afterInteractive" so the gtag library
- * loads after the page becomes interactive and never blocks rendering or
- * hydration.  This matches Google's recommended snippet exactly.
- *
- * Mount this component exactly once — inside <body> in app/layout.tsx.
- * It is a Server Component and renders nothing when the measurement ID is
- * not configured (e.g. local dev without NEXT_PUBLIC_GA_MEASUREMENT_ID set).
- */
+"use client";
+
+import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { GA_MEASUREMENT_ID, isAnalyticsEnabled } from "@/lib/analytics/gtag";
+import { useSyncExternalStore } from "react";
+import { GA_MEASUREMENT_ID, gaInitScript, isMeasuredHost, isMeasuredPath } from "@/lib/analytics/gtag";
 
-const UNMEASURED = ["/kiosk", "/forgot-password", "/reset-password", "/verify-email", "/invite", "/blog/preview", "/blog/unsubscribe"];
+const subscribe = () => () => {};
+const onMeasuredHost = () => isMeasuredHost(window.location.hostname);
+const onServer = () => false;
 
+/**
+ * Google Analytics 4, for visitors of the public pages on the live site only. Mounted once, in app/layout.tsx.
+ *
+ * Only the browser knows the real host name, so the server and the first client render give nothing and hydration matches.
+ */
 export default function Analytics() {
-  if (!isAnalyticsEnabled()) {
+  const measuredHost = useSyncExternalStore(subscribe, onMeasuredHost, onServer);
+  const pathname = usePathname();
+
+  if (!GA_MEASUREMENT_ID || !measuredHost || !isMeasuredPath(pathname)) {
     return null;
   }
 
   return (
     <>
-      {/* Load the GA4 gtag.js library */}
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
         strategy="afterInteractive"
       />
-
-      {/* Initialise the data layer and send the initial page-view */}
       <Script id="ga4-init" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          // These pages are opened with a secret in the link, so they are never measured.
-          if (!${JSON.stringify(UNMEASURED)}.includes(location.pathname)) gtag('config', '${GA_MEASUREMENT_ID}');
-        `}
+        {gaInitScript(GA_MEASUREMENT_ID)}
       </Script>
     </>
   );
