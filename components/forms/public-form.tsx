@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useState, useSyncExternalStore } from "react";
 import { HoneypotField, honeypotFilled } from "@/components/forms/honeypot-field";
 import { QuestionFields } from "@/components/forms/question-fields";
 import { TurnstileWidget } from "@/components/forms/turnstile-widget";
@@ -10,6 +10,8 @@ import { fieldErrorMap, isRecord, parseProblem } from "@/lib/api/problem";
 import { type PublicForm as PublicFormSlug, type Question, readAnswers } from "@/lib/forms/questions";
 import { site } from "@/lib/site";
 import { isTurnstileEnabled } from "@/lib/spam/turnstile";
+
+const subscribeToNothing = () => () => {};
 
 /** One public form with its published questions, sent to the API through the site. */
 export function PublicForm({
@@ -25,6 +27,8 @@ export function PublicForm({
   onSent: () => void;
   children?: ReactNode;
 }) {
+  // The form is in the HTML before the scripts run. Sent that early, the browser would put the answers in the address.
+  const ready = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const [pending, setPending] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -87,8 +91,9 @@ export function PublicForm({
         <TurnstileWidget onToken={onToken} resetSignal={captchaReset} />
         <button
           type="submit"
-          disabled={pending}
-          className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated disabled:opacity-60"
+          disabled={!ready || pending}
+          aria-busy={pending || undefined}
+          className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated aria-busy:opacity-60"
         >
           {pending ? "Sending…" : submitLabel}
         </button>

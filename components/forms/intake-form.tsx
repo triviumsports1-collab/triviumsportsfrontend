@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { PublicForm } from "@/components/forms/public-form";
 import { type AudiencePath, intakeSlugs } from "@/lib/forms/intake-paths";
 import type { Question } from "@/lib/forms/questions";
@@ -25,25 +24,21 @@ const paths: { id: AudiencePath; title: string; lede: string }[] = [
   },
 ];
 
-function isPath(value: string | null): value is AudiencePath {
-  return value === "coach" || value === "player" || value === "club";
-}
-
 const headings: Record<AudiencePath, string> = { coach: "Coach intake", player: "Player intake", club: "Club intake" };
 
 export function IntakeForm({
   forms,
   lockedPath,
+  initialPath,
   id = "intake",
 }: {
   /** The published questions of every path the visitor can choose here. */
   forms: Partial<Record<AudiencePath, Question[]>>;
   lockedPath?: AudiencePath;
+  initialPath?: AudiencePath;
   id?: string;
 }) {
-  const searchParams = useSearchParams();
-  const queryPath = searchParams.get("path");
-  const [path, setPath] = useState<AudiencePath | null>(lockedPath ?? (isPath(queryPath) ? queryPath : null));
+  const [path, setPath] = useState<AudiencePath | null>(lockedPath ?? initialPath ?? null);
   const [submitted, setSubmitted] = useState(false);
 
   if (submitted) {

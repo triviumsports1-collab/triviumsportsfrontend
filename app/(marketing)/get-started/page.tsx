@@ -1,12 +1,14 @@
 import { IntakeSection } from "@/components/forms/intake-section";
 import { FramedPhoto, PageHero, Section } from "@/components/marketing/page-shell";
 import { PageSeo } from "@/components/seo/page-seo";
+import { isAudiencePath } from "@/lib/forms/intake-paths";
 import { pageMetadata } from "@/lib/seo";
 import { routes } from "@/lib/site";
 
 export const metadata = pageMetadata("getStarted");
 
-export default function GetStartedPage() {
+export default async function GetStartedPage({ searchParams }: { searchParams: Promise<{ path?: string | string[] }> }) {
+  const { path } = await searchParams;
   return (
     <main>
       <PageSeo page="getStarted" crumbName="Get started" />
@@ -24,7 +26,7 @@ export default function GetStartedPage() {
             src="/images/coaches-body.jpg"
             alt="A basket of tennis balls next to the net"
           />
-          <IntakeSection />
+          <IntakeSection initialPath={isAudiencePath(path) ? path : undefined} />
         </div>
       </Section>
     </main>
