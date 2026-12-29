@@ -52,6 +52,7 @@ export const routes = {
   guideCertifications: "/guides/tennis-coach-certifications",
   guideHireTennisPro: "/guides/how-to-hire-a-tennis-pro",
   guideJobDescription: "/guides/tennis-pro-job-description",
+  guideInterviewQuestions: "/guides/tennis-coach-interview-questions",
   guideTrainingBlock: "/guides/tennis-training-block-usa",
   guideCompetitionPlanning: "/guides/tennis-competition-planning-usa",
   // P2.6: drafted, but HELD by the strategy until ops + counsel approve (see lib/content/guides.ts).

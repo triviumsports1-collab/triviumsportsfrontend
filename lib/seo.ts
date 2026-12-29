@@ -290,6 +290,17 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     parent: "guides",
     status: "live",
   },
+  guideInterviewQuestions: {
+    path: routes.guideInterviewQuestions,
+    title: "20 Tennis Coach Interview Questions for Clubs",
+    description:
+      "Twenty interview questions for tennis coaches, pros, and directors, what a strong answer includes, a scoring scale, and tips for coaches.",
+    keywords: ["tennis coach interview questions", "tennis pro interview questions", "tennis director interview questions"],
+    updated: "2026-12-29",
+    image: "/images/clubs-body.jpg",
+    parent: "guides",
+    status: "draft",
+  },
   guideTrainingBlock: {
     path: routes.guideTrainingBlock,
     title: "Planning a Tennis Training Block in the USA",

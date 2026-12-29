@@ -105,6 +105,18 @@ const SRC = {
     url: "https://www.ustacoaching.com/en/home/learning-pathway/usta-coaching-equivalency-application.html",
   },
   safePlay: { label: "USTA — Safe Play FAQs", url: "https://www.usta.com/en/home/safe-play/usta-safe-play-faqs.html" },
+  opmInterviews: {
+    label: "U.S. Office of Personnel Management — Structured interviews",
+    url: "https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/",
+  },
+  eeocQuestions: {
+    label: "EEOC — What shouldn't I ask when hiring?",
+    url: "https://www.eeoc.gov/employers/small-business/what-shouldnt-i-ask-when-hiring",
+  },
+  eeocCitizenship: {
+    label: "EEOC — Pre-employment inquiries and citizenship",
+    url: "https://www.eeoc.gov/pre-employment-inquiries-and-citizenship",
+  },
 } as const;
 
 // ── P2.2 How to become a tennis coach in the USA ─────────────────────────────────────
@@ -517,6 +529,7 @@ export const guideHireTennisPro: GuideContent = {
             "What does your ideal weekly court schedule look like?",
           ],
         },
+        { kind: "links", to: ["guideInterviewQuestions"] },
       ],
     },
     {
@@ -991,11 +1004,191 @@ export const guideEarnings: GuideContent = {
   ],
 };
 
+// ── P3.3 Tennis coach interview questions ─────────────────────────────────────────────
+export const guideInterviewQuestions: GuideContent = {
+  key: "guideInterviewQuestions",
+  slug: "tennis-coach-interview-questions",
+  audience: "Clubs",
+  title: "Tennis coach interview questions, and what a strong answer sounds like",
+  lede: "Twenty questions for hiring a tennis coach, pro, or director, each with the points to listen for. Coaches preparing for a club interview can use the same list, and there is a section for you near the end.",
+  author: patrick,
+  bylineApproved: false,
+  sections: [
+    {
+      id: "how-to-use",
+      heading: "How to use these questions",
+      blocks: [
+        { kind: "p", text: "Pick six to eight questions that match the role. That is enough for a 45-minute conversation with time left for the candidate's own questions." },
+        {
+          kind: "list",
+          items: [
+            "Ask every candidate the same questions in the same order.",
+            "Score each answer on the same scale before you discuss it with anyone else.",
+            "Ask for a real example. “Tell me about a time” gives you more than “What would you do?”",
+            "Follow the talk with time on court. A good answer about teaching still has to be seen.",
+          ],
+        },
+        { kind: "p", text: "The first two points are what the U.S. Office of Personnel Management calls a structured interview: the same questions, in the same order, rated on the same scale." },
+      ],
+    },
+    {
+      id: "teaching",
+      heading: "Questions about teaching",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Teaching questions and what to listen for",
+          head: ["Question", "A strong answer includes"],
+          rows: [
+            ["1. Walk me through your first week with a new 3.5 adult clinic.", "Checking the players' level first, one theme per session, plenty of hitting, and learning names."],
+            ["2. How do you keep a 10-and-under group engaged for an hour?", "Short activities, the right ball and court size, games with a purpose, and very little standing in line."],
+            ["3. A player has taken lessons for months and is not improving. What do you do?", "Looks at their own teaching first, changes one thing at a time, and agrees on a goal with the player."],
+            ["4. Your clinic has six players, and one is much stronger than the rest. How do you run it?", "Different targets inside the same drill, rotating partners, and nobody left out."],
+            ["5. How do you decide what to correct and what to leave alone?", "One priority at a time, tied to what the player wants, with a reason they can explain simply."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "members-and-parents",
+      heading: "Questions about members and parents",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Member and parent questions and what to listen for",
+          head: ["Question", "A strong answer includes"],
+          rows: [
+            ["6. Tell me about a member or parent conversation that went badly. What did you do next?", "A real example, their own part in it, and how they followed up."],
+            ["7. A parent thinks their child belongs in a higher group. You disagree. What do you say?", "Listens first, explains the criteria for the group, and gives the family a clear next step."],
+            ["8. How do you get to know members in your first month?", "Being present outside lessons, learning names, and joining social play and events."],
+            ["9. A member asks you to do something against club rules. How do you handle it?", "Stays polite, keeps to the rule, and tells the director."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "programs-and-schedule",
+      heading: "Questions about programs and the schedule",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Program and schedule questions and what to listen for",
+          head: ["Question", "A strong answer includes"],
+          rows: [
+            ["10. Which programs would you like to grow here, and how?", "Has looked at your programs, starts with one idea, and says how they would measure it."],
+            ["11. What does your ideal weekly court schedule look like?", "Honest limits, and a match with your early, evening, and weekend hours."],
+            ["12. It starts raining ten minutes before a full clinic. What happens next?", "A ready indoor or off-court plan, and quick, clear messages to players."],
+            ["13. How do you fill a clinic that has only two sign-ups?", "Personal invitations, a word with past players, and a check on whether the time or level is wrong."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "safety-and-teamwork",
+      heading: "Questions about safety and teamwork",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Safety and teamwork questions and what to listen for",
+          head: ["Question", "A strong answer includes"],
+          rows: [
+            ["14. How do you keep a junior group safe on and around the court?", "Spacing, loose balls, heat and water, pick-up rules, and never being alone out of sight with a child."],
+            ["15. What would you do if something about a child's safety worried you?", "Reports it promptly through the proper channels and does not try to investigate alone."],
+            ["16. Tell me about a time you disagreed with a director or another coach.", "Raised it privately, kept to the decision in front of members, and stayed respectful."],
+          ],
+        },
+        { kind: "p", text: "For junior roles, ask about USTA Safe Play status too. The USTA requires the training every year and a new background screening every two years." },
+      ],
+    },
+    {
+      id: "head-pro-and-director",
+      heading: "Extra questions for a head pro or director of tennis",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Leadership questions and what to listen for",
+          head: ["Question", "A strong answer includes"],
+          rows: [
+            ["17. What would you do in your first 90 days as our director?", "Listens and watches before changing anything, then sets two or three clear priorities."],
+            ["18. How do you help a new coach on your team improve?", "Watches them teach regularly, gives specific feedback, and sets goals together."],
+            ["19. Tell me about a program you started or rebuilt. What were the results?", "Real numbers, what did not work, and credit to the team."],
+            ["20. How do you plan a season's budget and court time?", "Starts from last season's numbers and balances member play, lessons, and events."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "scoring",
+      heading: "A simple way to score answers",
+      blocks: [
+        {
+          kind: "table",
+          caption: "Five-point scale for interview answers",
+          head: ["Score", "What it means"],
+          rows: [
+            ["1", "No real answer, or one that worries you"],
+            ["2", "General statements with no example"],
+            ["3", "A clear example that fits the question"],
+            ["4", "A clear example, the reasons behind it, and the result"],
+            ["5", "All of that, plus what they learned and how it fits your club"],
+          ],
+        },
+        { kind: "p", text: "The free hiring checklist in Word has a scoring table for the on-court trial. You will find it with our job description templates." },
+        { kind: "links", to: ["guideJobDescription", "guideHireTennisPro"] },
+      ],
+    },
+    {
+      id: "what-not-to-ask",
+      heading: "Questions to leave out",
+      blocks: [
+        { kind: "p", text: "Keep every question about the job. The U.S. Equal Employment Opportunity Commission (EEOC) recommends that employers avoid asking applicants about personal characteristics protected by law, such as race, color, religion, sex, national origin, or age. Its examples include:" },
+        {
+          kind: "list",
+          items: [
+            "Which church do you attend?",
+            "What languages do you speak at home?",
+            "Are you pregnant, or planning to have children within the next year?",
+          ],
+        },
+        { kind: "p", text: "The EEOC also says most employers should not ask whether an applicant is a U.S. citizen before making a job offer. Friendly small talk can drift into these areas, so tell everyone on your interview panel. State and local rules can go further." },
+      ],
+    },
+    {
+      id: "for-coaches",
+      heading: "If you are the coach being interviewed",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Prepare four real stories: a player you helped improve, a group you managed, a hard conversation, and a mistake you learned from. Most questions here fit one of them.",
+            "Tell each story in order: the situation, what you did, and what happened.",
+            "Look at the club's programs beforehand and bring one idea, not ten.",
+            "Bring a lesson plan you can teach on the spot, and expect to go on court.",
+            "Ask your own questions: the weekly court hours, who you report to, what a good first season looks like, and how feedback is given.",
+          ],
+        },
+        { kind: "links", to: ["guideBecomeCoach", "guideCertifications"] },
+      ],
+    },
+  ],
+  sources: [SRC.opmInterviews, SRC.eeocQuestions, SRC.eeocCitizenship, SRC.safePlay],
+  disclaimer: "This guide is general information, not legal advice. Check your own process with a qualified adviser.",
+  cta: CLUB_CTA,
+  related: ["guideHireTennisPro", "guideJobDescription", "clubs"],
+  beforePublishing: [
+    "Site owner approves the full text, meta title and description.",
+    AUTHOR_SIGNOFF,
+    "Counsel looks at “Questions to leave out”.",
+    "Set datePublished here, and updated and status in lib/seo.ts.",
+  ],
+};
+
 export const guides: readonly GuideContent[] = [
   guideBecomeCoach,
   guideCertifications,
   guideHireTennisPro,
   guideJobDescription,
+  guideInterviewQuestions,
   guideEarnings,
   guideTrainingBlock,
   guideCompetitionPlanning,

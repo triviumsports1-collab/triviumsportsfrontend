@@ -29,6 +29,7 @@ export const linkLabel: Partial<Record<MarketingRoute, string>> = {
   guideCertifications: "Tennis coach certifications compared",
   guideHireTennisPro: "How to hire a tennis pro",
   guideJobDescription: "Tennis pro job description template",
+  guideInterviewQuestions: "Tennis coach interview questions",
   guideTrainingBlock: "Planning a tennis training block in the USA",
   guideCompetitionPlanning: "Planning a U.S. tennis competition calendar",
   guideEarnings: "What shapes tennis coach earnings in the USA",
