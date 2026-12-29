@@ -13,7 +13,7 @@ export default function PrivacyPage() {
         crumbs={[{ name: "Privacy", href: routes.privacy }]}
         kicker="Legal"
         title="Privacy Policy"
-        lede="Last updated 15 October 2026. This policy describes how Trivium Sports Inc. handles personal information submitted through this website."
+        lede="Last updated 29 December 2026. This policy describes how Trivium Sports Inc. handles personal information submitted through this website."
       />
 
       <Section tone="elevated">
@@ -65,12 +65,29 @@ export default function PrivacyPage() {
           </article>
 
           <article>
-            <h2 className="text-2xl font-semibold tracking-tight text-ink">Cookies</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-ink">Cookies and analytics</h2>
             <p className="mt-3">
-              This public website does not use analytics or advertising cookies. We do not run a
-              third-party analytics tool on these pages. If you sign in to the staff application,
-              that application sets a session cookie so you can stay signed in. That cookie is not
-              used to advertise.
+              We use Google Analytics to understand how visitors use our public pages, such as which
+              pages are viewed, roughly where visitors are located, and what type of device they use.
+              Google Analytics sets cookies in your browser to do this, and Google processes this
+              information for us. We do not use advertising cookies on this website.
+            </p>
+            <p className="mt-3">
+              We do not run Google Analytics on our sign-in pages or in the staff application. If you
+              sign in, that application sets a session cookie so you can stay signed in. That cookie
+              is not used to advertise.
+            </p>
+            <p className="mt-3">
+              You can block or delete cookies in your browser settings, or install{" "}
+              <a
+                className="font-medium text-ink underline"
+                href="https://tools.google.com/dlpage/gaoptout"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Google&apos;s Analytics opt-out browser add-on
+              </a>
+              .
             </p>
           </article>
 

@@ -169,7 +169,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "How Trivium Sports Inc. handles personal information submitted on this tennis website. Public forms do not request passport or EAD uploads.",
     keywords: [],
-    updated: "2026-10-15",
+    updated: "2026-12-29",
     status: "live",
   },
 
