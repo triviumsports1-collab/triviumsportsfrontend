@@ -1,13 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { standInTurnstile } from "./helpers";
 
-/**
- * Needs no API: the reply to a form is given here, so no lead is saved. Build the site with
- * NEXT_PUBLIC_TURNSTILE_SITE_KEY= (empty): the spam check does not pass on localhost.
- */
+/** Needs no API: the reply to a form is given here, so no lead is saved. */
 type Sent = [command: string, name: string, params: Record<string, string>];
 
 /** Stands in for gtag.js, which is never loaded on localhost, and keeps clicked links on the page. */
 async function record(page: Page) {
+  await standInTurnstile(page);
   await page.addInitScript(() => {
     const sent: unknown[][] = [];
     Object.assign(window, { sent, gtag: (...args: unknown[]) => sent.push(args) });

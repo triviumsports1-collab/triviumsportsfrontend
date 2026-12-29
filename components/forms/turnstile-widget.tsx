@@ -5,6 +5,9 @@ import { isTurnstileEnabled, TURNSTILE_SITE_KEY } from "@/lib/spam/turnstile";
 
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+/** "input" also covers a browser that fills the form by itself. */
+const FIRST_TOUCH = ["focusin", "pointerdown", "input"] as const;
+
 function loadScript(): Promise<void> {
   if (typeof window === "undefined") {
     return Promise.resolve();
@@ -41,6 +44,9 @@ function loadScript(): Promise<void> {
  *
  * interaction-only stays visually hidden unless a challenge is required,
  * so the form layout is unchanged for typical visitors.
+ *
+ * Cloudflare's script is about 1.5 MB, so it is loaded when the visitor first touches the form around the widget. The
+ * token is then ready long before the questions are answered.
  */
 export function TurnstileWidget({
   onToken,
@@ -58,30 +64,48 @@ export function TurnstileWidget({
   }, [onToken]);
 
   useEffect(() => {
-    if (!isTurnstileEnabled() || !hostRef.current) {
+    const host = hostRef.current;
+    if (!isTurnstileEnabled() || !host) {
       return;
     }
     let cancelled = false;
-    void loadScript()
-      .then(() => {
-        if (cancelled || !hostRef.current || !window.turnstile || widgetIdRef.current) {
-          return;
-        }
-        widgetIdRef.current = window.turnstile.render(hostRef.current, {
-          sitekey: TURNSTILE_SITE_KEY,
-          size: "flexible",
-          appearance: "interaction-only",
-          theme: "light",
-          callback: (token) => onTokenRef.current(token),
-          "expired-callback": () => onTokenRef.current(""),
-          "error-callback": () => onTokenRef.current(""),
+    let started = false;
+    const start = () => {
+      if (started) {
+        return;
+      }
+      started = true;
+      stopWaiting();
+      void loadScript()
+        .then(() => {
+          if (cancelled || !hostRef.current || !window.turnstile || widgetIdRef.current) {
+            return;
+          }
+          widgetIdRef.current = window.turnstile.render(hostRef.current, {
+            sitekey: TURNSTILE_SITE_KEY,
+            size: "flexible",
+            appearance: "interaction-only",
+            theme: "light",
+            callback: (token) => onTokenRef.current(token),
+            "expired-callback": () => onTokenRef.current(""),
+            "error-callback": () => onTokenRef.current(""),
+          });
+        })
+        .catch(() => {
+          onTokenRef.current("");
         });
-      })
-      .catch(() => {
-        onTokenRef.current("");
-      });
+    };
+    const form = host.closest("form");
+    const stopWaiting = () => FIRST_TOUCH.forEach((name) => form?.removeEventListener(name, start));
+    if (!form || form.contains(document.activeElement)) {
+      // Without a form there is nothing to wait for. A field can also be chosen before this code runs.
+      start();
+    } else {
+      FIRST_TOUCH.forEach((name) => form.addEventListener(name, start));
+    }
     return () => {
       cancelled = true;
+      stopWaiting();
       if (widgetIdRef.current && window.turnstile) {
         window.turnstile.remove(widgetIdRef.current);
         widgetIdRef.current = null;

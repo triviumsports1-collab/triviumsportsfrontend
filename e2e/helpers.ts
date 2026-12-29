@@ -17,6 +17,23 @@ export async function signOut(page: Page) {
   await expect(page).toHaveURL(/\/login/);
 }
 
+/** Answers for Cloudflare's spam check, which does not pass on localhost. Gives the addresses that were asked for. */
+export async function standInTurnstile(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route(/challenges\.cloudflare\.com/, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({
+      contentType: "text/javascript",
+      // Like the real one, it gives a new token after a reset.
+      body: `window.turnstile = {
+        render(host, options) { this.reset = () => setTimeout(() => options.callback("stand-in"), 20); this.reset(); return "widget"; },
+        remove() {},
+      };`,
+    });
+  });
+  return asked;
+}
+
 function crc32(bytes: Buffer): number {
   let crc = ~0;
   for (const byte of bytes) {
