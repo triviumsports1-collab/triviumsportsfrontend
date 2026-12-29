@@ -274,7 +274,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "A director's checklist for hiring a tennis pro: role scope, on-court trial, references, timing, and keeping coaches past year one.",
     keywords: ["how to hire a tennis pro", "hiring a tennis director", "tennis pro interview questions"],
-    updated: "2026-11-29",
+    updated: "2026-12-29",
     image: "/images/clubs-body.jpg",
     parent: "guides",
     status: "live",
@@ -285,7 +285,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "Copy-ready tennis pro job description for U.S. clubs: duties, qualifications, certifications, and schedule. Free template.",
     keywords: ["tennis pro job description", "tennis coach job description template"],
-    updated: "2026-11-29",
+    updated: "2026-12-29",
     image: "/images/jobs-body.jpg",
     parent: "guides",
     status: "live",

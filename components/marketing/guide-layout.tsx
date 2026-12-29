@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { HiringHelpForm } from "@/components/forms/hiring-help-form";
 import { CtaBand, Disclaimer, PageHero } from "@/components/marketing/page-shell";
 import { linkLabel, RelatedLinks } from "@/components/marketing/related-links";
 import { PageSeo } from "@/components/seo/page-seo";
@@ -211,6 +212,28 @@ function Block({ block }: { block: GuideBlock }) {
             {block.text}
           </pre>
         </figure>
+      );
+    case "downloads":
+      return (
+        <ul className="mt-5 divide-y divide-line rounded-2xl border border-line">
+          {block.files.map(({ file, label, detail }) => (
+            <li key={file} className="px-4 py-3">
+              <a href={`/downloads/${file}`} download className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink">
+                <span className="underline decoration-brand decoration-2 underline-offset-4">{label}</span>
+                <span className="font-normal text-ink-muted">(Word)</span>
+              </a>
+              <p className="text-sm leading-6 text-ink-muted">{detail}</p>
+            </li>
+          ))}
+        </ul>
+      );
+    case "hiringHelp":
+      return (
+        <div className="mt-8 rounded-2xl border border-line bg-canvas p-5 sm:p-6">
+          <h3 className="text-lg font-semibold text-ink">{block.heading}</h3>
+          <p className="mb-5 mt-2 text-base leading-7 text-ink-muted">{block.text}</p>
+          <HiringHelpForm />
+        </div>
       );
     case "links": {
       const live = block.to.filter((key): key is MarketingRoute => isLive(key) && Boolean(linkLabel[key]));

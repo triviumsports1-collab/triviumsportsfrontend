@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
         source: "/:page(dashboard|login|kiosk|forgot-password|reset-password|verify-email|invite)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      // The guide that offers the files should be found, not the files themselves.
+      { source: "/downloads/:file", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       // Coach time: one location reading at clock in/out (coach hours) and setting a venue position (club venues).
       // Later rules override earlier ones with the same key, so geolocation stays blocked everywhere else.
       ...["/dashboard/coach/timesheets", "/dashboard/club/venues"].map((source) => ({

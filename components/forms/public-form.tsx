@@ -17,12 +17,15 @@ const subscribeToNothing = () => () => {};
 export function PublicForm({
   slug,
   questions,
+  fixedAnswers,
   submitLabel,
   onSent,
   children,
 }: {
   slug: PublicFormSlug;
   questions: Question[];
+  /** Answers the page already knows, sent with those of the visitor. */
+  fixedAnswers?: Record<string, string>;
   submitLabel: string;
   onSent: () => void;
   children?: ReactNode;
@@ -62,7 +65,7 @@ export function PublicForm({
       const response = await fetch(`/api/v1/forms/${slug}/submissions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: answers.payload, captchaToken }),
+        body: JSON.stringify({ payload: { ...fixedAnswers, ...answers.payload }, captchaToken }),
       });
       const body: unknown = await response.json().catch(() => null);
       if (response.status !== 201 || !isRecord(body) || typeof body.id !== "string") {

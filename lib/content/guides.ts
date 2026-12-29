@@ -27,6 +27,10 @@ export type GuideBlock =
   | { kind: "table"; caption: string; head: readonly string[]; rows: readonly (readonly string[])[] }
   /** Copy-ready text block (job description template). */
   | { kind: "template"; label: string; text: string }
+  /** Files in public/downloads. */
+  | { kind: "downloads"; files: readonly { file: string; label: string; detail: string }[] }
+  /** One question, the email address: a club asks to be contacted about a search. */
+  | { kind: "hiringHelp"; heading: string; text: string }
   /** Links to other pages; only targets that are live render. */
   | { kind: "links"; to: readonly MarketingRoute[] }
   /** Approved first-hand material (e.g. the founder's published bio). */
@@ -448,6 +452,7 @@ export const guideHireTennisPro: GuideContent = {
             "Certifications you require, and whether Safe Play approval is needed for junior work.",
           ],
         },
+        { kind: "links", to: ["guideJobDescription"] },
       ],
     },
     {
@@ -566,6 +571,28 @@ export const guideJobDescription: GuideContent = {
   bylineApproved: false,
   datePublished: "2026-11-30",
   sections: [
+    {
+      id: "word-templates",
+      heading: "Free Word templates",
+      blocks: [
+        { kind: "p", text: "Download a job description, fill in the shaded parts, and post it. No email needed." },
+        {
+          kind: "downloads",
+          files: [
+            { file: "tennis-professional-job-description.docx", label: "Tennis professional", detail: "Clinics, private lessons, junior groups, leagues, and events" },
+            { file: "tennis-coach-job-description.docx", label: "Tennis coach", detail: "Junior development or high performance" },
+            { file: "head-tennis-professional-job-description.docx", label: "Head tennis professional", detail: "Teaching plus leading the team" },
+            { file: "director-of-tennis-job-description.docx", label: "Director of tennis", detail: "Programs, staff, budget, and courts" },
+            { file: "tennis-pro-hiring-checklist.docx", label: "Hiring checklist", detail: "Seven steps, interview questions, and a scoring table for the on-court trial" },
+          ],
+        },
+        {
+          kind: "hiringHelp",
+          heading: "Want help filling the role?",
+          text: "Leave your email and our tennis team will contact you about your search.",
+        },
+      ],
+    },
     {
       id: "template",
       heading: "Club tennis professional — template",
