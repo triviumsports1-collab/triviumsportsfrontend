@@ -19,7 +19,8 @@ export default function FaqPage() {
       <PageHero
         crumbs={[{ name: "FAQ", href: routes.faq }]}
         kicker="FAQ"
-        title="Straight answers, grouped by audience."
+        title="Tennis coach placement FAQ"
+        tagline="Straight answers, grouped by audience."
         lede="If your question is about immigration, contact us and we will help you find the right next step. Tennis and process questions are answered here."
         image="/images/after-college-hero.jpg"
         imageAlt="An outdoor tennis court in the evening"

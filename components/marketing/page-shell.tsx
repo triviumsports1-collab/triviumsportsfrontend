@@ -8,6 +8,7 @@ import { trustPills, type Pillar, type PillarIcon } from "@/lib/content/landings
 export function PageHero({
   kicker,
   title,
+  tagline,
   lede,
   actions,
   crumbs,
@@ -16,6 +17,8 @@ export function PageHero({
 }: {
   kicker: string;
   title: string;
+  /** A brand line under the heading, when the heading itself says what the page is about. */
+  tagline?: string;
   lede: string;
   actions?: ReactNode;
   crumbs?: Crumb[];
@@ -33,6 +36,7 @@ export function PageHero({
       <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-canvas-elevated sm:text-5xl sm:leading-[1.08]">
         {title}
       </h1>
+      {tagline ? <p className="mt-4 max-w-2xl text-xl font-medium leading-8 text-canvas-elevated">{tagline}</p> : null}
       <p className="mt-5 max-w-2xl text-lg leading-8 text-white/75">{lede}</p>
       {actions ? <div className="mt-8 flex flex-col gap-3 sm:flex-row">{actions}</div> : null}
       <ul className="mt-10 flex max-w-3xl flex-wrap gap-2">

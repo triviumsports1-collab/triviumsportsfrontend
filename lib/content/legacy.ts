@@ -181,7 +181,8 @@ export const legacyStudentAthletes = {
 } as const;
 
 export const legacyAbout = {
-  title: "Built by coaches. Powered by purpose.",
+  title: "About Trivium Sports: tennis coach placement, built by coaches",
+  tagline: "Built by coaches. Powered by purpose.",
   whoHeading: "Who we are",
   whoBody:
     "Trivium Sports introduces international student-athletes and early-career tennis coaches to U.S. clubs and academies. We focus on character, a clear process, and mentorship so coaches grow and clubs keep a consistent on-court standard.",

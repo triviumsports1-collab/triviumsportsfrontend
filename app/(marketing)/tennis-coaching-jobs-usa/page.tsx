@@ -25,6 +25,7 @@ export default function TennisCoachingJobsPage() {
         crumbs={[{ name: "Tennis coaching jobs USA", href: routes.jobs }]}
         kicker={jobsLanding.kicker}
         title={jobsLanding.title}
+        tagline={jobsLanding.tagline}
         lede={jobsLanding.lede}
         image="/images/jobs-hero.jpg"
         imageAlt="A tennis coach standing by the net on a sunlit club court"

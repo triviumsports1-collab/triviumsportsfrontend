@@ -21,7 +21,8 @@ export default function HowItWorksPage() {
       <PageHero
         crumbs={[{ name: "How it works", href: routes.howItWorks }]}
         kicker="How it works"
-        title="Three audiences. One tennis standard."
+        title="How tennis coach placement works"
+        tagline="Three audiences. One tennis standard."
         lede="The process is simple on purpose. We do not run a public job board. Each path starts with a conversation, then a person reviews it."
         image="/images/jobs-body.jpg"
         imageAlt="A coach and player beside the net"

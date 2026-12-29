@@ -318,7 +318,8 @@ export const aboutLanding = {
 
 export const jobsLanding = {
   kicker: "Tennis coaching jobs, USA",
-  title: "The roles U.S. clubs actually need filled.",
+  title: "Tennis coaching jobs in the USA: the roles clubs fill",
+  tagline: "The roles U.S. clubs actually need filled.",
   lede: "Role types first — club professional, high-performance, junior development — then a considered introduction. This is not a public job board.",
   pillarHeading: "The tennis work U.S. clubs need filled",
   pillarLede:

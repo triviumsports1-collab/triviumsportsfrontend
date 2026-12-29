@@ -31,6 +31,7 @@ export default function AboutPage() {
         crumbs={[{ name: "About", href: routes.about }]}
         kicker={legacyHome.shoes.kicker}
         title={legacyAbout.title}
+        tagline={legacyAbout.tagline}
         lede="Trivium Sports introduces tennis coaches and players to U.S. clubs and academies. The work is measured by how carefully people are placed."
         image="/images/about-court.jpg"
         imageAlt="Tennis club grounds with several outdoor courts"

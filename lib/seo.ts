@@ -75,7 +75,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "Club pro, high-performance, junior development, and director-adjacent tennis roles at U.S. clubs. Share your background for a considered introduction.",
     keywords: ["tennis coaching jobs USA", "tennis pro jobs", "tennis instructor jobs"],
-    updated: "2026-10-19",
+    updated: "2026-12-29",
     image: "/images/jobs-hero.jpg",
     status: "live",
   },
@@ -119,7 +119,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "Step-by-step: how Trivium Sports works with tennis coaches, international players, and U.S. clubs — intake, review, introduction, on-court presence.",
     keywords: ["how tennis coach placement works", "how Trivium Sports works"],
-    updated: "2026-10-19",
+    updated: "2026-12-29",
     image: "/images/jobs-body.jpg",
     status: "live",
   },
@@ -129,7 +129,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "Trivium Sports introduces tennis coaches and players to U.S. clubs and academies. Meet the founder and the advisory board.",
     keywords: ["Trivium Sports", "tennis coach placement agency"],
-    updated: "2026-10-19",
+    updated: "2026-12-29",
     image: "/images/about-court.jpg",
     status: "live",
   },
@@ -139,7 +139,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     description:
       "Answers for OPT tennis coaches, international players, and U.S. club directors working with Trivium Sports. We work with immigration counsel.",
     keywords: ["tennis coach placement FAQ", "OPT tennis coach questions"],
-    updated: "2026-10-19",
+    updated: "2026-12-29",
     image: "/images/after-college-hero.jpg",
     status: "live",
   },
