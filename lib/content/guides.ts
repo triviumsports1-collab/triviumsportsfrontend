@@ -27,6 +27,8 @@ export type GuideBlock =
   | { kind: "table"; caption: string; head: readonly string[]; rows: readonly (readonly string[])[] }
   /** Copy-ready text block (job description template). */
   | { kind: "template"; label: string; text: string }
+  /** Interview questions, numbered on from `start`, each with what a strong answer includes. */
+  | { kind: "questions"; start: number; items: readonly { question: string; listenFor: string }[] }
   /** Files in public/downloads. */
   | { kind: "downloads"; files: readonly { file: string; label: string; detail: string }[] }
   /** One question, the email address: a club asks to be contacted about a search. */
@@ -1036,15 +1038,14 @@ export const guideInterviewQuestions: GuideContent = {
       heading: "Questions about teaching",
       blocks: [
         {
-          kind: "table",
-          caption: "Teaching questions and what to listen for",
-          head: ["Question", "A strong answer includes"],
-          rows: [
-            ["1. Walk me through your first week with a new 3.5 adult clinic.", "Checking the players' level first, one theme per session, plenty of hitting, and learning names."],
-            ["2. How do you keep a 10-and-under group engaged for an hour?", "Short activities, the right ball and court size, games with a purpose, and very little standing in line."],
-            ["3. A player has taken lessons for months and is not improving. What do you do?", "Looks at their own teaching first, changes one thing at a time, and agrees on a goal with the player."],
-            ["4. Your clinic has six players, and one is much stronger than the rest. How do you run it?", "Different targets inside the same drill, rotating partners, and nobody left out."],
-            ["5. How do you decide what to correct and what to leave alone?", "One priority at a time, tied to what the player wants, with a reason they can explain simply."],
+          kind: "questions",
+          start: 1,
+          items: [
+            { question: "Walk me through your first week with a new 3.5 adult clinic.", listenFor: "Checking the players' level first, one theme per session, plenty of hitting, and learning names." },
+            { question: "How do you keep a 10-and-under group engaged for an hour?", listenFor: "Short activities, the right ball and court size, games with a purpose, and very little standing in line." },
+            { question: "A player has taken lessons for months and is not improving. What do you do?", listenFor: "Looks at their own teaching first, changes one thing at a time, and agrees on a goal with the player." },
+            { question: "Your clinic has six players, and one is much stronger than the rest. How do you run it?", listenFor: "Different targets inside the same drill, rotating partners, and nobody left out." },
+            { question: "How do you decide what to correct and what to leave alone?", listenFor: "One priority at a time, tied to what the player wants, with a reason they can explain simply." },
           ],
         },
       ],
@@ -1054,14 +1055,13 @@ export const guideInterviewQuestions: GuideContent = {
       heading: "Questions about members and parents",
       blocks: [
         {
-          kind: "table",
-          caption: "Member and parent questions and what to listen for",
-          head: ["Question", "A strong answer includes"],
-          rows: [
-            ["6. Tell me about a member or parent conversation that went badly. What did you do next?", "A real example, their own part in it, and how they followed up."],
-            ["7. A parent thinks their child belongs in a higher group. You disagree. What do you say?", "Listens first, explains the criteria for the group, and gives the family a clear next step."],
-            ["8. How do you get to know members in your first month?", "Being present outside lessons, learning names, and joining social play and events."],
-            ["9. A member asks you to do something against club rules. How do you handle it?", "Stays polite, keeps to the rule, and tells the director."],
+          kind: "questions",
+          start: 6,
+          items: [
+            { question: "Tell me about a member or parent conversation that went badly. What did you do next?", listenFor: "A real example, their own part in it, and how they followed up." },
+            { question: "A parent thinks their child belongs in a higher group. You disagree. What do you say?", listenFor: "Listens first, explains the criteria for the group, and gives the family a clear next step." },
+            { question: "How do you get to know members in your first month?", listenFor: "Being present outside lessons, learning names, and joining social play and events." },
+            { question: "A member asks you to do something against club rules. How do you handle it?", listenFor: "Stays polite, keeps to the rule, and tells the director." },
           ],
         },
       ],
@@ -1071,14 +1071,13 @@ export const guideInterviewQuestions: GuideContent = {
       heading: "Questions about programs and the schedule",
       blocks: [
         {
-          kind: "table",
-          caption: "Program and schedule questions and what to listen for",
-          head: ["Question", "A strong answer includes"],
-          rows: [
-            ["10. Which programs would you like to grow here, and how?", "Has looked at your programs, starts with one idea, and says how they would measure it."],
-            ["11. What does your ideal weekly court schedule look like?", "Honest limits, and a match with your early, evening, and weekend hours."],
-            ["12. It starts raining ten minutes before a full clinic. What happens next?", "A ready indoor or off-court plan, and quick, clear messages to players."],
-            ["13. How do you fill a clinic that has only two sign-ups?", "Personal invitations, a word with past players, and a check on whether the time or level is wrong."],
+          kind: "questions",
+          start: 10,
+          items: [
+            { question: "Which programs would you like to grow here, and how?", listenFor: "Has looked at your programs, starts with one idea, and says how they would measure it." },
+            { question: "What does your ideal weekly court schedule look like?", listenFor: "Honest limits, and a match with your early, evening, and weekend hours." },
+            { question: "It starts raining ten minutes before a full clinic. What happens next?", listenFor: "A ready indoor or off-court plan, and quick, clear messages to players." },
+            { question: "How do you fill a clinic that has only two sign-ups?", listenFor: "Personal invitations, a word with past players, and a check on whether the time or level is wrong." },
           ],
         },
       ],
@@ -1088,13 +1087,12 @@ export const guideInterviewQuestions: GuideContent = {
       heading: "Questions about safety and teamwork",
       blocks: [
         {
-          kind: "table",
-          caption: "Safety and teamwork questions and what to listen for",
-          head: ["Question", "A strong answer includes"],
-          rows: [
-            ["14. How do you keep a junior group safe on and around the court?", "Spacing, loose balls, heat and water, pick-up rules, and never being alone out of sight with a child."],
-            ["15. What would you do if something about a child's safety worried you?", "Reports it promptly through the proper channels and does not try to investigate alone."],
-            ["16. Tell me about a time you disagreed with a director or another coach.", "Raised it privately, kept to the decision in front of members, and stayed respectful."],
+          kind: "questions",
+          start: 14,
+          items: [
+            { question: "How do you keep a junior group safe on and around the court?", listenFor: "Spacing, loose balls, heat and water, pick-up rules, and never being alone out of sight with a child." },
+            { question: "What would you do if something about a child's safety worried you?", listenFor: "Reports it promptly through the proper channels and does not try to investigate alone." },
+            { question: "Tell me about a time you disagreed with a director or another coach.", listenFor: "Raised it privately, kept to the decision in front of members, and stayed respectful." },
           ],
         },
         { kind: "p", text: "For junior roles, ask about USTA Safe Play status too. The USTA requires the training every year and a new background screening every two years." },
@@ -1105,14 +1103,13 @@ export const guideInterviewQuestions: GuideContent = {
       heading: "Extra questions for a head pro or director of tennis",
       blocks: [
         {
-          kind: "table",
-          caption: "Leadership questions and what to listen for",
-          head: ["Question", "A strong answer includes"],
-          rows: [
-            ["17. What would you do in your first 90 days as our director?", "Listens and watches before changing anything, then sets two or three clear priorities."],
-            ["18. How do you help a new coach on your team improve?", "Watches them teach regularly, gives specific feedback, and sets goals together."],
-            ["19. Tell me about a program you started or rebuilt. What were the results?", "Real numbers, what did not work, and credit to the team."],
-            ["20. How do you plan a season's budget and court time?", "Starts from last season's numbers and balances member play, lessons, and events."],
+          kind: "questions",
+          start: 17,
+          items: [
+            { question: "What would you do in your first 90 days as our director?", listenFor: "Listens and watches before changing anything, then sets two or three clear priorities." },
+            { question: "How do you help a new coach on your team improve?", listenFor: "Watches them teach regularly, gives specific feedback, and sets goals together." },
+            { question: "Tell me about a program you started or rebuilt. What were the results?", listenFor: "Real numbers, what did not work, and credit to the team." },
+            { question: "How do you plan a season's budget and court time?", listenFor: "Starts from last season's numbers and balances member play, lessons, and events." },
           ],
         },
       ],

@@ -213,6 +213,21 @@ function Block({ block }: { block: GuideBlock }) {
           </pre>
         </figure>
       );
+    case "questions":
+      return (
+        <ol start={block.start} className="mt-5 divide-y divide-line rounded-2xl border border-line">
+          {block.items.map(({ question, listenFor }, index) => (
+            <li key={question} className="px-4 py-4">
+              <p className="font-semibold leading-7 text-ink">
+                {block.start + index}. {question}
+              </p>
+              <p className="mt-1 text-base leading-7 text-ink-muted">
+                <span className="font-medium text-ink">Listen for:</span> {listenFor}
+              </p>
+            </li>
+          ))}
+        </ol>
+      );
     case "downloads":
       return (
         <ul className="mt-5 divide-y divide-line rounded-2xl border border-line">
