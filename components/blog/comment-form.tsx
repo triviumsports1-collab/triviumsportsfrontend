@@ -269,7 +269,7 @@ export function CommentForm({ slug }: { slug: string }) {
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated disabled:opacity-60"
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated disabled:opacity-60"
           >
             {pending ? commentCopy.sending : commentCopy.submit}
           </button>

@@ -41,7 +41,7 @@ export default function HowItWorksPage() {
               <ol className="mt-6 space-y-5">
                 {audience.steps.map((step, index) => (
                   <li key={step} className="flex gap-4">
-                    <span className="text-lg font-semibold tabular-nums text-brand">
+                    <span className="text-lg font-semibold tabular-nums text-brand-ink">
                       0{index + 1}
                     </span>
                     <span className="text-sm leading-6 text-ink-muted">{step}</span>

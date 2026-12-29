@@ -49,22 +49,24 @@ export default function TennisCoachingJobsPage() {
             const roleKey = roleTypePages[index];
             const live = roleKey && isLive(roleKey);
             return (
-              <Card key={role.title} title={role.title}>
-                <p>{role.body}</p>
-                {live ? (
-                  <p className="mt-4">
-                    <a
-                      href={pages[roleKey].path}
-                      className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink"
-                    >
-                      <span className="underline decoration-brand decoration-2 underline-offset-4">
-                        {linkLabel[roleKey]}
-                      </span>
-                      <span aria-hidden="true">→</span>
-                    </a>
-                  </p>
-                ) : null}
-              </Card>
+              <li key={role.title}>
+                <Card title={role.title}>
+                  <p>{role.body}</p>
+                  {live ? (
+                    <p className="mt-4">
+                      <a
+                        href={pages[roleKey].path}
+                        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink"
+                      >
+                        <span className="underline decoration-brand decoration-2 underline-offset-4">
+                          {linkLabel[roleKey]}
+                        </span>
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    </p>
+                  ) : null}
+                </Card>
+              </li>
             );
           })}
         </ul>

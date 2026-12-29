@@ -55,7 +55,7 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
           {state.observation ? (
             <Section>
               <figure className="max-w-3xl rounded-3xl border border-line bg-canvas-elevated p-6">
-                <figcaption className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">
+                <figcaption className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">
                   Trivium in {state.name}
                 </figcaption>
                 <p className="mt-3 text-base leading-7 text-ink">{state.observation}</p>

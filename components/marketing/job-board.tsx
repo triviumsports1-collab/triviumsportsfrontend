@@ -153,7 +153,7 @@ export function JobBoard({
         <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-4">
           <button
             type="submit"
-            className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             Show roles
           </button>
@@ -216,7 +216,7 @@ export function JobBoard({
                       ) : null}
                     </div>
                     <h2 className="mt-4 text-xl font-semibold tracking-tight text-ink">
-                      <a href={`/jobs/${job.slug}`} className="hover:text-brand-deep">
+                      <a href={`/jobs/${job.slug}`} className="hover:text-brand-ink">
                         {job.title}
                       </a>
                     </h2>
@@ -225,7 +225,7 @@ export function JobBoard({
                     <div className="mt-5 flex flex-wrap gap-2">
                       <a
                         href={`/jobs/${job.slug}/apply`}
-                        className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+                        className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-sm font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
                       >
                         Apply
                       </a>

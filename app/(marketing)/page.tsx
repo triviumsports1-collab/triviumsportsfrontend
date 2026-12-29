@@ -20,7 +20,7 @@ export default function Home() {
             src="/images/home-body.jpg"
             alt="Sunrise on an empty hard court at a U.S. tennis club"
           >
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">
               How it works
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink">
@@ -49,7 +49,7 @@ export default function Home() {
               },
             ].map((item) => (
               <li key={item.step}>
-                <p className="text-3xl font-semibold tabular-nums text-brand">{item.step}</p>
+                <p className="text-3xl font-semibold tabular-nums text-brand-ink">{item.step}</p>
                 <h3 className="mt-3 text-xl font-semibold tracking-tight text-ink">{item.title}</h3>
                 <p className="mt-3 text-sm leading-6 text-ink-muted">{item.body}</p>
               </li>
@@ -57,7 +57,7 @@ export default function Home() {
           </ol>
           <a
             href={routes.howItWorks}
-            className="mt-10 inline-flex min-h-11 items-center font-semibold text-brand-deep hover:text-ink"
+            className="mt-10 inline-flex min-h-11 items-center font-semibold text-brand-ink hover:text-ink"
           >
             See steps by audience →
           </a>
@@ -79,7 +79,7 @@ export default function Home() {
           </p>
           <a
             href={routes.afterCollege}
-            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             Read the OPT Path.
           </a>
@@ -88,7 +88,7 @@ export default function Home() {
 
       <section className="border-t border-line bg-canvas-elevated">
         <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 lg:py-20">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">
             Get started
           </p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink">
@@ -100,7 +100,7 @@ export default function Home() {
           </p>
           <a
             href={routes.getStarted}
-            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             Open the intake
           </a>

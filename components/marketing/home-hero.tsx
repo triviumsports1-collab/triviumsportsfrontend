@@ -119,7 +119,7 @@ export function HomeHero() {
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <a
               href={routes.getStarted}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
             >
               Find Your Path
               <ArrowIcon />
@@ -147,7 +147,7 @@ export function HomeHero() {
             <p className="mt-3 flex-1 text-sm leading-6 text-ink-muted">{card.body}</p>
             <a
               href={card.href}
-              className="mt-5 inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-brand-deep hover:text-ink"
+              className="mt-5 inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-brand-ink hover:text-ink"
             >
               {card.link}
               <ArrowIcon />

@@ -144,7 +144,7 @@ export function JobApplyForm({ slug, jobTitle }: { slug: string; jobTitle: strin
   if (submitted) {
     return (
       <div className="rounded-3xl border border-line bg-canvas-elevated p-6 sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">Received</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">Received</p>
         <h2 className="mt-3 text-2xl font-semibold tracking-tight text-ink">Thank you, {jobTitle} has your application.</h2>
         <p className="mt-3 text-base leading-7 text-ink-muted">
           Trivium Sports will review your materials and follow up by email. Keep an eye on the inbox you listed.
@@ -269,7 +269,7 @@ export function JobApplyForm({ slug, jobTitle }: { slug: string; jobTitle: strin
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated disabled:opacity-60 sm:w-auto"
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated disabled:opacity-60 sm:w-auto"
       >
         {pending ? "Sending…" : "Submit application"}
       </button>
@@ -296,7 +296,7 @@ function Field({
     <div>
       <label className={labelClassName} htmlFor={id}>
         {label}
-        {required ? <span className="text-brand-deep"> *</span> : null}
+        {required ? <span className="text-brand-ink"> *</span> : null}
       </label>
       {children}
       {hint && !error ? <p className="mt-1.5 text-xs text-ink-muted">{hint}</p> : null}

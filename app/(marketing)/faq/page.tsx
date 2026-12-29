@@ -42,11 +42,11 @@ export default function FaqPage() {
         >
           <h2 className="text-3xl font-semibold tracking-tight">Still looking?</h2>
           <p className="mt-4 text-base leading-7 text-ink-muted">
-            <a className="inline-flex min-h-11 items-center font-semibold text-brand-deep" href={routes.contact}>
+            <a className="inline-flex min-h-11 items-center font-semibold text-brand-ink" href={routes.contact}>
               Contact us
             </a>{" "}
             or{" "}
-            <a className="inline-flex min-h-11 items-center font-semibold text-brand-deep" href={routes.getStarted}>
+            <a className="inline-flex min-h-11 items-center font-semibold text-brand-ink" href={routes.getStarted}>
               start an intake
             </a>
             .

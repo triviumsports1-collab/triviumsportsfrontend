@@ -30,25 +30,25 @@ export default async function ContactPage() {
             <ul className="mt-6 space-y-4 text-base text-ink-muted">
               <li>
                 <span className="block text-sm font-semibold text-ink">Email</span>
-                <a className="text-brand-deep hover:text-ink" href={`mailto:${site.email}`}>
+                <a className="text-brand-ink hover:text-ink" href={`mailto:${site.email}`}>
                   {site.email}
                 </a>
               </li>
               <li>
                 <span className="block text-sm font-semibold text-ink">WhatsApp</span>
-                <a className="inline-flex min-h-11 items-center text-brand-deep hover:text-ink" href={whatsappUrl()}>
+                <a className="inline-flex min-h-11 items-center text-brand-ink hover:text-ink" href={whatsappUrl()}>
                   {site.whatsappDisplay}
                 </a>
               </li>
               <li>
                 <span className="block text-sm font-semibold text-ink">Instagram</span>
-                <a className="text-brand-deep hover:text-ink" href={site.instagram}>
+                <a className="text-brand-ink hover:text-ink" href={site.instagram}>
                   @triviumsports
                 </a>
               </li>
               <li>
                 <span className="block text-sm font-semibold text-ink">LinkedIn</span>
-                <a className="text-brand-deep hover:text-ink" href={site.linkedin}>
+                <a className="text-brand-ink hover:text-ink" href={site.linkedin}>
                   Trivium Sports
                 </a>
               </li>

@@ -68,9 +68,11 @@ export default function ClubsPage() {
         <p className="mt-4 max-w-3xl text-base leading-7 text-ink-muted">{legacyClubs.whoBody}</p>
         <ul className="mt-10 grid gap-6 md:grid-cols-2">
           {legacyHowItWorks.clubSteps.map((item) => (
-            <Card key={item.t} title={item.t}>
-              <p>{item.d}</p>
-            </Card>
+            <li key={item.t}>
+              <Card title={item.t}>
+                <p>{item.d}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>

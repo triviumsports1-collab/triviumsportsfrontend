@@ -61,9 +61,11 @@ export default function PlayersPage() {
         </MediaSplit>
         <ul className="mt-12 grid gap-6 md:grid-cols-3">
           {playerLanding.help.map((item) => (
-            <Card key={item.title} title={item.title}>
-              <p>{item.body}</p>
-            </Card>
+            <li key={item.title}>
+              <Card title={item.title}>
+                <p>{item.body}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>
@@ -71,15 +73,21 @@ export default function PlayersPage() {
       <Section tone="elevated">
         <h2 className="text-3xl font-semibold tracking-tight">How we support professional athletes</h2>
         <ul className="mt-8 grid gap-6 md:grid-cols-3">
-          <Card title="Professional management">
-            <p>One point of contact for the athlete’s season and career.</p>
-          </Card>
-          <Card title="Competition oversight">
-            <p>Tournament schedule, entries, travel, and training planned together.</p>
-          </Card>
-          <Card title="Immigration support through counsel">
-            <p>We work with immigration counsel so athletes can train and compete in the U.S.</p>
-          </Card>
+          <li>
+            <Card title="Professional management">
+              <p>One point of contact for the athlete’s season and career.</p>
+            </Card>
+          </li>
+          <li>
+            <Card title="Competition oversight">
+              <p>Tournament schedule, entries, travel, and training planned together.</p>
+            </Card>
+          </li>
+          <li>
+            <Card title="Immigration support through counsel">
+              <p>We work with immigration counsel so athletes can train and compete in the U.S.</p>
+            </Card>
+          </li>
         </ul>
       </Section>
 
@@ -87,9 +95,11 @@ export default function PlayersPage() {
         <h2 className="text-3xl font-semibold tracking-tight">Choose the shape of the stay</h2>
         <ul className="mt-8 grid gap-6 md:grid-cols-3">
           {playerLanding.compare.map((item) => (
-            <Card key={item.title} title={item.title}>
-              <p>{item.body}</p>
-            </Card>
+            <li key={item.title}>
+              <Card title={item.title}>
+                <p>{item.body}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>

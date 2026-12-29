@@ -109,7 +109,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ slug
         <p className="mt-8">
           <a
             href={`/jobs/${job.slug}/apply`}
-            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             Apply now
           </a>

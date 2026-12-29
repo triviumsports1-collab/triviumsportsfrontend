@@ -58,15 +58,17 @@ export default function AboutPage() {
         <p className="mt-4 max-w-3xl text-base leading-7 text-ink-muted">{legacyAbout.approachLede}</p>
         <ul className="mt-10 grid gap-6 md:grid-cols-2">
           {legacyAbout.approach.map((item) => (
-            <Card key={item.title} title={item.title}>
-              <p>{item.body}</p>
-            </Card>
+            <li key={item.title}>
+              <Card title={item.title}>
+                <p>{item.body}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>
 
       <Section id="team">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">
           {legacyAbout.specialistsKicker}
         </p>
         <h2 className="mt-3 text-3xl font-semibold tracking-tight">{legacyAbout.foundersHeading}</h2>
@@ -84,7 +86,7 @@ export default function AboutPage() {
                   />
                 </div>
                 <h3 className="mt-5 text-xl font-semibold tracking-tight">{person.name}</h3>
-                <p className="mt-2 text-sm font-semibold text-brand-deep">{person.role}</p>
+                <p className="mt-2 text-sm font-semibold text-brand-ink">{person.role}</p>
                 <p className="mt-4 text-sm leading-6 text-ink-muted">{person.body}</p>
               </article>
             </li>
@@ -109,7 +111,7 @@ export default function AboutPage() {
                   />
                 </div>
                 <h3 className="mt-5 text-xl font-semibold tracking-tight">{person.name}</h3>
-                <p className="mt-2 text-sm font-semibold text-brand-deep">{person.role}</p>
+                <p className="mt-2 text-sm font-semibold text-brand-ink">{person.role}</p>
                 <p className="mt-4 text-sm leading-6 text-ink-muted">{person.body}</p>
               </article>
             </li>
@@ -124,9 +126,11 @@ export default function AboutPage() {
         <p className="mt-4 max-w-3xl text-base leading-7 text-ink-muted">{legacyHome.mission.p3}</p>
         <ul className="mt-10 grid gap-6 md:grid-cols-2">
           {legacyHome.standards.map((item) => (
-            <Card key={item.title} title={item.title}>
-              <p>{item.body}</p>
-            </Card>
+            <li key={item.title}>
+              <Card title={item.title}>
+                <p>{item.body}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>

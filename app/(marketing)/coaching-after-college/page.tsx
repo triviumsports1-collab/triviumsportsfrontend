@@ -71,9 +71,11 @@ export default function AfterCollegePage() {
         <h2 className="text-3xl font-semibold tracking-tight">What we help with</h2>
         <ul className="mt-8 grid gap-6 md:grid-cols-3">
           {afterCollegeLanding.help.map((item) => (
-            <Card key={item.t} title={item.t}>
-              <p>{item.d}</p>
-            </Card>
+            <li key={item.t}>
+              <Card title={item.t}>
+                <p>{item.d}</p>
+              </Card>
+            </li>
           ))}
         </ul>
       </Section>

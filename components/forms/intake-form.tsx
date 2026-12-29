@@ -49,7 +49,7 @@ export function IntakeForm({
   if (submitted) {
     return (
       <div id={id} className="rounded-3xl border border-line bg-canvas-elevated p-8 text-ink">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">Confirmed</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">Confirmed</p>
         <h2 className="mt-3 text-2xl font-semibold tracking-tight">Your intake is confirmed.</h2>
         <p className="mt-3 text-base leading-7 text-ink-muted">
           We have your {path} intake. Our tennis team will review it and follow up at the email you
@@ -61,7 +61,7 @@ export function IntakeForm({
 
   return (
     <div id={id} className="rounded-3xl border border-line bg-canvas-elevated p-6 sm:p-8">
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">Intake</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">Intake</p>
       <h2 className="mt-3 text-2xl font-semibold tracking-tight text-ink">{path ? headings[path] : "Choose your path"}</h2>
       <p className="mt-2 text-sm leading-6 text-ink-muted">
         {lockedPath
@@ -98,7 +98,7 @@ export function IntakeForm({
             {!lockedPath ? (
               <p className="text-sm text-ink-muted">
                 Path: <span className="font-semibold text-ink">{path}</span>{" "}
-                <button type="button" className="min-h-11 font-medium text-brand-deep underline" onClick={() => setPath(null)}>
+                <button type="button" className="min-h-11 font-medium text-brand-ink underline" onClick={() => setPath(null)}>
                   Change
                 </button>
               </p>

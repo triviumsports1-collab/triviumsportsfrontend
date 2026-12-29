@@ -27,12 +27,12 @@ export function PublishedRolesPreview({ jobs }: { jobs: PublishedJob[] }) {
             href={`${routes.jobsBoard}/${job.slug}`}
             className="flex h-full flex-col rounded-3xl border border-line bg-canvas-elevated p-6 hover:border-brand"
           >
-            <p className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
               {ROLE_TYPE_LABELS[job.roleType] ?? "Coaching"}
             </p>
             <h3 className="mt-2 text-lg font-semibold tracking-tight text-ink">{job.title}</h3>
             <p className="mt-2 text-sm text-ink-muted">{locationLabel(job)}</p>
-            <span className="mt-6 text-sm font-semibold text-brand-deep">View role →</span>
+            <span className="mt-6 text-sm font-semibold text-brand-ink">View role →</span>
           </a>
         </li>
       ))}

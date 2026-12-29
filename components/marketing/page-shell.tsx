@@ -170,7 +170,7 @@ export function PillarGrid({
 }) {
   return (
     <>
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-deep">{kicker}</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-ink">{kicker}</p>
       <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight">{heading}</h2>
       {lede ? <p className="mt-4 max-w-2xl text-base leading-7 text-ink-muted">{lede}</p> : null}
       <ul className="mt-10 grid gap-6 sm:grid-cols-2">
@@ -202,7 +202,7 @@ export function StepGrid({
           key={step.n}
           className="rounded-3xl border border-line bg-canvas-elevated p-6 shadow-[0_1px_0_rgba(18,38,26,0.04)]"
         >
-          <p className="text-3xl font-semibold tabular-nums text-brand">{step.n}</p>
+          <p className="text-3xl font-semibold tabular-nums text-brand-ink">{step.n}</p>
           <h3 className="mt-3 text-xl font-semibold tracking-tight">{step.t}</h3>
           <p className="mt-2 text-sm leading-6 text-ink-muted">{step.d}</p>
         </li>
@@ -274,7 +274,7 @@ export function Card({
   return (
     <article className="flex h-full flex-col rounded-3xl border border-line bg-canvas-elevated p-6 text-ink transition duration-200 hover:-translate-y-0.5 hover:border-brand hover:shadow-[0_16px_40px_rgba(18,38,26,0.08)]">
       {kicker ? (
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand-deep">{kicker}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">{kicker}</p>
       ) : null}
       <h3 className="mt-2 text-xl font-semibold tracking-tight">{title}</h3>
       <div className="mt-3 flex-1 text-sm leading-6 text-ink-muted">{children}</div>
@@ -292,7 +292,7 @@ export function PrimaryLink({
   return (
     <a
       href={href}
-      className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+      className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
     >
       {children}
     </a>
@@ -337,7 +337,7 @@ export function CtaBand({
         <div className="lg:justify-self-end">
           <a
             href={href}
-            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-8 text-base font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-8 text-base font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             {label}
           </a>

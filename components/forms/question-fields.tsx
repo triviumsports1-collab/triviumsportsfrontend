@@ -52,7 +52,7 @@ export function QuestionFields({
     const error = errors[name];
     const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
     const star = required ? (
-      <span aria-hidden="true" className="text-brand-deep">
+      <span aria-hidden="true" className="text-brand-ink">
         {" "}
         *
       </span>

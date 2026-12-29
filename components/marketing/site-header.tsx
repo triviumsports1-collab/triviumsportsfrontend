@@ -65,7 +65,7 @@ export function SiteHeader({ blog }: { blog: boolean }) {
         <div className="hidden items-center gap-3 xl:flex">
           <a
             href={routes.getStarted}
-            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-deep hover:text-canvas-elevated"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-brand px-5 text-sm font-semibold text-ink hover:bg-brand-ink hover:text-canvas-elevated"
           >
             Get Started
           </a>
