@@ -306,7 +306,7 @@ export const pages: Record<MarketingRoute, SeoPage> = {
     path: routes.guideCompetitionPlanning,
     title: "U.S. Tennis Tournament Planning for Pro Players",
     description:
-      "Build a U.S. competition calendar: ITF and UTR Pro events, swings by region, travel, and recovery windows for international pros.",
+      "Build a U.S. competition calendar: how to choose events, group travel, and protect recovery weeks for international professional players.",
     keywords: ["U.S. tennis tournament planning", "ITF tournaments USA", "UTR Pro tour USA"],
     updated: "2026-11-29",
     image: "/images/players-body.jpg",
