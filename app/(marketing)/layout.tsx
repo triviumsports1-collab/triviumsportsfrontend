@@ -1,3 +1,4 @@
+import { LinkTracking } from "@/components/marketing/link-tracking";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { WhatsAppFloat } from "@/components/marketing/whatsapp-float";
@@ -11,6 +12,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col">{children}</div>
       <SiteFooter />
       <WhatsAppFloat />
+      <LinkTracking />
     </div>
   );
 }

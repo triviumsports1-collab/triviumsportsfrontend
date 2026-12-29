@@ -61,7 +61,7 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-canvas">
+    <footer data-placement="footer" className="border-t border-line bg-canvas">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-3 lg:grid-cols-[1.35fr_1fr_1fr_1fr_0.8fr] lg:gap-8">
         <div>
           <p>

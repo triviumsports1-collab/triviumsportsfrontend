@@ -113,7 +113,9 @@ export function GuideLayout({ guide }: { guide: GuideContent }) {
         </div>
       </div>
 
-      <CtaBand title={guide.cta.title} lede={guide.cta.lede} href={guide.cta.href} label={guide.cta.label} />
+      <div data-guide-cta={guide.slug}>
+        <CtaBand title={guide.cta.title} lede={guide.cta.lede} href={guide.cta.href} label={guide.cta.label} />
+      </div>
       <RelatedLinks page={guide.key} candidates={guide.related} />
     </main>
   );

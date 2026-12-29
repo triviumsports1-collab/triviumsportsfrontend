@@ -3,6 +3,7 @@ import { whatsappUrl } from "@/lib/site";
 export function WhatsAppFloat() {
   return (
     <a
+      data-placement="float"
       href={whatsappUrl()}
       target="_blank"
       rel="noopener noreferrer"

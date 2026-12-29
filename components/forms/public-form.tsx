@@ -5,6 +5,7 @@ import { HoneypotField, honeypotFilled } from "@/components/forms/honeypot-field
 import { QuestionFields } from "@/components/forms/question-fields";
 import { TurnstileWidget } from "@/components/forms/turnstile-widget";
 import { ProblemAlert } from "@/components/saas/problem-alert";
+import { formSentEvent, trackEvent } from "@/lib/analytics/events";
 import { fieldErrorMap, isRecord, parseProblem } from "@/lib/api/problem";
 import { type PublicForm as PublicFormSlug, type Question, readAnswers } from "@/lib/forms/questions";
 import { site } from "@/lib/site";
@@ -67,6 +68,7 @@ export function PublicForm({
         setCaptchaReset((value) => value + 1);
         return;
       }
+      trackEvent(formSentEvent(slug));
       onSent();
     } catch {
       setDetail(`Could not reach Trivium Sports. Try again, or email ${site.email}.`);
